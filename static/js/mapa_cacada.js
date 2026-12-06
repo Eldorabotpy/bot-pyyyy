@@ -3,6 +3,29 @@
 // ==========================================
 // ==========================================
 
+// ==========================================
+// 🏷️ ETIQUETA DE NÍVEL DOS MONSTROS NO MAPA
+// ==========================================
+function eldoraNivelHeroiMapa() {
+    const el = document.getElementById('hud-status-level');
+    const n = parseInt(String(el?.innerText || '').replace(/\D+/g, ''), 10);
+    return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+function eldoraEtiquetaMob(mobData, ehBoss) {
+    const nivel = parseInt(mobData?.level ?? mobData?.min_level, 10);
+    const elite = !!(mobData?.elite || mobData?.is_elite);
+    const prefixo = ehBoss ? '☠ ' : elite ? '★ ' : '';
+    if (!Number.isFinite(nivel) || nivel <= 0) return { texto: prefixo + '▼', cor: '#ff4757' };
+    const heroi = eldoraNivelHeroiMapa();
+    let cor = '#facc15';
+    if (heroi) {
+        const dif = nivel - heroi;
+        cor = dif <= -10 ? '#9ca3af' : dif <= -3 ? '#4ade80' : dif <= 2 ? '#facc15' : dif <= 6 ? '#fb923c' : '#f87171';
+    }
+    return { texto: prefixo + 'Nv ' + nivel, cor };
+}
+
 class MotorCacada {
     constructor(scene, socket) {
         this.scene = scene;
@@ -1653,17 +1676,24 @@ class MotorCacada {
             // ==========================================
             const offsetSeta = ehBoss ? 57 : 23;
 
+            // Etiqueta "Nv X" colorida pela dificuldade em relação ao herói
+            // (cinza = muito fraco, verde = fraco, amarelo = parelho, laranja = forte, vermelho = muito forte).
+            const etiquetaMob = eldoraEtiquetaMob(mobData, ehBoss);
             sprite.indicadorAlvo = this.scene.add.text(
                 mobData.x,
                 mobData.y - offsetSeta,
-                '▼',
+                etiquetaMob.texto,
                 {
-                    fontSize: '18px',
-                    color: '#ff4757',
+                    fontFamily: 'Arial, sans-serif',
+                    fontSize: '11px',
+                    fontStyle: 'bold',
+                    color: etiquetaMob.cor,
                     stroke: '#000',
-                    strokeThickness: 3
+                    strokeThickness: 3,
+                    backgroundColor: 'rgba(8, 12, 24, 0.55)',
+                    padding: { x: 4, y: 1 }
                 }
-            ).setOrigin(0.5).setDepth(30);
+            ).setOrigin(0.5).setDepth(30).setResolution(2);
 
             // Animação da seta flutuando (sobe e desce sem parar)
             this.scene.tweens.add({
@@ -1785,6 +1815,10 @@ class MotorCacada {
 
             this.mobsNoMapa.add(sprite);
             this.aplicarAuraCorrompida(sprite, mobData);
+            // Brilho suave para elite (dourado) e chefe (vermelho). Só no WebGL; no Canvas não faz nada.
+            if ((ehBoss || etiquetaMob.texto.startsWith('★')) && !mobData.corrupted && sprite.preFX?.addGlow) {
+                try { sprite.preFX.addGlow(ehBoss ? 0xff4d4d : 0xfacc15, 3, 0, false, 0.1, 10); } catch (e) {}
+            }
             if (mobData.quest_event_id === 'q3_varek_provacao') {
                 const estadoIA = this.caravanaIAEstado?.mobs?.find(mob =>
                     String(mob.spawn_id) === String(mobData.spawn_id)

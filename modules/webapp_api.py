@@ -589,6 +589,14 @@ def api_premium_enviar_comprovante():
 # ==========================================
 # 1. A ROTA ÚNICA E DEFINITIVA DO PERFIL
 # ==========================================
+def _marcadores_npc_seguro(pdata):
+    try:
+        from modules.missoes import marcadores_npc
+        return marcadores_npc(pdata)
+    except Exception:
+        return {}
+
+
 @webapp_bp.route('/perfil/<user_id>')
 def obter_perfil(user_id):
     try:
@@ -1391,6 +1399,7 @@ def obter_perfil(user_id):
             "learned_professions": pdata.get("learned_professions", {}),
             "lista_profissoes": todas_profissoes,
             "quests": pdata.get("quests", {}),
+            "marcadores_npc": _marcadores_npc_seguro(pdata),
             "status": status_formatados,
             "inventario": inventario_formatado, 
             "mochila": backpack_view(pdata),

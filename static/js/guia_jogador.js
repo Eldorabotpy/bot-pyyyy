@@ -142,11 +142,68 @@
         seta.style.display = 'block';
     }
 
+    // ==========================================
+    // ❗❓ MARCADORES DE MISSÃO SOBRE OS NPCS
+    // "!" = missão nova, "?" = missão pronta para entregar.
+    // Vêm do servidor (perfil.marcadores_npc); aqui só desenha.
+    // ==========================================
+    function chaveDoNpc(npcs, idServidor) {
+        if (npcs[idServidor]) return idServidor;
+        const base = String(idServidor).split('_')[0];
+        return Object.keys(npcs).find(k => k === base || k.startsWith(base) || String(idServidor).startsWith(k)) || null;
+    }
+
+    function atualizarMarcadoresNpc() {
+        const cena = cenaMapa();
+        const motor = cena && cena.motorNPC;
+        if (!motor || !motor.npcs || !cena.sys || !cena.sys.isActive()) return;
+        const p = window.perfilDadosGlobais || {};
+        const vindos = (p.marcadores_npc && typeof p.marcadores_npc === 'object') ? p.marcadores_npc : {};
+        const desejados = {};
+        Object.keys(vindos).forEach(idServ => {
+            const chave = chaveDoNpc(motor.npcs, idServ);
+            if (chave && (vindos[idServ] === '!' || vindos[idServ] === '?')) {
+                if (desejados[chave] !== '?') desejados[chave] = vindos[idServ];
+            }
+        });
+        Object.keys(motor.npcs).forEach(chave => {
+            const npc = motor.npcs[chave];
+            if (!npc || !npc.active) return;
+            const marca = desejados[chave] || null;
+            let m = npc.marcadorMissao;
+            if (!marca) { if (m) { m.destroy(); npc.marcadorMissao = null; } return; }
+            if (m && m.active && m.text === marca) return;
+            if (m) m.destroy();
+            m = cena.add.text(npc.x, npc.y, marca, {
+                fontFamily: 'Georgia, serif', fontSize: '22px', fontStyle: 'bold',
+                color: marca === '?' ? '#fde047' : '#fbbf24', stroke: '#3b2405', strokeThickness: 5
+            }).setOrigin(0.5, 1).setDepth(31).setResolution(2);
+            npc.marcadorMissao = m;
+        });
+        if (!cena.__marcadoresMissaoLigados) {
+            cena.__marcadoresMissaoLigados = true;
+            const reduz = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const seguir = (tempo) => {
+                const npcs = (cena.motorNPC && cena.motorNPC.npcs) || {};
+                Object.keys(npcs).forEach(k => {
+                    const n = npcs[k], m = n && n.marcadorMissao;
+                    if (!m || !m.active) return;
+                    const topo = n.label && n.label.active ? n.label.y - n.label.height / 2 - 2 : n.y - 40;
+                    const pulo = reduz ? 0 : Math.abs(Math.sin(tempo / 260)) * -6;
+                    m.setPosition(n.label ? n.label.x : n.x, topo + pulo);
+                });
+            };
+            cena.events.on('update', seguir);
+            cena.events.once('shutdown', () => { cena.events.off('update', seguir); cena.__marcadoresMissaoLigados = false; });
+        }
+    }
+
     function iniciar() {
         criarElementos();
         atualizarCaixa();
         setInterval(atualizarCaixa, 1500);
         setInterval(atualizarSeta, 120);
+        setInterval(() => { try { atualizarMarcadoresNpc(); } catch (_) {} }, 1500);
     }
 
     window.EldoraGuiaJogador = { proximoPasso };

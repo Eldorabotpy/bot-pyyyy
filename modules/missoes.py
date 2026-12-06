@@ -558,6 +558,22 @@ def obter_status_npc(player_data: dict, npc_id: str) -> dict:
     }
 
 
+def marcadores_npc(player_data: dict) -> dict:
+    """Só leitura, para o mapa: "?" se o NPC tem missão pronta para entregar,
+    "!" se tem missão nova disponível. Não altera nada no jogador."""
+    marcadores = {}
+    for npc_id in sorted({q.get("npc") for q in QUESTS_DATA.values() if q.get("npc")}):
+        try:
+            status = obter_status_npc(player_data, npc_id)
+        except Exception:
+            continue
+        if status.get("prontas_para_entrega"):
+            marcadores[npc_id] = "?"
+        elif status.get("disponiveis"):
+            marcadores[npc_id] = "!"
+    return marcadores
+
+
 def registrar_decisao_jornada(user_id: str, etapa: str, escolha_id: str) -> dict:
     """Registra as duas decisões narrativas finais da provação da caravana."""
     quest_id = "q3_varek_provacao"
