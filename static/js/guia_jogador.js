@@ -171,6 +171,9 @@
             if (!npc || !npc.active) return;
             const marca = desejados[chave] || null;
             let m = npc.marcadorMissao;
+            // Sininho quando uma missão fica pronta para entregar (não toca na primeira leitura).
+            if (marca === '?' && npc.__ultimaMarca !== undefined && npc.__ultimaMarca !== '?') window.AudioManager?.tocarSFX('som_missao');
+            npc.__ultimaMarca = marca;
             if (!marca) { if (m) { m.destroy(); npc.marcadorMissao = null; } return; }
             if (m && m.active && m.text === marca) return;
             if (m) m.destroy();

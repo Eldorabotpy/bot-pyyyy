@@ -95,6 +95,7 @@
         const idx = drops.indexOf(drop);
         if (idx < 0) return;
         drops.splice(idx, 1);
+        window.AudioManager?.tocarSFX(/ Ouro$/.test(drop.texto || '') ? 'som_moeda' : 'som_coleta');
         const el = drop.el;
         el.style.pointerEvents = 'none';
         const origem = el.getBoundingClientRect();

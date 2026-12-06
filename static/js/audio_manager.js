@@ -33,11 +33,21 @@ const AudioManager = {
         bgm_floresta: "https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/game_sons/regioes/floresta.mp3",
         som_spawn: "https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/game_sons/regioes/som_spawn.mp3",
         som_espada: "https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/game_sons/ataque/attack.mp3",
-        som_critico: "https://github.com/user-attachments/files/26172289/phatphrogstudio-rpg-female-attack-grunt-no-ai-481720.mp3",
+        som_critico: "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/game_sons/efeitos/som_critico.mp3",
         som_monstro: "https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/game_sons/ataque/monster-bite.mp3",
-        som_vitoria: "https://github.com/user-attachments/files/26172334/eaglaxle-gaming-victory-464016.mp3",
+        som_vitoria: "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/game_sons/efeitos/som_vitoria.mp3",
         som_magia: "https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/game_sons/ataque/magic.mp3",
         som_fogo: "https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/game_sons/ataque/fire.mp3",
+        // Efeitos CC0 do Kenney (créditos em static-img/assets/game_sons/efeitos/CREDITOS.md)
+        som_level_up: "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/game_sons/efeitos/som_level_up.mp3",
+        som_missao: "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/game_sons/efeitos/som_missao.mp3",
+        som_cura: "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/game_sons/efeitos/som_cura.mp3",
+        som_coleta: "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/game_sons/efeitos/som_coleta.mp3",
+        som_moeda: "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/game_sons/efeitos/som_moeda.mp3",
+        som_compra_item: "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/game_sons/efeitos/som_compra_item.mp3",
+        som_turno: "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/game_sons/efeitos/som_turno.mp3",
+        som_notificacao: "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/game_sons/efeitos/som_notificacao.mp3",
+        som_clique: "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/game_sons/efeitos/som_clique.mp3",
     },
     // ========================================================
     // 🔓 DESBLOQUEAR ÁUDIO NO TELEGRAM / WEBVIEW
@@ -139,7 +149,7 @@ const AudioManager = {
         if (this.isMuted || !this.assets[chave]) return;
 
         let sfx = new Audio(this.assets[chave]);
-        sfx.volume = 0.6; //
+        sfx.volume = ({ som_clique: 0.3, som_coleta: 0.5, som_moeda: 0.5, som_turno: 0.45 })[chave] ?? 0.6;
         sfx.play().catch(e => console.warn("Áudio bloqueado:", e));
         this.listaSfx.push(sfx);
 
@@ -317,6 +327,19 @@ const AudioManager = {
 
 // Exporta para ser usado em qualquer lugar (combate.js ou mapa.js)
 window.AudioManager = AudioManager;
+
+// Clique suave nos botões da interface (respeita o mudo; ignora o loot do mapa, que tem som próprio).
+(function () {
+    let ultimoClique = 0;
+    document.addEventListener('pointerdown', (e) => {
+        const alvo = e.target && e.target.closest && e.target.closest('button, .modern-btn, [role="button"]');
+        if (!alvo || alvo.disabled || alvo.closest('.loot-mapa-item')) return;
+        const agora = performance.now();
+        if (agora - ultimoClique < 90) return;
+        ultimoClique = agora;
+        AudioManager.tocarSFX('som_clique');
+    }, { capture: true, passive: true });
+})();
 const botaoMuteGlobal = document.getElementById("btn-mute-global");
 if (botaoMuteGlobal) {
     botaoMuteGlobal.addEventListener("click", () => AudioManager.toggleMute());

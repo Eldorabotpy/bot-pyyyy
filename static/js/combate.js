@@ -2143,6 +2143,7 @@ function mostrarPainelVitoria(gold, xpGanho, itens, subiuNivel, novoNivel) {
     }
 
     if (subiuNivel) {
+        setTimeout(() => window.AudioManager?.tocarSFX('som_level_up'), 1300);
         const nivel = el('div', 'vitoria-levelup vit-linha-anim', `NOVO NÍVEL${novoNivel ? ' ' + novoNivel : ''}!`);
         cartao.appendChild(nivel);
         const hudNivel = document.getElementById('hud-lvl-player');
