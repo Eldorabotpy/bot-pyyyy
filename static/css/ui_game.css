@@ -271,3 +271,22 @@ position: absolute; top: 20px; left: 15px;
 
 .btn-pocao-verde { background: radial-gradient(circle, #27ae60, #145a32); color: #e8f8f5; }
 .btn-pocao-azul { background: radial-gradient(circle, #2980b9, #154360); color: #ebf5fb; }
+/* HUD do mapa: HP/MP/XP como pílulas legíveis ao lado do retrato (tema navy + dourado).
+   Valores em px do HUD original (o #hud-moderno é reduzido para 65%); ficam abaixo do contador online. */
+#hud-moderno .hud-info-box {
+    left: 158px !important; right: auto !important; bottom: auto !important; transform: none !important;
+    width: 130px; height: 30px; box-sizing: border-box; padding: 0 10px 3px;
+    display: flex; align-items: center; overflow: hidden;
+    background: linear-gradient(145deg, rgba(20, 33, 49, .95), rgba(7, 15, 27, .95));
+    border: 1.5px solid rgba(201, 164, 92, .75) !important; border-left: 5px solid var(--cor) !important;
+    border-radius: 9px; box-shadow: 0 3px 8px rgba(0, 0, 0, .55);
+    color: #f1e6c8 !important; font: 800 18px/1 'Segoe UI', Arial, sans-serif; letter-spacing: .3px; text-shadow: 0 1px 2px #000;
+}
+#hud-moderno .hud-info-box::after {
+    content: ''; position: absolute; left: 0; bottom: 0; height: 4px;
+    width: calc(var(--pct, 0) * 100%); background: var(--cor); box-shadow: 0 0 6px var(--cor);
+    transition: width .5s ease-out;
+}
+#hud-moderno #label-hp { --cor: #4ade80; top: 62px !important; }
+#hud-moderno #label-mp { --cor: #60a5fa; top: 98px !important; }
+#hud-moderno #label-xp { --cor: #facc15; top: 134px !important; }
