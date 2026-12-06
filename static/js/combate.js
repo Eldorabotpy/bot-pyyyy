@@ -905,6 +905,20 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         document.getElementById('sprite-player').style.transform = "translate(0, 0)";
         document.querySelectorAll('#arena-box .painel-vitoria, .vitoria-overlay').forEach(e => e.remove());
         aplicarAuraTierCombate(est.classe_player);
+        try {
+            const pSk = window.perfilDadosGlobais || {};
+            const dbSk = pSk.database_skills || {};
+            const equipadas = Array.isArray(pSk.equipped_skills) ? pSk.equipped_skills : Object.keys(dbSk);
+            window.__eldoraFolhasCarregadas = window.__eldoraFolhasCarregadas || {};
+            equipadas.slice(0, 12).forEach(id => {
+                const efeito = dbSk[id] && dbSk[id].anim_effect;
+                if (efeito && !window.__eldoraFolhasCarregadas[efeito]) {
+                    const pre = new Image();
+                    pre.src = `https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/efeitos/${efeito}.png`;
+                    window.__eldoraFolhasCarregadas[efeito] = pre;
+                }
+            });
+        } catch (e) {}
         const nomeHeroiEl = document.getElementById('hud-nome-heroi');
         if (nomeHeroiEl) {
             const pNome = window.perfilDadosGlobais || {};
@@ -1886,16 +1900,18 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
                         const skillDb = window.perfilDadosGlobais.database_skills[skillId];
                         if (skillDb && skillDb.anim_effect) { nomeSprite = skillDb.anim_effect; }
                     }
-                    if (!nomeSprite) { nomeSprite = 'efeito_impacto_padrao'; }
 
                     let isSuporte = acao.tipo_skill === 'support';
                     let alvoDaAnimacao = isSuporte ? 'sprite-player' : 'sprite-mob';
-                    await window.animarMagiaSpriteGrid(alvoDaAnimacao, nomeSprite);
+                    // A folha própria da habilidade tem prioridade; sem folha, o efeito do elemento.
+                    const tocouFolha = nomeSprite
+                        ? await window.animarMagiaSpriteGrid(alvoDaAnimacao, nomeSprite, { semFallback: true })
+                        : false;
                     await movimentoInvestida;
                     if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
                     if (!isSuporte) {
-                        elementoAtaque = elementoDaHabilidade(skillId, skillNome, acao.anim_effect);
-                        animarElemento('sprite-mob', elementoAtaque);
+                        elementoAtaque = elementoDaHabilidade(skillId, skillNome, nomeSprite);
+                        if (!tocouFolha) animarElemento('sprite-mob', elementoAtaque);
                     }
                 } else {
                     await movimentoInvestida;
@@ -3101,12 +3117,14 @@ window.abrirMenuMagias = function() {
 // ==========================================
 // MOTOR DE ANIMAÇÃO DE MAGIAS (COM PRELOAD)
 // ==========================================
-window.animarMagiaSpriteGrid = function(alvoId, nomeEfeito) {
+// Folhas de efeito das habilidades: static-img/assets/efeitos/<anim_effect>.png, grade 3x4 de quadros 128 px.
+// opcoes.semFallback: se a folha não existir, não desenha o corte genérico (quem chamou mostra o efeito do elemento).
+window.animarMagiaSpriteGrid = function(alvoId, nomeEfeito, opcoes = {}) {
     return new Promise(resolve => {
         const alvo = document.getElementById(alvoId);
         if (!alvo) { resolve(false); return; }
         const combate = window.dadosCombateAtual;
-        if (!nomeEfeito || nomeEfeito === 'efeito_impacto_padrao') nomeEfeito = 'corte_perfurante_anim';
+        if (!nomeEfeito || nomeEfeito === 'efeito_impacto_padrao') nomeEfeito = 'corte_perfurante';
         const urlImagem = `https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/efeitos/${nomeEfeito}.png`;
         const img = new Image();
         let encerrado = false, anim = null, intervalo = null;
@@ -3124,7 +3142,7 @@ window.animarMagiaSpriteGrid = function(alvoId, nomeEfeito) {
             if (encerrado) return;
             clearTimeout(limiteCarga);
             img.onload = img.onerror = null;
-            if (!alvoValido()) { terminar(false); return; }
+            if (!alvoValido() || opcoes.semFallback) { terminar(false); return; }
             animarEfeitoVisual(alvoId, 'corte', '#facc15');
             setTimeout(() => terminar(alvoValido()), 600);
         };
@@ -3134,14 +3152,16 @@ window.animarMagiaSpriteGrid = function(alvoId, nomeEfeito) {
             if (encerrado) return;
             clearTimeout(limiteCarga);
             if (!alvoValido()) { terminar(false); return; }
+            // Quadro do tamanho do alvo (os bonecos são maiores que 128 px na arena atual).
+            const q = Math.round(Math.min(320, Math.max(128, (alvo.offsetHeight || 128) * 1.15)));
             anim = document.createElement('div');
             Object.assign(anim.style, {
-                position: 'absolute', width: '128px', height: '128px',
+                position: 'absolute', width: q + 'px', height: q + 'px',
                 backgroundImage: `url('${urlImagem}')`, backgroundRepeat: 'no-repeat',
-                backgroundSize: '384px 512px', backgroundPosition: '0px 0px',
+                backgroundSize: `${q * 3}px ${q * 4}px`, backgroundPosition: '0px 0px',
                 pointerEvents: 'none', zIndex: '10000',
-                left: `${alvo.offsetLeft + alvo.offsetWidth / 2 - 64}px`,
-                top: `${alvo.offsetTop + alvo.offsetHeight / 2 - 64}px`
+                left: `${alvo.offsetLeft + alvo.offsetWidth / 2 - q / 2}px`,
+                top: `${alvo.offsetTop + alvo.offsetHeight * 0.55 - q / 2}px`
             });
             alvo.parentElement.appendChild(anim);
             let frame = 0;
@@ -3149,7 +3169,7 @@ window.animarMagiaSpriteGrid = function(alvoId, nomeEfeito) {
                 if (!alvoValido()) { terminar(false); return; }
                 frame++;
                 if (frame >= 12) { terminar(true); return; }
-                anim.style.backgroundPosition = `-${(frame % 3) * 128}px -${Math.floor(frame / 3) * 128}px`;
+                anim.style.backgroundPosition = `-${(frame % 3) * q}px -${Math.floor(frame / 3) * q}px`;
             }, 1000 / 12);
         };
         // Instala os callbacks antes de iniciar a carga, inclusive quando há cache.
