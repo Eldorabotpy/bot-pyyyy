@@ -36,7 +36,7 @@
             </div>
             <div id="hud-jogador" class="player-combat-hud" style="position: absolute; bottom: 8px; right: 8px; z-index: 10;">
                 <div class="player-combat-hud-heading">
-                    <span class="player-combat-hud-title"><span aria-hidden="true">✦</span> HERÓI</span>
+                    <span class="player-combat-hud-title"><span aria-hidden="true">✦</span> <span id="hud-nome-heroi">HERÓI</span></span>
                     <span id="hud-lvl-player">LV.??</span>
                 </div>
                 <div class="player-combat-meter player-combat-meter-hp">
@@ -67,12 +67,12 @@
         <div class="combate-painel" style="background: #020617; border: 1px solid #334155; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
             <div id="combat-log-box" class="combat-log-box eldora-combat-log" data-combat-log role="region" aria-label="Registro de combate"></div>
             <div id="menu-botoes" style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                <button class="modern-btn btn-atk" onclick="executarAcaoTurno('atacar')">⚔️ Atacar</button>
-                <button class="modern-btn btn-mag" onclick="abrirMenuMagias()">✨ Magias</button>
+                <button class="modern-btn btn-atk" onclick="executarAcaoTurno('atacar')"><svg class="cmd-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 2.5 22 4l-9.2 9.2 1.6 1.6-1.4 1.4-1.6-1.6-3.1 3.1.7 2.1-1.4 1.4-2.1-2.1-2.8 2.8-1.4-1.4 2.8-2.8-2.1-2.1 1.4-1.4 2.1.7 3.1-3.1-1.6-1.6 1.4-1.4 1.6 1.6z"/></svg><span>Atacar</span></button>
+                <button class="modern-btn btn-mag" onclick="abrirMenuMagias()"><svg class="cmd-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2l1.9 5.6L18.5 9.5l-5.6 1.9L11 17l-1.9-5.6L3.5 9.5l5.6-1.9z"/><path d="M18.5 13.5l1 2.6 2.5.9-2.5 1-1 2.5-.9-2.5-2.6-1 2.6-.9z"/></svg><span>Magias</span></button>
                 
-               <button class="modern-btn btn-bag" onclick="abrirMenuItens()">🎒 Item</button>
+               <button class="modern-btn btn-bag" onclick="abrirMenuItens()"><svg class="cmd-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6v2h-1.2v3.6a7 7 0 1 1-3.6 0V4H9z"/></svg><span>Item</span></button>
                 
-                <button class="modern-btn btn-run" onclick="executarAcaoTurno('fugir')">💨 Fugir</button>
+                <button class="modern-btn btn-run" onclick="executarAcaoTurno('fugir')"><svg class="cmd-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 5.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9.8 8.4 7 9.6V13h2v-2.1l1.8-.7L9 19.5h2.1l1.3-5.7 2.1 2V21h2v-6.8l-2.1-2.1.6-3.1A7.2 7.2 0 0 0 20 12v-2a5.2 5.2 0 0 1-4.1-2.5l-1-1.6a2 2 0 0 0-2.4-.8z"/></svg><span>Fugir</span></button>
             </div>
             
             <div id="botoes-fim-batalha" style="display: none;">

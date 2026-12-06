@@ -325,12 +325,20 @@ function eldoraAlinharPlataforma(spriteId, plataformaId) {
     if (!img || !plat || !img.naturalWidth) return;
     eldoraMedirPesSprite(img, (m) => {
         const arena = img.parentElement;
-        if (!arena || !arena.clientWidth || !img.offsetWidth) return;
-        // offsetLeft/Top ignoram transform/scale, então a base não "pula" durante animações.
+        if (!arena || !arena.clientWidth || !arena.clientHeight || !img.offsetWidth) return;
+        // Linha do chão = posição da base no CSS (guardada uma vez). O boneco desce até os pés
+        // tocarem essa linha, para nenhum monstro ficar "flutuando" acima da base.
+        if (!plat.dataset.baseBottom) {
+            plat.style.bottom = '';
+            plat.dataset.baseBottom = String(parseFloat(getComputedStyle(plat).bottom) / arena.clientHeight * 100);
+        }
+        const baseY = Number(plat.dataset.baseBottom) || 0;
+        const vazioAbaixoPes = img.offsetHeight * (1 - m.pesY);
+        img.style.setProperty('bottom', (baseY - vazioAbaixoPes / arena.clientHeight * 100) + '%', 'important');
+        plat.style.bottom = baseY + '%';
+        // offsetLeft ignora transform/scale, então a base não "pula" durante animações.
         const x = img.offsetLeft + img.offsetWidth * m.centroX;
-        const yPes = img.offsetTop + img.offsetHeight * m.pesY;
         plat.style.left = (x / arena.clientWidth * 100) + '%';
-        plat.style.bottom = ((arena.clientHeight - yPes) / arena.clientHeight * 100) + '%';
     });
 }
 
@@ -886,6 +894,11 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         document.getElementById('sprite-player').style.transform = "translate(0, 0)";
         document.querySelectorAll('#arena-box .painel-vitoria, .vitoria-overlay').forEach(e => e.remove());
         aplicarAuraTierCombate(est.classe_player);
+        const nomeHeroiEl = document.getElementById('hud-nome-heroi');
+        if (nomeHeroiEl) {
+            const pNome = window.perfilDadosGlobais || {};
+            nomeHeroiEl.textContent = String(pNome.nome || pNome.character_name || pNome.name || 'Herói');
+        }
         animarEntradaCombate();
 
         // 💥 LÓGICA DE EMBOSCADA (TREMER TELA E LOG VERMELHO)
@@ -2021,7 +2034,17 @@ function mostrarPainelVitoria(gold, xpGanho, itens, subiuNivel, novoNivel) {
     const blocoXp = el('div', 'vitoria-bloco vit-linha-anim');
     const cab = el('div', 'vitoria-bloco-cab');
     const rotNivel = subiuNivel && novoNivel ? `Nv ${nivelAtual || Number(novoNivel) - 1} → ${novoNivel}` : (nivelAtual ? `Nv ${nivelAtual}` : 'Experiência');
-    cab.append(el('span', 'vitoria-nivel', rotNivel), el('b', 'vitoria-xp-ganho', `+${Number(xpGanho || 0).toLocaleString('pt-BR')} XP`));
+    const avatarSrc = document.getElementById('hud-img-avatar')?.src || '';
+    const esquerda = el('span', 'vitoria-nivel-grupo');
+    if (avatarSrc && !/placehold/i.test(avatarSrc)) {
+        const av = el('img', 'vitoria-avatar');
+        av.src = avatarSrc;
+        av.alt = '';
+        av.onerror = () => av.remove();
+        esquerda.appendChild(av);
+    }
+    esquerda.appendChild(el('span', 'vitoria-nivel', rotNivel));
+    cab.append(esquerda, el('b', 'vitoria-xp-ganho', `+${Number(xpGanho || 0).toLocaleString('pt-BR')} XP`));
     const barra = el('div', 'vitoria-barra');
     const enche = el('i');
     barra.appendChild(enche);
