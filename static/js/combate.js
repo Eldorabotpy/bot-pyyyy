@@ -911,6 +911,9 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
             nomeHeroiEl.textContent = String(pNome.nome || pNome.character_name || pNome.name || 'Herói');
         }
         animarEntradaCombate();
+        if (est.boss || est.dungeon_boss || est.is_elite || est.is_corrupted) {
+            mostrarCartaoChefe(est.mob_nome, est.boss || est.dungeon_boss ? 'CHEFE' : est.is_elite ? 'ELITE' : 'CORROMPIDO', est.monster_level);
+        }
 
         // 💥 LÓGICA DE EMBOSCADA (TREMER TELA E LOG VERMELHO)
         if (est.ambush_log) {
@@ -2214,7 +2217,7 @@ function finalizarAnimacaoCombate(dados) {
             try {
                 mostrarPainelVitoria(gold, xpGanho, itensDropados, !!(dados.recompensas && dados.recompensas.lv_up), dados.recompensas && dados.recompensas.new_level);
             } catch (e) { console.warn('[COMBATE] Painel de vitória:', e); }
-        }, combateReduzMovimento() ? 0 : 700);
+        }, combateReduzMovimento() ? 0 : 1150);
         const nomesItens = itensDropados.map(item => typeof item === "string" ? item : (item.nome || item.name || item.item_id || "Item"));
         registrarEventoLogCombate({
             actor: "Recompensas",
@@ -2448,7 +2451,10 @@ window.animarDanoSprite = function(alvoId, critico = false) {
         { filter: 'brightness(1) saturate(1)' }
     ], { duration: 260, delay: atraso });
 
-    if (critico) tremerArena();
+    if (critico) {
+        tremerArena();
+        socoCamera();
+    }
 }
 
 // ==========================================
@@ -2513,6 +2519,51 @@ function animarElemento(alvoId, elemento) {
     if (tons[elemento]) alvo.animate([{ filter: 'none' }, { filter: tons[elemento], offset: .3 }, { filter: 'none' }], { duration: 520 });
 }
 
+// ==========================================
+// "CÂMERA": soco no crítico, câmera lenta no golpe final e cartão de chefe/elite.
+// Usa a propriedade scale (separada do transform do tremor). Desligado com "reduzir movimento".
+// ==========================================
+function socoCamera() {
+    const arena = document.getElementById('arena-box');
+    if (!arena || combateReduzMovimento() || typeof arena.animate !== 'function') return;
+    try { arena.animate([{ scale: '1' }, { scale: '1.045', offset: 0.3 }, { scale: '1' }], { duration: 320, easing: 'ease-out' }); } catch (e) {}
+}
+
+function golpeFinalCamera() {
+    const arena = document.getElementById('arena-box');
+    if (!arena) return;
+    const flash = document.createElement('div');
+    flash.className = 'fx-golpe-final';
+    arena.appendChild(flash);
+    setTimeout(() => flash.remove(), 700);
+    if (combateReduzMovimento() || typeof arena.animate !== 'function') return;
+    try {
+        arena.animate([{ scale: '1', filter: 'none' }, { scale: '1.07', filter: 'saturate(1.25) contrast(1.06)', offset: 0.45 }, { scale: '1', filter: 'none' }],
+            { duration: 1150, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    } catch (e) {}
+}
+
+function mostrarCartaoChefe(nome, tipo, nivel) {
+    const arena = document.getElementById('arena-box');
+    if (!arena) return;
+    arena.querySelectorAll('.cartao-chefe').forEach(e => e.remove());
+    const cartao = document.createElement('div');
+    cartao.className = 'cartao-chefe cartao-' + String(tipo || '').toLowerCase() + (combateReduzMovimento() ? ' sem-movimento' : '');
+    const rotulo = document.createElement('span');
+    rotulo.className = 'cartao-chefe-tipo';
+    rotulo.textContent = tipo || 'CHEFE';
+    const titulo = document.createElement('strong');
+    titulo.textContent = nome || 'Inimigo';
+    cartao.append(rotulo, titulo);
+    if (nivel) {
+        const nv = document.createElement('small');
+        nv.textContent = `Nível ${nivel}`;
+        cartao.appendChild(nv);
+    }
+    arena.appendChild(cartao);
+    setTimeout(() => cartao.remove(), 2300);
+}
+
 // Morte do monstro: flash, tomba para trás, afunda e some numa fumaça.
 function animarMorteMonstro() {
     const el = document.getElementById('sprite-mob');
@@ -2529,7 +2580,9 @@ function animarMorteMonstro() {
         { transform: 'translate(6%, 4%) rotate(14deg)', opacity: 0.9, filter: 'brightness(1.3) saturate(0.4)', offset: 0.5 },
         { transform: 'translate(10%, 18%) rotate(22deg)', opacity: 0, filter: 'brightness(0.6) saturate(0)' }
     ];
-    const anim = el.animate(quadros, { duration: 700, easing: 'ease-in' });
+    // Golpe final: clarão branco e morte em câmera lenta, com a câmera chegando perto.
+    golpeFinalCamera();
+    const anim = el.animate(quadros, { duration: reduz ? 700 : 1150, easing: 'ease-in' });
     window.__eldoraAnimMorteMob = anim;
     // Ao terminar, o estilo fixo mantém o monstro escondido (a próxima luta volta para 1).
     el.style.opacity = '0';
