@@ -73,3 +73,10 @@ body.portal-links-open{overflow:hidden}
 body.portal-confirm-open{overflow:hidden}
 @media(max-width:420px){.portal-confirm-overlay:not([hidden]){padding:18px}.portal-confirm-dialog{padding:19px 17px;border-radius:17px}.portal-confirm-actions{gap:8px}.portal-confirm-actions button{flex:1;min-width:0}}
 @media(prefers-reduced-motion:reduce){.portal-confirm-dialog{animation:none}}
+/* Tema navy + dourado (igual ao menu do herói e ao combate): substitui o roxo antigo.
+   A arte de fundo continua, coberta por um véu azul-marinho. Só aparência; a lógica de login não muda. */
+body{background:linear-gradient(180deg,rgba(10,26,44,.55),rgba(6,14,26,.78)),url('https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/loguin/fundo_login.jpg') center/cover no-repeat fixed;background-color:#0c1020}
+.alert-box{background:radial-gradient(ellipse at top left,#26364a,#172333 55%,#101925);border:1px solid #b99959;border-radius:16px;box-shadow:0 24px 70px #000b,inset 0 1px #ffffff12}
+.btn-personagem{background:#142033;border-color:#c7ab69;color:#e5edf8;border-radius:9px}
+.btn-personagem:hover{background:#c7ab6922}
+.input-container input:-webkit-autofill,.input-container input:-webkit-autofill:hover,.input-container input:-webkit-autofill:focus,.input-container input:-webkit-autofill:active{-webkit-text-fill-color:#eff3fa!important;caret-color:#eff3fa!important;-webkit-box-shadow:0 0 0 1000px #0d1626 inset!important;box-shadow:0 0 0 1000px #0d1626 inset!important}
