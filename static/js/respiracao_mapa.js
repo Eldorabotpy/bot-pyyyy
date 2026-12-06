@@ -1,7 +1,7 @@
 // /static/js/respiracao_mapa.js
 // Respiração parada no mapa: NPCs e outros jogadores sobem e descem ~2% quando estão parados.
-// Só visual. O herói local fica de fora de propósito: ele tem corpo de colisão com as paredes,
-// e esticar o sprite mudaria a caixa de colisão (poderia empurrá-lo da parede aos poucos).
+// Só visual. O herói local respira por outro caminho (ver ligarHeroi): ele tem corpo de colisão
+// com as paredes, e esticar o sprite durante a física mudaria a caixa de colisão.
 // Outros jogadores não têm física e os NPCs não têm colisor registrado, então é seguro neles.
 (function () {
     'use strict';
@@ -50,4 +50,47 @@
     }
 
     setInterval(passo, INTERVALO_MS);
+
+    // ==========================================
+    // 🫁 RESPIRAÇÃO DO HERÓI SEM TOCAR NA COLISÃO
+    // A escala só muda entre o "prerender" e o "render" da cena: a física roda antes,
+    // então o corpo de colisão nunca vê a mudança e o herói não é empurrado da parede.
+    // Os pés ficam no lugar (compensa o y enquanto desenha).
+    // ==========================================
+    function ligarHeroi(c) {
+        if (!c || c.__respiraHeroi) return;
+        c.__respiraHeroi = true;
+        const fase = Math.random() * Math.PI * 2;
+        let salvo = null;
+        const antes = () => {
+            const p = c.player;
+            salvo = null;
+            if (!p || !p.active || !p.visible || reduzMovimento() || c.isMoving || andando(p)) return;
+            const fator = 1 + AMPLITUDE * Math.sin((performance.now() / PERIODO_MS) * Math.PI * 2 + fase);
+            salvo = { p, sy: p.scaleY, y: p.y };
+            const novoSy = p.scaleY * fator;
+            const altura = p.height || 0;
+            p.scaleY = novoSy;
+            p.y = salvo.y - (novoSy - salvo.sy) * altura * (1 - (p.originY ?? 0.5));
+        };
+        const depois = () => {
+            if (!salvo) return;
+            const { p, sy, y } = salvo;
+            if (p.active) { p.scaleY = sy; p.y = y; }
+            salvo = null;
+        };
+        c.events.on('prerender', antes);
+        c.events.on('render', depois);
+        c.events.once('shutdown', () => {
+            depois();
+            c.events.off('prerender', antes);
+            c.events.off('render', depois);
+            c.__respiraHeroi = false;
+        });
+    }
+
+    setInterval(() => {
+        const c = cena();
+        if (c && c.sys && typeof c.sys.isActive === 'function' && c.sys.isActive() && c.player) ligarHeroi(c);
+    }, 1000);
 })();
