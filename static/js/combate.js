@@ -2055,6 +2055,8 @@ function finalizarAnimacaoCombate(dados) {
         // 📦 LOGICA DE ITENS (COM AVISO DE VAZIO) 📦
         // ==========================================
         const itensDropados = dados.recompensas?.itens || dados.recompensas?.drops || dados.recompensas?.loot || [];
+        // Guardado para o mapa mostrar os itens no chão ao voltar (só visual; já estão na mochila).
+        window.__eldoraUltimoLoot = Array.isArray(itensDropados) ? itensDropados.slice() : [];
         const nomesItens = itensDropados.map(item => typeof item === "string" ? item : (item.nome || item.name || item.item_id || "Item"));
         registrarEventoLogCombate({
             actor: "Recompensas",
@@ -2141,6 +2143,11 @@ function sairDaArena(retornoConfirmado = false) {
     }
 
     if (window.dadosCombateAtual && window.dadosCombateAtual.mobHpAtual <= 0) {
+        // Itens da vitória caem no chão onde o monstro estava (antes de removê-lo do mapa).
+        if (window.EldoraLootMapa && window.__eldoraUltimoLoot) {
+            try { window.EldoraLootMapa.soltarDaVitoria(window.__eldoraUltimoLoot, window.dadosCombateAtual.spawnId); } catch (e) {}
+        }
+        window.__eldoraUltimoLoot = null;
         // Tenta apagar pelo Phaser (Caminho antigo)
         if (window.jogoEldora) {
             let cenaMapa = window.jogoEldora.scene.getScene('MapaScene');
