@@ -573,10 +573,6 @@ body.combate-aberto #btn-painel-gm { display:none !important; pointer-events:non
 /* Menu de comandos clássico: painel navy com borda dourada e cantos, ícones em SVG, Atacar em destaque. */
 #tela-combate-global #menu-botoes { position: relative; gap: 8px !important; padding: 10px; border: 1px solid rgba(201,164,92,.8);
   border-radius: 14px; background: linear-gradient(160deg,#17263c,#0a1322); box-shadow: inset 0 1px rgba(255,239,190,.08), 0 6px 18px rgba(0,0,0,.45); }
-#tela-combate-global #menu-botoes::before, #tela-combate-global #menu-botoes::after { content: ''; position: absolute; width: 10px; height: 10px;
-  border: 2px solid #e2c27a; transform: rotate(45deg); background: #0a1322; pointer-events: none; }
-#tela-combate-global #menu-botoes::before { left: -7px; top: -7px; }
-#tela-combate-global #menu-botoes::after { right: -7px; bottom: -7px; }
 #tela-combate-global #menu-botoes .modern-btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px;
   overflow: hidden; border: 1px solid #3d5070; border-radius: 10px; background: linear-gradient(180deg,#25384f,#142236); color: #eef2f8;
   font: 800 15px/1 'Segoe UI',Arial,sans-serif; letter-spacing: .4px; box-shadow: inset 0 1px rgba(255,255,255,.1), 0 3px 0 #08101c; transition: transform .08s, box-shadow .08s, filter .15s; }
@@ -621,3 +617,32 @@ body.combate-aberto #btn-painel-gm { display:none !important; pointer-events:non
 /* Retrato do herói no painel de vitória. */
 .vitoria-nivel-grupo { display: flex; align-items: center; gap: 8px; }
 .vitoria-avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; object-position: top; border: 2px solid #c9a45c; background: #0b1320; box-shadow: 0 0 8px rgba(240,215,150,.35); }
+
+/* ===== Celular em pé: tudo cabe em UMA tela, sem rolagem ===== */
+@media (orientation: portrait) {
+    #tela-combate-global { height: 100vh !important; height: 100dvh !important; overflow: hidden !important; }
+    #tela-combate-global #combate-arena { height: 100% !important; overflow: hidden !important; display: flex; flex-direction: column; }
+    /* A arena fica com o espaço que sobrar depois do registro e dos botões. */
+    #tela-combate-global #arena-box { flex: 1 1 auto !important; height: auto !important; min-height: 0 !important; }
+    #tela-combate-global .combate-painel { flex: 0 0 auto !important; min-height: 0 !important; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)) !important; gap: 8px !important; }
+    #tela-combate-global #menu-botoes, #tela-combate-global #botoes-fim-batalha { margin-top: 0; }
+    #tela-combate-global #menu-botoes { padding: 8px; gap: 7px !important; }
+    #tela-combate-global #menu-botoes .modern-btn { min-height: 46px; font-size: 14px; }
+    #tela-combate-global #botoes-fim-batalha .modern-btn { min-height: 48px; }
+
+    /* Bonecos menores (~75%), com as bases acompanhando. */
+    #tela-combate-global #arena-box #sprite-player { height: 32% !important; max-height: 240px !important; }
+    #tela-combate-global #arena-box #sprite-mob { height: 25% !important; max-height: 200px !important; }
+    #tela-combate-global #plataforma-player { width: 30%; padding-bottom: 7.5%; }
+    #tela-combate-global #plataforma-mob { width: 24%; padding-bottom: 6%; }
+
+    /* Registro: 3 linhas de uma só linha cada (título + texto com reticências), sem bloco vazio. */
+    #tela-combate-global #combat-log-box { flex: 0 0 auto !important; min-height: 0 !important; height: auto !important; }
+    #tela-combate-global .eldora-log-history { flex: 0 0 auto !important; justify-content: flex-start; }
+    #tela-combate-global .eldora-log-entry { padding: 3px 8px; min-height: 0; }
+    #tela-combate-global .eldora-log-entry-copy { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
+    #tela-combate-global .eldora-log-entry-actor, #tela-combate-global .eldora-log-entry-title { flex: none; }
+    #tela-combate-global .eldora-log-entry .eldora-log-entry-detail,
+    #tela-combate-global .eldora-log-entry:not(:last-child) .eldora-log-entry-detail { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #tela-combate-global .eldora-log-empty { padding: 4px 8px; }
+}
