@@ -646,3 +646,17 @@ body.combate-aberto #btn-painel-gm { display:none !important; pointer-events:non
     #tela-combate-global .eldora-log-entry:not(:last-child) .eldora-log-entry-detail { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #tela-combate-global .eldora-log-empty { padding: 4px 8px; }
 }
+
+/* Sombra de contato sob cada lutador (dentro da base) e "respiração" de amassa-e-estica nos monstros. */
+.arena-plataforma::after { content: ''; position: absolute; left: 50%; top: 50%; width: 78%; height: 70%; border-radius: 50%;
+  transform: translate(-50%, -50%); background: radial-gradient(ellipse closest-side, rgba(0,0,0,.42), rgba(0,0,0,.18) 60%, rgba(0,0,0,0) 100%);
+  pointer-events: none; animation: eldora-sombra-respira 2.4s ease-in-out infinite; }
+#plataforma-mob::after { animation-duration: 2.9s; animation-delay: -0.7s; }
+@keyframes eldora-sombra-respira { 0%,100% { transform: translate(-50%,-50%) scale(1); } 50% { transform: translate(-50%,-50%) scale(.93); } }
+@keyframes eldora-respirar-mob { 0%,100% { scale: 1 1; } 50% { scale: .985 1.03; } }
+#tela-combate-global #arena-box #sprite-mob { animation: eldora-respirar-mob 2.9s ease-in-out -0.7s infinite; }
+#tela-combate-global #arena-box #sprite-mob.mob-corrompido { animation: eldora-aura-corrompida 1.3s ease-in-out infinite, eldora-respirar-mob 2.9s ease-in-out -0.7s infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .arena-plataforma::after, #tela-combate-global #arena-box #sprite-mob { animation: none !important; }
+  #tela-combate-global #arena-box #sprite-mob.mob-corrompido { animation: eldora-aura-corrompida 1.3s ease-in-out infinite !important; }
+}

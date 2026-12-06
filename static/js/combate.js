@@ -311,7 +311,9 @@ function eldoraMedirPesSprite(img, aoMedir) {
             }
             cache[src] = {
                 pesY: (base + 1) / h,
-                centroX: maxX >= minX ? (minX + maxX + 1) / 2 / w : 0.5
+                centroX: maxX >= minX ? (minX + maxX + 1) / 2 / w : 0.5,
+                // Largura ocupada perto dos pés (fração da imagem), para dimensionar a base.
+                larguraPes: maxX >= minX ? (maxX - minX + 1) / w : 0.6
             };
             aoMedir(cache[src]);
         } catch (e) { /* imagem sem CORS: mantém a posição padrão do CSS */ }
@@ -333,9 +335,16 @@ function eldoraAlinharPlataforma(spriteId, plataformaId) {
             plat.dataset.baseBottom = String(parseFloat(getComputedStyle(plat).bottom) / arena.clientHeight * 100);
         }
         const baseY = Number(plat.dataset.baseBottom) || 0;
-        const vazioAbaixoPes = img.offsetHeight * (1 - m.pesY);
-        img.style.setProperty('bottom', (baseY - vazioAbaixoPes / arena.clientHeight * 100) + '%', 'important');
+        // Base do tamanho do boneco: ~1,1x a largura dos pés, entre 16% e 46% da arena; altura 30%.
+        const larguraPx = Math.min(arena.clientWidth * 0.46, Math.max(arena.clientWidth * 0.16, img.offsetWidth * (m.larguraPes || 0.6) * 1.1));
+        const alturaPx = larguraPx * 0.3;
+        plat.style.width = (larguraPx / arena.clientWidth * 100) + '%';
+        plat.style.paddingBottom = (alturaPx / arena.clientWidth * 100) + '%';
         plat.style.bottom = baseY + '%';
+        // Os pés ficam a ~58% da altura da elipse (dentro da base, não na borda de cima).
+        const linhaPesPct = baseY - (alturaPx * 0.08) / arena.clientHeight * 100;
+        const vazioAbaixoPes = img.offsetHeight * (1 - m.pesY);
+        img.style.setProperty('bottom', (linhaPesPct - vazioAbaixoPes / arena.clientHeight * 100) + '%', 'important');
         // offsetLeft ignora transform/scale, então a base não "pula" durante animações.
         const x = img.offsetLeft + img.offsetWidth * m.centroX;
         plat.style.left = (x / arena.clientWidth * 100) + '%';
