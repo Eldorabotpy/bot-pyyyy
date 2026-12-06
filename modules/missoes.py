@@ -160,6 +160,7 @@ QUESTS_DATA = {
     # o caminho do Necromante depois de concluir a jornada da Capital.
     "q8_selene_eco_das_catacumbas": {
         "titulo": "O Eco das Catacumbas",
+        "opcional": True,
         "npc": "selene_arquimaga",
         "level_req": 25,
         "pre_req": "q7_selene_guildas",
@@ -175,8 +176,205 @@ QUESTS_DATA = {
         "recompensas": {"xp": 2500, "gold": 1800},
         "fala_aceite": "Selene reconhece o eco que você trouxe das Catacumbas. ‘O Rei Caído guarda uma alma que não se rendeu à morte. Enfrente-o e traga o Ectoplasma; então veremos se sua Centelha pode suportar esse vínculo.’",
         "fala_conclusao": "Quando o Rei Caído enfim repousa, os ecos se unem ao redor de Selene. ‘Você não forçou as almas a obedecer; ofereceu a elas um propósito.’ O ritual abre o caminho do Necromante. A decisão de atravessá-lo agora pertence a você."
+    },
+
+    # ==========================================================
+    # ATO I (complemento): os ecos começam a se mover (nv 11)
+    # Missão de Varek que preenche o intervalo entre o ofício
+    # (nv 7) e o Grimório (nv 17). Não bloqueia a linha de Selene.
+    # ==========================================================
+    "q5b_varek_ecos_floresta": {
+        "titulo": "Ecos sob as Árvores",
+        "npc": "varek",
+        "level_req": 11,
+        "pre_req": "q5_thorek_profissao",
+        "objetivo": (
+            "Batedores relatam espectros caminhando para o norte, na direção da Capital, "
+            "e xamãs goblins tentando prendê-los em totens. Vá à Floresta Sombria, "
+            "derrote 8 Espectros do Bosque e 4 Xamãs Goblins e volte ao Capitão Varek."
+        ),
+        "regiao_objetivo": "floresta_sombria",
+        "regiao_nome": "Floresta Sombria",
+        "requer_monstros_na_regiao": True,
+        "req_itens": {},
+        "req_abates": {"espectro_do_bosque": 8, "xama_goblin": 4},
+        "nomes_abates": {"espectro_do_bosque": "Espectro do Bosque", "xama_goblin": "Xamã Goblin"},
+        "recompensas": {"xp": 1200, "gold": 400},
+        "escolhas": [
+            {"id": "proteger_trilha", "titulo": "Proteger a trilha dos lenhadores", "descricao": "Os vivos que trabalham na floresta vêm primeiro.", "sinais": {"protecao": 1, "dever": 1}},
+            {"id": "seguir_espectros", "titulo": "Seguir o rastro dos espectros", "descricao": "Descobrir para onde eles estão indo.", "sinais": {"curiosidade": 1, "vinculo_espiritual": 1}},
+            {"id": "quebrar_totens", "titulo": "Quebrar os totens dos xamãs", "descricao": "Ninguém deveria aprisionar os mortos.", "sinais": {"coragem": 1, "compaixao": 1}},
+        ],
+        "fala_aceite": "Varek abre um mapa manchado de cera. ‘Todos os espectros andam na mesma direção: a Capital. Fantasmas não fazem isso, recruta. Algo os está chamando.’",
+        "fala_conclusao": "Quando o último totem cai, um espectro para diante de você e aponta para o norte, onde brilha o Cristal de Mana da Capital. Ele some antes de dizer qualquer coisa. Varek anota tudo e paga sua recompensa, sem saber explicar o que você viu."
+    },
+
+    # ==========================================================
+    # ATO II: A COROA PARTIDA (nv 25 a 45)
+    # Campos de Linho e Pico do Grifo. Começa depois do
+    # Reconhecimento da Capital (q7), e não do ritual opcional
+    # do Necromante (q8), para que todas as classes sigam a história.
+    # ==========================================================
+    "q9_varek_palavras_do_rei": {
+        "titulo": "As Palavras de um Rei Morto",
+        "npc": "varek",
+        "level_req": 25,
+        "pre_req": "q7_selene_guildas",
+        "objetivo": (
+            "Os aventureiros que voltam das Catacumbas repetem a última frase do Rei Caído: "
+            "‘Fui traído pela coroa que vocês servem’. Nos Campos de Linho, as banshees "
+            "dizem o mesmo. Derrote 6 Banshees dos Campos e 6 Espantalhos Vivos e descubra "
+            "quem eles foram em vida."
+        ),
+        "regiao_objetivo": "campos_linho",
+        "regiao_nome": "Campos de Linho",
+        "requer_monstros_na_regiao": True,
+        "req_itens": {},
+        "req_abates": {"banshee_dos_campos": 6, "espantalho_vivo": 6},
+        "nomes_abates": {"banshee_dos_campos": "Banshee dos Campos", "espantalho_vivo": "Espantalho Vivo"},
+        "recompensas": {"xp": 4000, "gold": 2000},
+        "escolhas": [
+            {"id": "lealdade", "titulo": "Defender a coroa", "descricao": "Palavras de um morto não provam nada contra Eldora.", "sinais": {"dever": 1, "determinacao": 1}},
+            {"id": "verdade", "titulo": "Buscar a verdade", "descricao": "Se houve traição, ela precisa ser conhecida.", "sinais": {"curiosidade": 1, "prudencia": 1}},
+            {"id": "piedade", "titulo": "Ouvir os mortos", "descricao": "Quem sofre tanto merece ser escutado.", "sinais": {"compaixao": 1, "vinculo_espiritual": 1}},
+        ],
+        "fala_aceite": "Varek fala baixo, longe dos guardas. ‘Servi a coroa a vida inteira. Não acredito em fantasmas acusando reis. Mas quero ter certeza. Vá aos Campos e me traga a verdade, seja ela qual for.’",
+        "fala_conclusao": "Entre os espantalhos você encontra pedaços de tecido com um brasão que não existe mais: uma coroa partida ao meio, o símbolo do Rei Eskel. Os mortos dos Campos eram camponeses do reino dele. Varek fica muito tempo olhando o brasão. ‘Esse reino foi apagado dos livros. Por quê?’"
+    },
+    "q10_selene_linho_e_cinzas": {
+        "titulo": "Linho e Cinzas",
+        "npc": "selene_arquimaga",
+        "level_req": 28,
+        "pre_req": "q9_varek_palavras_do_rei",
+        "objetivo": (
+            "Selene quer entender a maldição dos Campos. Os Lobisomens Camponeses foram "
+            "pessoas comuns, e os Vermes de Seda se alimentam do linho amaldiçoado. "
+            "Derrote 8 Lobisomens Camponeses e 6 Vermes de Seda nos Campos de Linho."
+        ),
+        "regiao_objetivo": "campos_linho",
+        "regiao_nome": "Campos de Linho",
+        "requer_monstros_na_regiao": True,
+        "req_itens": {},
+        "req_abates": {"lobisomem_campones": 8, "verme_de_seda": 6},
+        "nomes_abates": {"lobisomem_campones": "Lobisomem Camponês", "verme_de_seda": "Verme de Seda"},
+        "recompensas": {"xp": 5500, "gold": 2400},
+        "fala_aceite": "Selene examina o brasão da coroa partida e o devolve rápido demais. ‘Maldições antigas se espalham pelo solo. Interrompa o ciclo dos lobisomens antes que ele chegue à Pradaria. Sobre esse brasão… não comente com ninguém por enquanto.’",
+        "fala_conclusao": "Com a maldição enfraquecida, o linho volta a crescer claro. Selene agradece, mas evita seu olhar. Ao sair da torre, você percebe que o Cristal de Mana pulsa mais forte toda vez que um espírito dos Campos se dissolve."
+    },
+    "q11_varek_registro_apagado": {
+        "titulo": "O Registro Apagado",
+        "npc": "varek",
+        "level_req": 31,
+        "pre_req": "q10_selene_linho_e_cinzas",
+        "objetivo": (
+            "Um velho moleiro guardou o último registro do reino de Eskel no alto do moinho, "
+            "mas os Pássaros Roc Gigantes fizeram ninho ali e os Gnomos de Jardim espalharam "
+            "as páginas pelos Campos. Derrote 4 Pássaros Roc Gigantes e 6 Gnomos de Jardim Travessos."
+        ),
+        "regiao_objetivo": "campos_linho",
+        "regiao_nome": "Campos de Linho",
+        "requer_monstros_na_regiao": True,
+        "req_itens": {},
+        "req_abates": {"passaro_roc_gigante": 4, "gnomo_de_jardim_travesso": 6},
+        "nomes_abates": {"passaro_roc_gigante": "Pássaro Roc Gigante", "gnomo_de_jardim_travesso": "Gnomo de Jardim Travesso"},
+        "recompensas": {"xp": 7000, "gold": 2800},
+        "escolhas": [
+            {"id": "entregar_varek", "titulo": "Confiar o registro a Varek", "descricao": "Ele saberá o que fazer com a verdade.", "sinais": {"dever": 1, "protecao": 1}},
+            {"id": "guardar", "titulo": "Guardar o registro consigo", "descricao": "Ninguém deve controlar essa história antes de você entendê-la.", "sinais": {"prudencia": 1, "determinacao": 1}},
+            {"id": "ler_em_voz_alta", "titulo": "Ler os nomes dos mortos", "descricao": "Os esquecidos merecem ser lembrados.", "sinais": {"compaixao": 1, "vinculo_espiritual": 1}},
+        ],
+        "fala_aceite": "Varek entrega um mapa com o moinho marcado. ‘Se esse registro existe, é a única prova que vai sobrar. Traga as páginas antes que os bichos as destruam.’",
+        "fala_conclusao": "As páginas contam que, há trezentos anos, os fundadores de Eldora abriram as portas de Valdhar, a capital de Eskel, durante a noite. O povo de Eskel não morreu em batalha: foi levado até um cristal e nunca mais saiu. A última linha diz: ‘O conselheiro Malvoren jurou que voltaria pelas fendas do mundo’."
+    },
+    "q12_thorek_estrada_antiga": {
+        "titulo": "Asas sobre a Estrada Antiga",
+        "npc": "thorek_mestre",
+        "level_req": 35,
+        "pre_req": "q11_varek_registro_apagado",
+        "objetivo": (
+            "A estrada esquecida para Valdhar sobe pelo Pico do Grifo. Thorek quer ver as "
+            "marcas de ferro cravadas na rocha, mas as Harpias Saqueadoras e os Grifos Jovens "
+            "atacam qualquer um que suba. Derrote 8 Harpias Saqueadoras e 4 Grifos Jovens."
+        ),
+        "regiao_objetivo": "pico_grifo",
+        "regiao_nome": "Pico do Grifo",
+        "requer_monstros_na_regiao": True,
+        "req_itens": {},
+        "req_abates": {"harpia_saqueadora": 8, "grifo_jovem": 4},
+        "nomes_abates": {"harpia_saqueadora": "Harpia Saqueadora", "grifo_jovem": "Grifo Jovem"},
+        "recompensas": {"xp": 8500, "gold": 3200},
+        "fala_aceite": "Thorek cruza os braços. ‘Varek me mostrou o registro. Se houve correntes, houve ferreiros. E eu conheço cada marca de forja deste reino. Abra caminho no Pico e eu leio a pedra.’",
+        "fala_conclusao": "Nas rochas do Pico, Thorek encontra anéis de ferro com a marca do seu próprio clã. Ele fica em silêncio por muito tempo. ‘Meus ancestrais forjaram as correntes que arrastaram aquele povo. Isso aconteceu perto da Forja Abandonada, além da Mina de Ferro.’"
+    },
+    "q13_varek_oferta_do_arauto": {
+        "titulo": "A Oferta do Arauto",
+        "npc": "varek",
+        "level_req": 39,
+        "pre_req": "q12_thorek_estrada_antiga",
+        "objetivo": (
+            "Uma fenda se abriu perto do ninho no alto do Pico, e os Corvos Carniceiros e "
+            "Elementais do Ar se agitam ao redor dela. Derrote 6 Corvos Carniceiros Gigantes "
+            "e 5 Elementais do Ar Menores para alcançar a fenda."
+        ),
+        "regiao_objetivo": "pico_grifo",
+        "regiao_nome": "Pico do Grifo",
+        "requer_monstros_na_regiao": True,
+        "req_itens": {},
+        "req_abates": {"corvo_carniceiro_gigante": 6, "elemental_do_ar_menor": 5},
+        "nomes_abates": {"corvo_carniceiro_gigante": "Corvo Carniceiro Gigante", "elemental_do_ar_menor": "Elemental do Ar Menor"},
+        "recompensas": {"xp": 11000, "gold": 3600},
+        "escolhas": [
+            {"id": "ouvir_malvoren", "titulo": "Ouvir o que ele tem a dizer", "descricao": "Entender o inimigo antes de julgá-lo.", "sinais": {"curiosidade": 1, "vinculo_espiritual": 1}},
+            {"id": "recusar_malvoren", "titulo": "Recusar qualquer acordo", "descricao": "Quem abre fendas no mundo não é aliado.", "sinais": {"dever": 1, "protecao": 1}},
+            {"id": "enfrentar_malvoren", "titulo": "Atacar antes que ele fale", "descricao": "Não dar tempo para uma armadilha.", "sinais": {"coragem": 1, "determinacao": 1}},
+        ],
+        "fala_aceite": "Varek aperta o cabo da espada. ‘Fendas, como no registro. Se o tal conselheiro voltou, quero saber o que ele quer. Vá, mas volte vivo.’",
+        "fala_conclusao": "Na beira da fenda surge uma figura envolta em sombra: Malvoren, o Arauto. ‘Eldora vive da dor do meu povo. Cada luz da Capital queima com uma alma presa no Cristal. Me ajude a quebrá-lo e os mortos descansarão.’ Ele some antes da sua resposta. Varek ouve o relato pálido. ‘Precisamos falar com Selene. Agora.’"
+    },
+    "q14_selene_o_que_ela_guardava": {
+        "titulo": "O Que a Arquimaga Guardava",
+        "npc": "selene_arquimaga",
+        "level_req": 43,
+        "pre_req": "q13_varek_oferta_do_arauto",
+        "conclusao_nivel": 45,
+        "objetivo": (
+            "Selene só aceita falar depois de proteger o ninho do Pico, onde a energia da fenda "
+            "está deformando as criaturas. Derrote 3 Wyverns Filhotes e 1 Abelha Gigante Rainha, "
+            "alcance o Nível 45 e volte à Arquimaga."
+        ),
+        "regiao_objetivo": "pico_grifo",
+        "regiao_nome": "Pico do Grifo",
+        "requer_monstros_na_regiao": True,
+        "req_itens": {},
+        "req_abates": {"wyvern_filhote": 3, "abelha_gigante_rainha": 1},
+        "nomes_abates": {"wyvern_filhote": "Wyvern Filhote", "abelha_gigante_rainha": "Abelha Gigante Rainha"},
+        "recompensas": {"xp": 14000, "gold": 4500},
+        "fala_aceite": "Selene fecha a porta da torre. ‘Você merece a verdade, e vai ouvi-la. Mas primeiro feche o que a fenda está deformando no Pico. Se Malvoren usar aquele ninho, a Capital terá wyverns nos muros.’",
+        "fala_conclusao": "Selene confessa: a ordem dela guarda o Cristal desde a fundação de Eldora, e ela sempre soube das almas presas. ‘Eu achava que era o preço da paz. Mas a ordem esconde mais alguma coisa, e nem eu sei o quê. As respostas estão onde o Cristal foi arrancado da terra: na Mina de Ferro.’ Ato II concluído."
     }
 }
+
+def regiao_tem_monstros(regiao: str) -> bool:
+    """Indica se a região já tem monstros posicionados no mapa.
+
+    Missões marcadas com requer_monstros_na_regiao ficam como "em breve"
+    até a região ganhar spawns em map_spawns.py. Assim a história das
+    regiões futuras pode ser escrita antes de o mapa ficar pronto.
+    """
+    if not regiao:
+        return True
+    try:
+        from modules.game_data.map_spawns import MAP_SPAWNS
+    except Exception:
+        return False
+    return bool(MAP_SPAWNS.get(regiao))
+
+
+def _missao_regiao_pronta(q_data: dict) -> bool:
+    if not q_data.get("requer_monstros_na_regiao"):
+        return True
+    return regiao_tem_monstros(q_data.get("regiao_objetivo"))
+
 
 def _int_seguro(valor, padrao=0):
     try:
@@ -381,6 +579,15 @@ def obter_status_npc(player_data: dict, npc_id: str) -> dict:
             })
             continue
 
+        if status_atual not in ("ativa", "em_andamento") and not _missao_regiao_pronta(q_data):
+            missoes_bloqueadas.append({
+                "id": q_id,
+                "data": q_data,
+                "tipo": "regiao",
+                "regiao_nome": q_data.get("regiao_nome") or q_data.get("regiao_objetivo"),
+            })
+            continue
+
         if q_data.get("requires_profession"):
             profissao = player_data.get("profession") or {}
             if not isinstance(profissao, dict) or not (profissao.get("key") or profissao.get("type")):
@@ -521,6 +728,14 @@ def obter_status_npc(player_data: dict, npc_id: str) -> dict:
                 "id": q_id,
                 "data": q_data,
             })
+
+    # A história principal aparece antes das rotas opcionais (como o ritual
+    # do Necromante), porque a janela do NPC mostra a primeira de cada lista.
+    def _ordem(pacote):
+        return 1 if (pacote.get("data") or {}).get("opcional") else 0
+
+    for lista in (missoes_disponiveis, missoes_em_andamento, missoes_concluidas, missoes_bloqueadas):
+        lista.sort(key=_ordem)
 
     quest_caravana = my_quests.get("q3_varek_provacao", {}) or {}
     necromante_revelado = (
@@ -728,6 +943,12 @@ def aceitar_missao(
         return {
             "success": False,
             "error": "Você já despertou como Necromante; este ritual é destinado a quem escolheu outra classe."
+        }
+
+    if not _missao_regiao_pronta(q_data):
+        return {
+            "success": False,
+            "error": f"{q_data.get('regiao_nome') or 'Essa região'} ainda está sendo preparada. Esta etapa da história será liberada em breve."
         }
 
     if q_data.get("requires_profession"):

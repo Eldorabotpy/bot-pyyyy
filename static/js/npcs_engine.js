@@ -250,11 +250,37 @@ class NPCsEngine {
                         }
                         return;
                     } else {
-                        interagirMestre('thorek', "Mestre-Artesão Thorek", 
+                        // Depois do ofício, Thorek volta a ter etapas da história
+                        // principal. O servidor decide se há alguma para ele.
+                        const abrirMissoesThorek = async () => {
+                            try {
+                                const uid = localStorage.getItem('jogadorEldoraID');
+                                if (!uid || !window.motorMissoesNPC?.interagir) return false;
+                                const resp = await fetch(`/api/npc/thorek_mestre/status?user_id=${encodeURIComponent(uid)}`);
+                                const dados = await resp.json();
+                                const st = dados?.status || {};
+                                const temMissao = ['disponiveis', 'em_andamento', 'prontas_para_entrega']
+                                    .some(chave => Array.isArray(st[chave]) && st[chave].length > 0);
+                                if (!temMissao) return false;
+                                window.motorMissoesNPC.interagir(
+                                    'thorek_mestre',
+                                    'Mestre-Artesão Thorek',
+                                    'https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/classes/npc_thorek.png'
+                                );
+                                return true;
+                            } catch (erro) {
+                                console.warn('Não foi possível consultar as missões de Thorek:', erro);
+                                return false;
+                            }
+                        };
+                        abrirMissoesThorek().then(aberto => {
+                            if (aberto) return;
+                            interagirMestre('thorek', "Mestre-Artesão Thorek", 
                             "A forja aguarda. Quer aprender a moldar o metal?",
                             "Você já é da forja! A sua bancada de trabalho estará pronta em breve.",
                             "Você já serve a outra guilda. Concentre-se no seu ofício e volte quando tiver o Selo da Maestria."
                         );
+                        });
                     }
                 }
                 // ===============================================

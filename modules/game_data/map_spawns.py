@@ -351,6 +351,85 @@ MAP_SPAWNS = {
     # ==========================================
     # 🏰 DUNGEON 01 — CATACUMBAS DO REI CAÍDO
     # ==========================================
+    # Campos de Linho (nv 25-35): posições conferidas sobre o mapa renderizado, fora das
+    # colisões, portais e transições.
+    "campos_linho": gerar_spawns("campos", [
+        ("espantalho_vivo", 12, 9),
+        ("espantalho_vivo", 18, 4),
+        ("espantalho_vivo", 42, 8),
+        ("espantalho_vivo", 52, 9),
+        ("espantalho_vivo", 38, 44),
+        ("espantalho_vivo", 50, 40),
+        ("espantalho_vivo", 14, 50),
+
+        ("lobisomem_campones", 13, 24),
+        ("lobisomem_campones", 16, 16),
+        ("lobisomem_campones", 38, 12),
+        ("lobisomem_campones", 46, 26),
+        ("lobisomem_campones", 24, 38),
+        ("lobisomem_campones", 30, 44),
+
+        ("banshee_dos_campos", 14, 36),
+        ("banshee_dos_campos", 20, 44),
+        ("banshee_dos_campos", 13, 54),
+        ("banshee_dos_campos", 24, 52),
+        ("banshee_dos_campos", 40, 52),
+        ("banshee_dos_campos", 48, 50),
+
+        ("verme_de_seda", 8, 18),
+        ("verme_de_seda", 22, 12),
+        ("verme_de_seda", 48, 20),
+        ("verme_de_seda", 54, 36),
+        ("verme_de_seda", 46, 46),
+        ("verme_de_seda", 28, 48),
+
+        ("gnomo_de_jardim_travesso", 40, 19),
+        ("gnomo_de_jardim_travesso", 50, 24),
+        ("gnomo_de_jardim_travesso", 26, 30),
+        ("gnomo_de_jardim_travesso", 6, 24),
+        ("gnomo_de_jardim_travesso", 54, 14),
+
+        ("passaro_roc_gigante", 20, 18),
+        ("passaro_roc_gigante", 53, 3),
+        ("passaro_roc_gigante", 18, 30),
+        ("passaro_roc_gigante", 54, 48),
+    ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
+
+    # Pico do Grifo (nv 35-45): posições conferidas sobre o mapa renderizado, fora das
+    # colisões, portais e transições.
+    "pico_grifo": gerar_spawns("pico", [
+        ("harpia_saqueadora", 12, 30),
+        ("harpia_saqueadora", 17, 34),
+        ("harpia_saqueadora", 8, 42),
+        ("harpia_saqueadora", 20, 46),
+        ("harpia_saqueadora", 14, 52),
+        ("harpia_saqueadora", 24, 40),
+
+        ("grifo_jovem", 40, 34),
+        ("grifo_jovem", 46, 36),
+        ("grifo_jovem", 50, 32),
+        ("grifo_jovem", 38, 42),
+        ("grifo_jovem", 54, 44),
+
+        ("corvo_carniceiro_gigante", 27, 22),
+        ("corvo_carniceiro_gigante", 36, 21),
+        ("corvo_carniceiro_gigante", 43, 25),
+        ("corvo_carniceiro_gigante", 31, 26),
+        ("corvo_carniceiro_gigante", 23, 25),
+
+        ("elemental_do_ar_menor", 27, 14),
+        ("elemental_do_ar_menor", 35, 16),
+        ("elemental_do_ar_menor", 22, 19),
+        ("elemental_do_ar_menor", 30, 18),
+
+        ("wyvern_filhote", 26, 7),
+        ("wyvern_filhote", 31, 11),
+        ("wyvern_filhote", 36, 7),
+
+        ("abelha_gigante_rainha", 10, 56),
+        ("abelha_gigante_rainha", 44, 52),
+    ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
+
     "dungeon_01": gerar_spawns("dungeon01", [
 
         # ======================================

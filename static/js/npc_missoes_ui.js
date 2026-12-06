@@ -610,6 +610,14 @@ class MotorDeMissoesNPC {
             ? status.bloqueadas[0]
             : null;
         if (missaoBloqueada) {
+            if (missaoBloqueada.tipo === 'regiao') {
+                conteudo.innerHTML = `
+                    <h3 class="missao-titulo">📜 ${missaoBloqueada.data.titulo}</h3>
+                    <p class="missao-desc">${missaoBloqueada.regiao_nome || 'Esta região'} ainda está sendo preparada pelos cartógrafos do reino. Esta etapa da história será liberada em breve.</p>
+                    <button class="btn-missao btn-fechar-missao" onclick="document.getElementById('modal-missao-npc').style.display='none'">VOLTAR À JORNADA</button>
+                `;
+                return;
+            }
             if (missaoBloqueada.tipo === 'profissao') {
                 conteudo.innerHTML = `
                     <h3 class="missao-titulo">📜 ${missaoBloqueada.data.titulo}</h3>
