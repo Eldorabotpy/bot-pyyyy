@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.mundodeeldora.app",
+      "sha256_cert_fingerprints": [
+        "51:26:17:FF:41:4B:C6:CD:0A:A7:89:A5:33:F6:69:20:38:FC:14:FF:7E:45:F9:28:31:C9:FC:3B:8E:67:4D:B6"
+      ]
+    }
+  }
+]
