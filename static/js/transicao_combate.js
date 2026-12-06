@@ -17,12 +17,6 @@
         return e;
     }
 
-    function nomeDoInimigo(opcoes) {
-        var d = (opcoes && (opcoes.mobData || opcoes.mob)) || {};
-        var nome = d.name || d.nome || d.display_name || '';
-        return String(nome || '').trim();
-    }
-
     function arenaPronta() {
         var arena = document.getElementById('combate-arena');
         return !!(arena && arena.style.display === 'flex');
@@ -57,13 +51,15 @@
         var fundo = el('div', 'position:absolute;inset:0;background:#05070f;opacity:0;');
         caixa.appendChild(fundo);
 
-        var nome = nomeDoInimigo(opcoes);
+        // O nome real só aparece depois que o servidor responde (monstro ainda
+        // desconhecido no bestiário continua "Criatura Desconhecida").
         var titulo = el('div',
             'position:absolute;left:0;right:0;top:50%;margin-top:-34px;text-align:center;' +
             'font-family:Cinzel,Georgia,serif;color:#fde68a;letter-spacing:2px;opacity:0;' +
             'text-shadow:0 0 12px rgba(251,191,36,.7),0 2px 4px #000;');
         titulo.appendChild(el('div', 'font-size:13px;color:#fca5a5;letter-spacing:4px;', 'BATALHA'));
-        titulo.appendChild(el('div', 'font-size:26px;font-weight:700;margin-top:4px;', nome || 'Um inimigo surge!'));
+        var linhaNome = el('div', 'font-size:26px;font-weight:700;margin-top:4px;', 'Um inimigo surge!');
+        titulo.appendChild(linhaNome);
 
         if (reduz()) {
             caixa.appendChild(titulo);
@@ -103,7 +99,20 @@
         (function esperar() {
             if (atual !== caixa) return;
             var passou = Date.now() - inicio;
-            if (passou >= minimo && (arenaPronta() || !combateAberto() && passou > 1200 || passou > 6000)) {
+            if (passou >= minimo && arenaPronta() && !caixa.dataset.nomeMostrado) {
+                caixa.dataset.nomeMostrado = '1';
+                var hud = document.getElementById('hud-nome-mob');
+                var real = hud ? String(hud.innerText || '').trim() : '';
+                if (real) {
+                    linhaNome.textContent = real;
+                    if (!reduz()) linhaNome.animate([{ transform: 'scale(1.25)', opacity: 0.4 }, { transform: 'scale(1)', opacity: 1 }], { duration: 220, easing: 'ease-out' });
+                    setTimeout(function () { abrir(caixa); }, reduz() ? 250 : 450);
+                    return;
+                }
+                abrir(caixa);
+                return;
+            }
+            if (passou >= minimo && (!combateAberto() && passou > 1200 || passou > 6000)) {
                 abrir(caixa);
                 return;
             }
