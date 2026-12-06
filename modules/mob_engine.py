@@ -1,6 +1,7 @@
 # modules/mob_engine.py
 import json
 import math
+from modules.game_data.monster_xp import xp_do_monstro
 import random
 import threading
 import time
@@ -276,7 +277,7 @@ class GerenciadorCacada(DungeonPersistence):
         mob_vivo["defense"] = math.floor(base_stats.get("defense", 0) * mult_status)
         
         # 5. Salva a recompensa gorda para quem derrotar o bicho!
-        mob_vivo["xp_reward"] = math.floor(base_stats.get("xp_reward", 10) * mult_recompensa)
+        mob_vivo["xp_reward"] = xp_do_monstro(base_stats.get("xp_reward", 10), nivel_final, mult_recompensa)
         mob_vivo["gold_drop"] = math.floor(base_stats.get("gold_drop", 0) * mult_recompensa)
 
         is_boss = any((
