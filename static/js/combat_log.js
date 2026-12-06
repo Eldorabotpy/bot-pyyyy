@@ -220,6 +220,7 @@
         digitar(title, event.title);
         const entries = state.feed.querySelectorAll(".eldora-log-entry");
         if (entries.length > 5) entries[0].remove();
+        state.feed.scrollTop = state.feed.scrollHeight;
         state.count = Math.min(5, state.count + 1);
         const count = state.heading.querySelector("[data-log-count], #combat-log-count");
         if (count) count.textContent = `${state.count}/5 ações`;
