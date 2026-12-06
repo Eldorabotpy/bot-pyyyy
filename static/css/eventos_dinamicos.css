@@ -7,7 +7,7 @@
   justify-content: center;
   padding: 8px;
   overflow: hidden;
-  background: #080611dd;
+  background: #03070ddd;
   backdrop-filter: blur(5px);
 }
 
@@ -22,11 +22,11 @@
   height: min(850px, calc(100dvh - 16px));
   min-height: 0;
   overflow: hidden;
-  border: 1px solid #8060aa;
+  border: 1px solid #b99959;
   border-radius: 16px;
-  background: radial-gradient(ellipse at 50% 0%, #382353 0, #171426 48%, #11111b 100%);
+  background: radial-gradient(ellipse at 50% 0%, #26364a 0, #172333 48%, #101925 100%);
   box-shadow: 0 22px 80px #000b;
-  color: #eee9f6;
+  color: #e8edf5;
 }
 
 #eventos-conteudo {
@@ -39,12 +39,12 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #74538d transparent;
+  scrollbar-color: #8a7444 transparent;
   padding: 54px 24px 22px;
 }
 
 #eventos-conteudo::-webkit-scrollbar { width: 6px; }
-#eventos-conteudo::-webkit-scrollbar-thumb { border-radius: 8px; background: #74538d; }
+#eventos-conteudo::-webkit-scrollbar-thumb { border-radius: 8px; background: #8a7444; }
 #eventos-conteudo::-webkit-scrollbar-track { background: transparent; }
 
 .eventos-fechar {
@@ -58,7 +58,7 @@
   place-items: center;
   border: 1px solid #ffffff1c;
   border-radius: 50%;
-  background: #292337;
+  background: #172333;
   color: #fff;
   font-size: 25px;
   line-height: 1;
@@ -72,22 +72,22 @@
   flex-direction: column;
   justify-content: flex-end;
   overflow: hidden;
-  border: 1px solid #7a579c;
+  border: 1px solid #9c8049;
   border-radius: 12px;
   padding: 22px 24px;
-  background: linear-gradient(100deg, #130d20ee, #2b1639aa), var(--evento-banner, linear-gradient(135deg, #29183e, #10101a));
+  background: linear-gradient(100deg, #0f1828ee, #1c2a3daa), var(--evento-banner, linear-gradient(135deg, #1b293b, #0f1626));
   background-position: center;
   background-size: cover;
 }
 
 .eventos-kicker { color: #d5afff; text-transform: uppercase; letter-spacing: .15em; font-size: .72rem; }
 .eventos-hero h2 { margin: 6px 0 4px; color: #fff; font: 700 clamp(1.4rem, 4vw, 2.15rem) Cinzel, serif; overflow-wrap: anywhere; }
-.eventos-desc { max-width: 610px; margin: 0; color: #e0d8e9; line-height: 1.45; }
+.eventos-desc { max-width: 610px; margin: 0; color: #d1d9e5; line-height: 1.45; }
 .eventos-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
 .eventos-meta span, .eventos-pill { border: 1px solid #ffffff23; border-radius: 999px; background: #ffffff0c; padding: 7px 10px; font-size: .82rem; }
-.eventos-progress { height: 12px; overflow: hidden; border: 1px solid #614879; border-radius: 20px; background: #08070e; }
+.eventos-progress { height: 12px; overflow: hidden; border: 1px solid #52647a; border-radius: 20px; background: #0b1320; }
 .eventos-progress i { display: block; height: 100%; background: linear-gradient(90deg, #733bb0, #c28cff); box-shadow: 0 0 16px #a459e9; transition: width .4s; }
-.eventos-progress-label { display: flex; justify-content: space-between; gap: 12px; margin: 7px 2px; color: #cec1df; font-size: .83rem; }
+.eventos-progress-label { display: flex; justify-content: space-between; gap: 12px; margin: 7px 2px; color: #c3cfdf; font-size: .83rem; }
 .eventos-progress-label > * { min-width: 0; }
 
 .eventos-tabs {
@@ -101,26 +101,26 @@
 
 .eventos-tabs button, .eventos-claim {
   min-width: 0;
-  border: 1px solid #6f5487;
+  border: 1px solid #52647a;
   border-radius: 8px;
-  background: #251d32;
+  background: #142033;
   color: #eee;
   padding: 9px 10px;
   cursor: pointer;
 }
 
 .eventos-tabs button { overflow-wrap: anywhere; }
-.eventos-tabs button.active { border-color: #bb8ee2; background: #69408d; }
+.eventos-tabs button.active { border-color: #c7ab69; background: #c7ab6922; color: #eed7a0; }
 .eventos-panel { min-height: 0; }
 .eventos-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; margin: 8px 0; border: 1px solid #ffffff18; border-radius: 10px; background: #ffffff08; padding: 12px; }
 .eventos-row > div { min-width: 0; flex: 1 1 auto; }
-.eventos-row small { display: block; margin-top: 4px; color: #b9abc9; line-height: 1.4; }
-.eventos-claim { flex: 0 0 auto; white-space: nowrap; background: #5f3a82; }
+.eventos-row small { display: block; margin-top: 4px; color: #9eafc6; line-height: 1.4; }
+.eventos-claim { flex: 0 0 auto; white-space: nowrap; border-color: #e5c784; background: linear-gradient(110deg, #ead394, #bf9b53); color: #271f11; font-weight: 700; }
 .eventos-claim:disabled { opacity: .5; cursor: default; }
-.eventos-empty, .eventos-carregando { padding: 28px 10px; color: #cbbadb; text-align: center; }
+.eventos-empty, .eventos-carregando { padding: 28px 10px; color: #aebcd0; text-align: center; }
 .eventos-ranking { width: 100%; border-collapse: collapse; }
 .eventos-ranking td { padding: 10px; border-bottom: 1px solid #ffffff16; }
-.eventos-ranking td:last-child { color: #e3c7ff; font-weight: bold; text-align: right; }
+.eventos-ranking td:last-child { color: #ead39a; font-weight: bold; text-align: right; }
 .eventos-error { padding: 24px; color: #ffb5c0; text-align: center; }
 
 @media (max-width: 540px) {
