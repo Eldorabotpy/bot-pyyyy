@@ -233,6 +233,19 @@ function animarEfeitoVisual(alvoId, tipoEfeito = 'corte', corExtra = '#fff') {
     }
 }
 
+// Evolução visível: tier da classe do herói (1 = classe base). Espelha tier_num de
+// modules/game_data/class_evolution.py; classes fora da lista usam tier 1 (sem aura).
+const TIERS_CLASSE_ELDORA = {"cavaleiro": 2, "templario": 3, "guardiao_divino": 4, "avatar_da_egide": 5, "lenda_divina": 6, "barbaro": 2, "selvagem": 3, "ira_primordial": 4, "avatar_da_calamidade": 5, "deus_da_ira": 6, "franco_atirador": 2, "olho_de_aguia": 3, "atirador_espectral": 4, "o_horizonte_longinquo": 5, "lenda_do_arco": 6, "punho_elemental": 2, "ascendente": 3, "punho_divino": 4, "o_dragao_interior": 5, "lenda_do_punho": 6, "elementalista": 2, "arquimago": 3, "mago_de_batalha": 4, "arcanista_supremo": 5, "aspecto_arcano": 6, "menestrel": 2, "trovador": 3, "mestre_de_concerto": 4, "harmonista": 5, "aspecto_musical": 6, "ladrao_de_sombras": 2, "ninja": 3, "mestre_das_laminas": 4, "ceifador": 5, "aspecto_da_noite": 6, "ronin": 2, "kenshi": 3, "shogunato": 4, "mestre_de_bushido": 5, "aspecto_da_lamina": 6, "clerigo": 2, "sacerdote": 3, "hierofante": 4, "oraculo_celestial": 5, "lenda_da_cura": 6};
+
+function aplicarAuraTierCombate(classe) {
+    const arena = document.getElementById('arena-box');
+    if (!arena) return;
+    for (let t = 2; t <= 6; t++) arena.classList.remove('tier-heroi-' + t);
+    const chave = String(classe || '').toLowerCase().trim();
+    const tier = TIERS_CLASSE_ELDORA[chave] || 1;
+    if (tier >= 2) arena.classList.add('tier-heroi-' + tier);
+}
+
 // Entrada da luta: monstro surge na plataforma, herói desliza até a sua (~500 ms).
 function animarEntradaCombate() {
     const mob = document.getElementById('sprite-mob');
@@ -871,6 +884,7 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         document.getElementById('sprite-player').style.opacity = "1";
         document.getElementById('sprite-mob').style.transform = "translate(0, 0)";
         document.getElementById('sprite-player').style.transform = "translate(0, 0)";
+        aplicarAuraTierCombate(est.classe_player);
         animarEntradaCombate();
 
         // 💥 LÓGICA DE EMBOSCADA (TREMER TELA E LOG VERMELHO)

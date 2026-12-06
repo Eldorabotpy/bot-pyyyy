@@ -293,7 +293,7 @@
 
 /* Reduzir movimento: sem tremor, respiração, fumaça ou knockback (o JS também verifica). */
 @media (prefers-reduced-motion: reduce) {
-    #sprite-player, #sprite-mob { animation: none !important; }
+    #sprite-player, #sprite-mob, #tela-combate-global #arena-box.tier-heroi-6 #sprite-player { animation: none !important; }
     #sprite-mob.mob-corrompido { animation: eldora-aura-corrompida 1.3s ease-in-out infinite !important; }
     .shake-animation, .shake-hard { animation: none !important; }
     .combate-fumaca, .heal-particle { display: none !important; }
@@ -394,13 +394,35 @@
         rgba(214, 190, 140, .30) 0%,
         rgba(150, 124, 82, .34) 55%,
         rgba(78, 60, 38, .46) 74%,
-        rgba(255, 228, 160, .78) 82%,
+        var(--aro-plataforma, rgba(255, 228, 160, .78)) 82%,
         rgba(255, 228, 160, .25) 89%,
         rgba(255, 228, 160, 0) 100%);
     filter: drop-shadow(0 5px 7px rgba(0, 0, 0, .55));
 }
 #plataforma-mob { left: 72%; bottom: 46%; width: 30%; padding-bottom: 7.5%; }
 #plataforma-player { left: 26%; bottom: 26%; width: 40%; padding-bottom: 10%; }
+
+/* Evolução visível: aura e aro da base pela tier da classe (1 = base, sem aura; 6 = lendária). */
+#tela-combate-global #arena-box #sprite-player { filter: drop-shadow(2px 4px 6px rgba(0,0,0,.6)); }
+#arena-box.tier-heroi-2 { --aura-heroi: rgba(74, 222, 128, .85); }
+#arena-box.tier-heroi-3 { --aura-heroi: rgba(56, 189, 248, .9); }
+#arena-box.tier-heroi-4 { --aura-heroi: rgba(192, 132, 252, .95); }
+#arena-box.tier-heroi-5 { --aura-heroi: rgba(251, 146, 60, .95); }
+#arena-box.tier-heroi-6 { --aura-heroi: rgba(253, 224, 71, 1); }
+#tela-combate-global #arena-box[class*="tier-heroi-"] #sprite-player {
+    filter: drop-shadow(2px 4px 6px rgba(0,0,0,.6)) drop-shadow(0 0 7px var(--aura-heroi));
+}
+#tela-combate-global #arena-box.tier-heroi-5 #sprite-player,
+#tela-combate-global #arena-box.tier-heroi-6 #sprite-player {
+    filter: drop-shadow(2px 4px 6px rgba(0,0,0,.6)) drop-shadow(0 0 10px var(--aura-heroi)) drop-shadow(0 0 3px var(--aura-heroi));
+}
+#arena-box[class*="tier-heroi-"] #plataforma-player { --aro-plataforma: var(--aura-heroi); }
+/* Tier 6: a aura pulsa devagar junto com a respiração. */
+@keyframes eldora-aura-lendaria {
+    0%, 100% { filter: drop-shadow(2px 4px 6px rgba(0,0,0,.6)) drop-shadow(0 0 8px var(--aura-heroi)); }
+    50% { filter: drop-shadow(2px 4px 6px rgba(0,0,0,.6)) drop-shadow(0 0 16px var(--aura-heroi)) drop-shadow(0 0 4px var(--aura-heroi)); }
+}
+#tela-combate-global #arena-box.tier-heroi-6 #sprite-player { animation: eldora-respirar 2.4s ease-in-out infinite, eldora-aura-lendaria 2.4s ease-in-out infinite; }
 
 /* Combate: arena flexível e painel legível em telas pequenas. */
 body.combate-aberto #btn-painel-gm { display:none !important; pointer-events:none !important; }
