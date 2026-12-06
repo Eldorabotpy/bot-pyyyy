@@ -2390,6 +2390,8 @@ async def processar_turno_combate(
         })
     if eh_prova_evolucao and "evolution_trial" in player:
         campos_atualizados["evolution_trial"] = player.get("evolution_trial")
+    # Separa o tempo de preparo do tempo da gravação no banco (só diagnóstico no log).
+    marcar_fase_combate("preparar gravação")
     users_collection.update_one(
         {"_id": ObjectId(user_id)},
         {"$set": campos_atualizados}
