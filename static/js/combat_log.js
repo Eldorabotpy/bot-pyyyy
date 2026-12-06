@@ -207,20 +207,37 @@
             val.textContent = `${event.value}${event.unit ? ` ${event.unit}` : ""}`;
             side.appendChild(val);
         }
-        const flag = String(event.flag || "").trim();
-        if (flag && !event.title.toLocaleLowerCase("pt-BR").includes(flag.toLocaleLowerCase("pt-BR"))) {
+        const flagTexto = String(event.flag || "").trim();
+        if (flagTexto && !event.title.toLocaleLowerCase("pt-BR").includes(flagTexto.toLocaleLowerCase("pt-BR"))) {
             const badge = document.createElement("span");
             badge.className = "eldora-log-entry-flag";
-            badge.textContent = flag;
+            badge.textContent = flagTexto;
             side.appendChild(badge);
         }
         if (side.childElementCount) line.appendChild(side);
         state.feed.appendChild(line);
+        digitar(message, event.title);
+        digitar(title, event.title);
         const entries = state.feed.querySelectorAll(".eldora-log-entry");
         if (entries.length > 5) entries[0].remove();
         state.count = Math.min(5, state.count + 1);
         const count = state.heading.querySelector("[data-log-count], #combat-log-count");
         if (count) count.textContent = `${state.count}/5 ações`;
+    }
+
+    // Efeito de RPG clássico: a linha nova aparece sendo "digitada" (~0,35 s).
+    function digitar(node, texto) {
+        const reduz = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!node || reduz || !texto || texto.length > 90) return;
+        const total = texto.length;
+        const passo = Math.max(1, Math.ceil(total / 18));
+        let i = 0;
+        node.textContent = "";
+        const timer = setInterval(() => {
+            i = Math.min(total, i + passo);
+            node.textContent = texto.slice(0, i);
+            if (i >= total || !node.isConnected) { node.textContent = texto; clearInterval(timer); }
+        }, 20);
     }
 
     function pushText(root, text, options = {}) {
