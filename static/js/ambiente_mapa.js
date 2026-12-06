@@ -134,6 +134,61 @@
         setTimeout(() => f.remove(), 4000);
     }
 
+
+    // ==========================================
+    // 🌗 DIA E NOITE PELO HORÁRIO DO CELULAR
+    // Um véu de cor bem leve sobre o mundo (profundidade 940), abaixo dos painéis
+    // fixos do Phaser (950+) e dos vaga-lumes; o HUD em HTML fica de fora.
+    // Não roda em lugares fechados (Catacumbas, Mina).
+    // ==========================================
+    const SEM_CEU = { dungeon_01: true, mina_ferro: true };
+    // [hora, cor, opacidade]
+    const CEU = [
+        [0, 0x071652, 0.42], [4.5, 0x071652, 0.40], [6, 0xff8a6a, 0.14], [7.5, 0xffd08a, 0.06],
+        [9, 0xffffff, 0], [16, 0xffffff, 0], [17.2, 0xff9a1f, 0.15], [18.5, 0xff6a2a, 0.20],
+        [19.6, 0x3d2580, 0.30], [21, 0x071652, 0.40], [24, 0x071652, 0.42]
+    ];
+
+    function misturar(a, b, t) {
+        const r = ((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t;
+        const g = ((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t;
+        const bl = (a & 255) + ((b & 255) - (a & 255)) * t;
+        return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(bl);
+    }
+
+    function corDoCeu(data) {
+        const h = data.getHours() + data.getMinutes() / 60;
+        for (let i = 0; i < CEU.length - 1; i++) {
+            const [h1, c1, a1] = CEU[i], [h2, c2, a2] = CEU[i + 1];
+            if (h >= h1 && h <= h2) {
+                const t = h2 === h1 ? 0 : (h - h1) / (h2 - h1);
+                // na virada do branco para colorido, usa a cor do lado colorido
+                const cor = a1 === 0 ? c2 : a2 === 0 ? c1 : misturar(c1, c2, t);
+                return { cor, alfa: a1 + (a2 - a1) * t, noite: h >= 20.5 || h < 5.2 };
+            }
+        }
+        return { cor: 0xffffff, alfa: 0, noite: false };
+    }
+
+    function cicloDia(c, zona) {
+        if (SEM_CEU[c.regiaoAtual]) return null;
+        const veu = c.add.rectangle(0, 0, 10, 10, 0x000000, 0).setOrigin(0, 0).setDepth(940);
+        let vagalumes = null;
+        const aplicar = () => {
+            const ceu = corDoCeu(new Date());
+            veu.setFillStyle(ceu.cor, ceu.alfa);
+            const temVagalume = (CLIMA[c.regiaoAtual] || []).includes('vagalumes');
+            if (ceu.noite && !temVagalume && !vagalumes && !reduzMovimento()) vagalumes = criarClima(c, 'vagalumes', zona);
+            if (!ceu.noite && vagalumes) { vagalumes.destroy(); vagalumes = null; }
+        };
+        aplicar();
+        const relogio = c.time.addEvent({ delay: 60000, loop: true, callback: aplicar });
+        return {
+            seguir(v) { veu.setPosition(v.x - 4, v.y - 4); veu.setSize(v.width + 8, v.height + 8); },
+            destruir() { relogio.remove(); veu.destroy(); if (vagalumes) vagalumes.destroy(); }
+        };
+    }
+
     let estado = { cena: null, regiao: null };
 
     function preparar(c) {
@@ -142,14 +197,24 @@
         texturas(c);
         const reduz = reduzMovimento();
 
+        const cam = c.cameras.main;
+        const zona = new Phaser.Geom.Rectangle(0, 0, 10, 10);
+        const ajustarZona = () => {
+            const v = cam.worldView;
+            zona.setTo(v.x - 20, v.y - 30, v.width + 40, v.height + 30);
+        };
+        ajustarZona();
+
+        // Céu do dia/noite: roda mesmo com movimento reduzido (é só uma cor parada).
+        const ceu = cicloDia(c, zona);
+        if (ceu) {
+            const seguirCeu = () => ceu.seguir(cam.worldView);
+            seguirCeu();
+            c.events.on('update', seguirCeu);
+            c.events.once('shutdown', () => { c.events.off('update', seguirCeu); ceu.destruir(); });
+        }
+
         if (!reduz) {
-            const cam = c.cameras.main;
-            const zona = new Phaser.Geom.Rectangle(0, 0, 10, 10);
-            const ajustarZona = () => {
-                const v = cam.worldView;
-                zona.setTo(v.x - 20, v.y - 30, v.width + 40, v.height + 30);
-            };
-            ajustarZona();
             const emissores = (CLIMA[c.regiaoAtual] || ['brilho']).map(tipo => criarClima(c, tipo, zona));
 
             // Poeirinha nos pés do herói enquanto anda.
