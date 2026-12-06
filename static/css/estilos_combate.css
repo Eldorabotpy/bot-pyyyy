@@ -713,3 +713,12 @@ body.combate-aberto #btn-painel-gm { display:none !important; pointer-events:non
 @keyframes cartao-chefe { 0% { opacity: 0; transform: translateX(60%); } 15% { opacity: 1; transform: translateX(0); } 80% { opacity: 1; transform: translateX(0); } 100% { opacity: 0; transform: translateX(-60%); } }
 .cartao-chefe.sem-movimento { animation: cartao-chefe-fade 2.2s ease-in-out forwards; }
 @keyframes cartao-chefe-fade { 0%,100% { opacity: 0; } 15%,80% { opacity: 1; } }
+
+/* Turno em andamento: botões continuam no lugar, esmaecidos e sem toque. */
+#tela-combate-global #menu-botoes.cmd-resolvendo { pointer-events: none; }
+#tela-combate-global #menu-botoes.cmd-resolvendo .modern-btn { opacity: .45; filter: grayscale(.6); }
+@media (orientation: portrait) {
+    #tela-combate-global #arena-box #sprite-player { height: 28% !important; }
+    #tela-combate-global #arena-box #sprite-mob { height: 22% !important; }
+}
+#tela-combate-global .eldora-log-entry-title, #tela-combate-global .eldora-log-entry-actor, #tela-combate-global .eldora-log-entry-detail { font-family: 'Segoe UI', Arial, sans-serif !important; }

@@ -165,6 +165,8 @@
         const state = ensure(resolveRoot(root));
         if (!state) return;
         const event = infer(textOnly(rawEvent?.text ?? rawEvent?.detail ?? ""), rawEvent || {});
+        // Nomes de habilidade usam letras "𝐁𝐨𝐥𝐝" (fonte serifada no celular): normaliza para letras comuns.
+        ["title", "detail", "actor"].forEach((k) => { if (typeof event[k] === "string") event[k] = event[k].normalize("NFKC"); });
         const title = state.feature.querySelector("[data-log-title], #log-texto-1, #pvp-log-texto-1");
         const detail = state.feature.querySelector("[data-log-detail], #log-texto-2, #pvp-log-texto-2");
         const value = state.feature.querySelector("[data-log-value], .combat-log-value");

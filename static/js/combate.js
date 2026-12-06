@@ -304,6 +304,10 @@ function eldoraMedirPesSprite(img, aoMedir) {
                 for (let x = 0; x < w; x++) { if (opaco(x, y)) { base = y; break; } }
             }
             if (base < 0) return;
+            // Caixa visível (para o tamanho dos efeitos de habilidade).
+            let topo = -1, esq = w, dir = -1;
+            for (let y = 0; y < h && topo < 0; y++) for (let x = 0; x < w; x++) if (opaco(x, y)) { topo = y; break; }
+            for (let y = Math.max(0, topo); y <= base; y++) for (let x = 0; x < w; x++) if (opaco(x, y)) { if (x < esq) esq = x; if (x > dir) dir = x; }
             const faixa = Math.max(2, Math.round(h * 0.12));
             let minX = w, maxX = -1;
             for (let y = Math.max(0, base - faixa); y <= base; y++) {
@@ -313,7 +317,8 @@ function eldoraMedirPesSprite(img, aoMedir) {
                 pesY: (base + 1) / h,
                 centroX: maxX >= minX ? (minX + maxX + 1) / 2 / w : 0.5,
                 // Largura ocupada perto dos pés (fração da imagem), para dimensionar a base.
-                larguraPes: maxX >= minX ? (maxX - minX + 1) / w : 0.6
+                larguraPes: maxX >= minX ? (maxX - minX + 1) / w : 0.6,
+                caixa: dir >= esq ? { x0: esq / w, x1: (dir + 1) / w, y0: Math.max(0, topo) / h, y1: (base + 1) / h } : null
             };
             aoMedir(cache[src]);
         } catch (e) { /* imagem sem CORS: mantém a posição padrão do CSS */ }
@@ -328,6 +333,17 @@ function eldoraAlinharPlataforma(spriteId, plataformaId) {
     eldoraMedirPesSprite(img, (m) => {
         const arena = img.parentElement;
         if (!arena || !arena.clientWidth || !arena.clientHeight || !img.offsetWidth) return;
+        // Limite de tamanho: monstro até 34% da largura e 24% da altura da arena (chefe/elite +10%);
+        // herói até 30% da altura. Mede o corpo visível, não a caixa da imagem.
+        img.style.removeProperty('height');
+        const ehMob = spriteId === 'sprite-mob';
+        const extra = ehMob && arena.dataset.inimigoEspecial === '1' ? 1.1 : 1;
+        const cx = m.caixa || { x0: 0, x1: 1, y0: 0, y1: 1 };
+        const visW = img.offsetWidth * (cx.x1 - cx.x0), visH = img.offsetHeight * (cx.y1 - cx.y0);
+        const maxW = arena.clientWidth * (ehMob ? 0.34 : 0.42) * extra;
+        const maxH = arena.clientHeight * (ehMob ? 0.24 : 0.30) * extra;
+        const fator = Math.min(1, visW ? maxW / visW : 1, visH ? maxH / visH : 1);
+        if (fator < 0.999) img.style.setProperty('height', (img.offsetHeight * fator) + 'px', 'important');
         // Linha do chão = posição da base no CSS (guardada uma vez). O boneco desce até os pés
         // tocarem essa linha, para nenhum monstro ficar "flutuando" acima da base.
         if (!plat.dataset.baseBottom) {
@@ -925,6 +941,7 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
             nomeHeroiEl.textContent = String(pNome.nome || pNome.character_name || pNome.name || 'Herói');
         }
         animarEntradaCombate();
+        document.getElementById('arena-box').dataset.inimigoEspecial = (est.boss || est.dungeon_boss || est.is_elite) ? '1' : '';
         if (est.boss || est.dungeon_boss || est.is_elite || est.is_corrupted) {
             mostrarCartaoChefe(est.mob_nome, est.boss || est.dungeon_boss ? 'CHEFE' : est.is_elite ? 'ELITE' : 'CORROMPIDO', est.monster_level);
         }
@@ -961,7 +978,7 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         }
 
         document.getElementById('botoes-fim-batalha').style.display = 'none';
-        document.getElementById('menu-botoes').style.display = 'grid';
+        document.getElementById('menu-botoes').style.display = 'grid'; document.getElementById('menu-botoes').classList.remove('cmd-resolvendo');
         if (!dados.grupo) definirFaseLogCombate("Sua vez");
     
         document.getElementById('combate-loading').style.display = 'none';
@@ -1295,7 +1312,8 @@ window.executarAcaoTurno = async function(tipoAcao, skillId = null, skillNome = 
     combateDaAcao.rodadaVisualPendente = true;
     window.bloqueioDeTurno = true;
 
-    document.getElementById('menu-botoes').style.display = 'none';
+    // Mantém o espaço dos botões durante o turno (esmaecidos), para a tela não "pular".
+    document.getElementById('menu-botoes').classList.add('cmd-resolvendo');
 
     const menuMagias = document.getElementById('menu-magias');
     if (menuMagias) menuMagias.style.display = 'none';
@@ -1714,7 +1732,7 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
 
             } else {
                 db.rodadaVisualPendente = false;
-                document.getElementById('menu-botoes').style.display = 'grid';
+                document.getElementById('menu-botoes').style.display = 'grid'; document.getElementById('menu-botoes').classList.remove('cmd-resolvendo');
                 definirFaseLogCombate("Sua vez");
                 if (turnoInfo.sala) {
                     window.estadoCombateGrupoAtual = turnoInfo.sala;
@@ -3153,15 +3171,21 @@ window.animarMagiaSpriteGrid = function(alvoId, nomeEfeito, opcoes = {}) {
             clearTimeout(limiteCarga);
             if (!alvoValido()) { terminar(false); return; }
             // Quadro do tamanho do alvo (os bonecos são maiores que 128 px na arena atual).
-            const q = Math.round(Math.min(320, Math.max(128, (alvo.offsetHeight || 128) * 1.15)));
+            // Quadro a ~1,5x o maior lado do corpo visível, centralizado no corpo.
+            const med = (window.__eldoraPesCache || {})[alvo.currentSrc || alvo.src];
+            const cxA = (med && med.caixa) || { x0: 0, x1: 1, y0: 0, y1: 1 };
+            const visW = alvo.offsetWidth * (cxA.x1 - cxA.x0), visH = alvo.offsetHeight * (cxA.y1 - cxA.y0);
+            const q = Math.round(Math.min(440, Math.max(140, Math.max(visW, visH) * 1.5)));
+            const centroX = alvo.offsetLeft + alvo.offsetWidth * (cxA.x0 + cxA.x1) / 2;
+            const centroY = alvo.offsetTop + alvo.offsetHeight * (cxA.y0 + cxA.y1) / 2;
             anim = document.createElement('div');
             Object.assign(anim.style, {
                 position: 'absolute', width: q + 'px', height: q + 'px',
                 backgroundImage: `url('${urlImagem}')`, backgroundRepeat: 'no-repeat',
                 backgroundSize: `${q * 3}px ${q * 4}px`, backgroundPosition: '0px 0px',
                 pointerEvents: 'none', zIndex: '10000',
-                left: `${alvo.offsetLeft + alvo.offsetWidth / 2 - q / 2}px`,
-                top: `${alvo.offsetTop + alvo.offsetHeight * 0.55 - q / 2}px`
+                left: `${centroX - q / 2}px`,
+                top: `${centroY - q / 2}px`
             });
             alvo.parentElement.appendChild(anim);
             let frame = 0;
@@ -3195,7 +3219,7 @@ function atualizarControleTurnoGrupo(sala) {
         window.bloqueioDeTurno = true;
         definirFaseLogCombate("Aguardando grupo");
  
-        menu.style.display = 'grid';
+        menu.style.display = 'grid'; menu.classList.remove('cmd-resolvendo');
 
         botoes.forEach(btn => {
             btn.disabled = true;
@@ -3234,7 +3258,7 @@ function atualizarControleTurnoGrupo(sala) {
     definirFaseLogCombate(minhaVez ? "Sua vez" : "Aguardando turno");
 
     if (minhaVez) {
-        menu.style.display = 'grid';
+        menu.style.display = 'grid'; menu.classList.remove('cmd-resolvendo');
     }
 
     botoes.forEach(btn => {
