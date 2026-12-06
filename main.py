@@ -272,6 +272,30 @@ def pagina_login():
     return response
 
 
+# ==============================================================================
+# APP INSTALÁVEL (PWA / Android TWA)
+# ==============================================================================
+
+@app.route('/sw.js')
+def service_worker_app():
+    """Service worker na raiz para valer no site todo. Não guarda o jogo em cache."""
+    from flask import send_from_directory
+    resposta = send_from_directory(app.static_folder, 'sw.js', mimetype='application/javascript', max_age=0)
+    resposta.headers['Service-Worker-Allowed'] = '/'
+    resposta.headers['Cache-Control'] = 'no-cache'
+    return resposta
+
+
+@app.route('/.well-known/assetlinks.json')
+def asset_links_android():
+    """Vínculo do app Android (TWA) com o site; o conteúdo fica em static/.well-known/assetlinks.json."""
+    from flask import send_from_directory
+    pasta = os.path.join(app.static_folder, '.well-known')
+    resposta = send_from_directory(pasta, 'assetlinks.json', mimetype='application/json', max_age=300)
+    resposta.headers['Access-Control-Allow-Origin'] = '*'
+    return resposta
+
+
 @app.get('/api/pvp/coliseu/status')
 def status_coliseu_pvp():
     limite = request.args.get("limite", default=5, type=int)
