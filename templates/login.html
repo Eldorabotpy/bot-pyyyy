@@ -13,6 +13,23 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/static/images/app/icon-192.png">
     <link rel="apple-touch-icon" href="/static/images/app/apple-touch-icon.png">
     <script>if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function () {}); }); }</script>
+    <script>
+    // Tela cheia de verdade só dentro do app instalado (APK/TWA ou PWA): ocupa também a área da câmera.
+    // No navegador comum, no PC e no Telegram não faz nada.
+    (function () {
+        var mm = window.matchMedia ? function (q) { return window.matchMedia(q).matches; } : function () { return false; };
+        var noApp = mm("(display-mode: fullscreen)") || mm("(display-mode: standalone)") || document.referrer.indexOf("android-app://") === 0;
+        try { if (noApp) localStorage.setItem("eldora_app_instalado", "1"); else noApp = localStorage.getItem("eldora_app_instalado") === "1" && !mm("(display-mode: browser)"); } catch (e) {}
+        if (!noApp) return;
+        function telaCheia() {
+            var el = document.documentElement;
+            if (document.fullscreenElement || !el.requestFullscreen) return;
+            el.requestFullscreen({ navigationUI: "hide" }).catch(function () {});
+        }
+        document.addEventListener("pointerup", telaCheia, { passive: true });
+        document.addEventListener("touchend", telaCheia, { passive: true });
+    })();
+    </script>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&display=swap');
