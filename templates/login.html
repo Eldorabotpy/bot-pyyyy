@@ -21,9 +21,15 @@
         var noApp = mm("(display-mode: fullscreen)") || mm("(display-mode: standalone)") || document.referrer.indexOf("android-app://") === 0;
         try { if (noApp) localStorage.setItem("eldora_app_instalado", "1"); else noApp = localStorage.getItem("eldora_app_instalado") === "1" && !mm("(display-mode: browser)"); } catch (e) {}
         if (!noApp) return;
+        // Pede a tela cheia UMA vez por página: o Chrome mostra o aviso "Para sair da tela cheia..."
+        // a cada pedido, então não pedimos de novo a cada toque.
+        var jaPediu = false;
         function telaCheia() {
             var el = document.documentElement;
-            if (document.fullscreenElement || !el.requestFullscreen) return;
+            if (jaPediu || document.fullscreenElement || !el.requestFullscreen) return;
+            jaPediu = true;
+            document.removeEventListener("pointerup", telaCheia);
+            document.removeEventListener("touchend", telaCheia);
             el.requestFullscreen({ navigationUI: "hide" }).catch(function () {});
         }
         document.addEventListener("pointerup", telaCheia, { passive: true });
