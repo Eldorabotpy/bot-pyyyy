@@ -110,6 +110,9 @@ def calculate_victory_rewards(player_data: dict, combat_details: dict) -> tuple[
     return xp_reward, gold_reward, looted_items
 
 def apply_and_format_victory(player_data: dict, monster_stats: dict, context=None) -> str:
+    # OBSOLETO (2026-12): nenhum fluxo ativo chama esta função nem processar_recompensa_abate.
+    # O combate web usa modules.player.stats.processar_turno_combate + check_and_apply_level_up.
+    # Mantido por compatibilidade; não use em código novo.
     # 1. Calcula o total do saque BRUTO
     xp_bruto, gold_bruto, items = calculate_victory_rewards(player_data, monster_stats)
 

@@ -167,8 +167,8 @@ def obter_personagem_info(personagem_id):
         }
 
         # ✨ CÁLCULO DO XP NECESSÁRIO
-        from modules.game_data.xp import _xp_formula
-        xp_necessario = _xp_formula(pdata.get("level", 1))
+        from modules.game_data.xp import get_xp_for_next_combat_level
+        xp_necessario = get_xp_for_next_combat_level(pdata.get("level", 1))
 
         # 👇 A MÁGICA ENTRA AQUI: Chama o motor para ler os bônus reais do Mago (155) 👇
         import asyncio

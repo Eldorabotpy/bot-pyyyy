@@ -37,23 +37,17 @@ def ensure_object_id(uid):
     return uid
 
 def _xp_formula(level: int) -> int:
-    """XP necessário para o próximo nível."""
-    if level >= MAX_LEVEL: return 0
-    
-    # Curva Quadrática (Padrão RPG)
-    base = 200
-    lin  = 100 * (level - 1)
-    quad = 40 * (level - 1) * (level - 1)
-    
-    raw_xp = int(base + lin + quad)
+    """XP necessário para o próximo nível.
 
-    # Multiplicadores de Dificuldade ("O Muro")
-    multiplier = 1.0
-    if level >= 80: multiplier = 4.0
-    elif level >= 50: multiplier = 2.5
-    elif level >= 20: multiplier = 1.5
-
-    return int(raw_xp * multiplier)
+    Fonte única: modules.game_data.get_xp_for_next_combat_level (20*L^2 + 80),
+    a mesma usada por stats.check_and_apply_level_up e pela barra do perfil.
+    A curva antiga (base + linear + quadrática com multiplicadores 1.5/2.5/4.0
+    nos níveis 20/50/80) divergia da regra real de subida de nível.
+    """
+    if level >= MAX_LEVEL:
+        return 0
+    from modules.game_data import get_xp_for_next_combat_level as _curva_oficial
+    return int(_curva_oficial(level))
 
 def get_xp_for_next_combat_level(level: int) -> int:
     try: level = int(level)
