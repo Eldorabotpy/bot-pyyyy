@@ -1081,7 +1081,36 @@
                  "width":128,
                  "x":896,
                  "y":1856
+                },
+                {
+                 "height":64,
+                 "id":56,
+                 "name":"Entrada da Mina de Ferro",
+                 "opacity":1,
+                 "properties":[
+                        {
+                         "name":"destino",
+                         "type":"string",
+                         "value":"mina_ferro"
+                        },
+                        {
+                         "name":"nasce_x",
+                         "type":"int",
+                         "value":30
+                        },
+                        {
+                         "name":"nasce_y",
+                         "type":"int",
+                         "value":55
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":128,
+                 "x":960,
+                 "y":64
                 }],
+
          "opacity":1,
          "type":"objectgroup",
          "visible":true,
@@ -1089,7 +1118,7 @@
          "y":0
         }],
  "nextlayerid":9,
- "nextobjectid":56,
+ "nextobjectid":57,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.12.2",

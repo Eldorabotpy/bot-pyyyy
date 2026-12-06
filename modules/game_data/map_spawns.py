@@ -430,6 +430,35 @@ MAP_SPAWNS = {
         ("abelha_gigante_rainha", 44, 52),
     ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
 
+    # Mina de Ferro (nv 45 a 55): posições conferidas na máscara de chão do mapa.
+    "mina_ferro": gerar_spawns("mina", [
+        ("morcego_das_minas", 31, 24),
+        ("morcego_das_minas", 31, 28),
+        ("morcego_das_minas", 48, 18),
+        ("morcego_das_minas", 54, 19),
+
+        ("caranguejo_de_rocha", 26, 31),
+        ("caranguejo_de_rocha", 26, 36),
+        ("caranguejo_de_rocha", 33, 33),
+
+        ("kobold_capataz", 50, 47),
+        ("kobold_capataz", 36, 42),
+        ("kobold_capataz", 40, 12),
+
+        ("slime_de_ferrugem", 38, 41),
+        ("slime_de_ferrugem", 42, 41),
+        ("slime_de_ferrugem", 52, 17),
+
+        ("troll_da_caverna", 33, 14),
+        ("troll_da_caverna", 30, 17),
+
+        ("fantasma_de_mineiro", 8, 7),
+        ("fantasma_de_mineiro", 12, 8),
+        ("fantasma_de_mineiro", 6, 13),
+        ("fantasma_de_mineiro", 16, 18),
+        ("fantasma_de_mineiro", 22, 6),
+    ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
+
     "dungeon_01": gerar_spawns("dungeon01", [
 
         # ======================================

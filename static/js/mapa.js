@@ -263,6 +263,9 @@ class MapaScene extends Phaser.Scene {
         if (this.regiaoAtual === 'pico_grifo') {
             this.load.image('tiles_pico_grifo_base', '/static/images/tilesets/pico_do_grifo_base.png');
         }
+        if (this.regiaoAtual === 'mina_ferro') {
+            this.load.image('tiles_mina_ferro_base', '/static/images/tilesets/mina_ferro_base.png?v=1');
+        }
 
         if (this.regiaoAtual === 'capital_eldora') {
             this.load.image(
@@ -673,6 +676,12 @@ class MapaScene extends Phaser.Scene {
             );
         }
 
+        if (this.regiaoAtual === 'mina_ferro' && map.tilesets.some(t => t.name === 'chao')) {
+            todosTilesets.push(
+                map.addTilesetImage('chao', 'tiles_mina_ferro_base')
+            );
+        }
+
         if (this.regiaoAtual === 'campos_linho') {
             const texturasPorNome = {
                 campos_linho_linho: 'tiles_campos_linho_linho',
@@ -808,6 +817,7 @@ class MapaScene extends Phaser.Scene {
             'tiles_arvores',
             'tiles_pedreira',
             'tiles_pico_grifo_base',
+            'tiles_mina_ferro_base',
             'tiles_campos_linho_linho',
             'tiles_campos_linho_agua',
             'tiles_campos_linho_construcao',
@@ -835,6 +845,8 @@ class MapaScene extends Phaser.Scene {
             ]
             : this.regiaoAtual === 'pico_grifo'
             ? ['Chao', 'Chao2', 'Arvores', 'Arvores2', 'Decoracao']
+            : this.regiaoAtual === 'mina_ferro'
+            ? ['Chao']
             : this.regiaoAtual === 'campos_linho'
             ? [
                 'chao1',
@@ -3497,6 +3509,11 @@ class MapaScene extends Phaser.Scene {
         else if (this.regiaoAtual === 'pedreira_granito') {
             // Pedra fica na pedreira; ferro e sangue foram para Mina e Pântano.
             spawnRecurso('pedra_2', 'pedra', '🪨 Rocha', 'item_pedra', 46, 14);
+        }
+        else if (this.regiaoAtual === 'mina_ferro') {
+            // Veios de ferro ao lado da entrada da galeria e na borda da cratera.
+            spawnRecurso('ferro_1', 'minerio_de_ferro', '⛏️ Veio de Ferro', 'item_ferro', 47, 49);
+            spawnRecurso('ferro_2', 'minerio_de_ferro', '⛏️ Veio de Ferro', 'item_ferro', 44, 19);
         }
         else if (this.regiaoAtual === 'campos_linho') {
             // Os quatro nós ficam sobre os canteiros desenhados no TMJ dos Campos de Linho.
