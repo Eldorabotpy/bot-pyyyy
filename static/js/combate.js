@@ -2697,7 +2697,7 @@ window.abrirMenuItens = function() {
             const corTemaFundo = isMana ? 'rgba(59, 130, 246, 0.1)' : 'rgba(239, 68, 68, 0.1)';
 
             const imgUrl = `https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/itens/consumiveis/${itemId}.png?v=${new Date().getTime()}`;
-            const fallbackIcon = `https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/itens/consumiveis/default.png`;
+            const fallbackIcon = `https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/itens/consumiveis/${isMana ? 'pocao_mana_leve' : 'pocao_cura_leve'}.png`;
 
             const btn = document.createElement('div');
             btn.style = "display:flex; flex-direction:column; align-items:center; cursor:pointer; width: 100%; position: relative;";
