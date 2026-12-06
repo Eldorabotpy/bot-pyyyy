@@ -59,10 +59,31 @@
 ========================================== */
 @keyframes animCorte {
     0% { width: 0px; opacity: 1; transform: translate(-50%, -50%) rotate(45deg); }
-    50% { width: 120px; opacity: 1; transform: translate(-50%, -50%) rotate(45deg); }
-    100% { width: 160px; opacity: 0; transform: translate(-50%, -50%) rotate(45deg); }
+    50% { width: calc(var(--tam, 160px) * 0.8); opacity: 1; transform: translate(-50%, -50%) rotate(45deg); }
+    100% { width: var(--tam, 160px); opacity: 0; transform: translate(-50%, -50%) rotate(45deg); }
 }
-.slash-effect { position: absolute; height: 4px; background: #fff; border-radius: 50%; z-index: 30; pointer-events: none; animation: animCorte 0.3s ease-out forwards; }
+@keyframes animCorte2 {
+    0% { width: 0px; opacity: 1; transform: translate(-50%, -50%) rotate(-35deg); }
+    50% { width: calc(var(--tam, 160px) * 0.7); opacity: 1; transform: translate(-50%, -50%) rotate(-35deg); }
+    100% { width: calc(var(--tam, 160px) * 0.9); opacity: 0; transform: translate(-50%, -50%) rotate(-35deg); }
+}
+.slash-effect { position: absolute; height: 5px; background: #fff; border-radius: 50%; z-index: 30; pointer-events: none; animation: animCorte 0.3s ease-out forwards; }
+.slash-effect.slash-effect-2 { opacity: 0; animation-name: animCorte2; }
+
+/* Partículas de cura subindo. */
+@keyframes animParticulaCura {
+    0% { opacity: 0; transform: translate(-50%, 0) scale(.6); }
+    20% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -90px) scale(1.1); }
+}
+.heal-particle { position: absolute; width: 7px; height: 7px; border-radius: 50%; z-index: 31; pointer-events: none; opacity: 0; box-shadow: 0 0 8px currentColor; mix-blend-mode: screen; animation: animParticulaCura 0.9s ease-out forwards; }
+
+/* Rastro da barra de vida: parte perdida fica clara e desce depois de ~400 ms. */
+.barra-rastro { position: absolute; left: 0; top: 0; height: 100%; background: rgba(255, 255, 255, .8); border-radius: inherit; pointer-events: none; z-index: 0; transition: width .45s ease-in .4s; }
+#bar-hp-mob { position: relative; z-index: 1; }
+#tela-combate-global .player-combat-meter-track > .barra-rastro { background: rgba(255, 255, 255, .8); z-index: 0; transition: width .45s ease-in .4s; }
+#tela-combate-global .player-combat-meter-track > #bar-hp-player { z-index: 1; }
+#tela-combate-global #val-hp-player, #tela-combate-global #val-mp-player { z-index: 2; }
 
 @keyframes animImpacto {
     0% { width: 10px; height: 10px; opacity: 1; transform: translate(-50%, -50%); }
@@ -110,10 +131,13 @@
     width: 150px; 
     border-top: 2px solid #e74c3c; 
 }
+/* Escala do combate: tamanhos em % da arena (4:3), iguais para skins de 128 e 256 px. */
 #sprite-mob {
     position: absolute !important;
-    bottom: 104px !important;
-    right: 22px !important;
+    bottom: 46% !important;
+    left: 44% !important;
+    right: 0 !important;
+    margin: 0 auto;
     z-index: 5;
 }
 
@@ -237,7 +261,43 @@
     40% { transform: translate(3px, 2px) rotate(1deg); }
     100% { transform: translate(0, 0) rotate(0deg); }
 }
-.shake-animation { animation: shake 0.2s double; }
+.shake-animation { animation: shake 0.3s ease-out 1; }
+
+/* Respiração (idle): sobe e desce ~2%, com tempos diferentes para herói e monstro.
+   Usa a propriedade scale, separada do transform das investidas e golpes. */
+@keyframes eldora-respirar {
+    0%, 100% { scale: 1 1; }
+    50% { scale: 1.01 1.02; }
+}
+#sprite-player, #sprite-mob { transform-origin: 50% 100%; animation: eldora-respirar 2.4s ease-in-out infinite; }
+#sprite-mob { animation-duration: 2.9s; animation-delay: -0.7s; }
+
+/* Fumaça da morte do monstro. */
+.combate-fumaca {
+    position: absolute;
+    width: 24%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(226,232,240,.6) 0%, rgba(148,163,184,.35) 40%, rgba(15,23,42,0) 70%);
+    pointer-events: none;
+    z-index: 6;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(.4);
+    animation: eldora-fumaca .9s ease-out forwards;
+}
+@keyframes eldora-fumaca {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); }
+    25% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -85%) scale(1.7); }
+}
+
+/* Reduzir movimento: sem tremor, respiração, fumaça ou knockback (o JS também verifica). */
+@media (prefers-reduced-motion: reduce) {
+    #sprite-player, #sprite-mob { animation: none !important; }
+    #sprite-mob.mob-corrompido { animation: eldora-aura-corrompida 1.3s ease-in-out infinite !important; }
+    .shake-animation, .shake-hard { animation: none !important; }
+    .combate-fumaca, .heal-particle { display: none !important; }
+}
 
 /* Efeito de brilho pulsante quando o Boss está com pouca vida */
 @keyframes bossLowHealth {
@@ -263,10 +323,8 @@
     100% { transform: scaleY(0.97) translateY(2px); }
 }
 
-#sprite-player, #sprite-mob {
-    animation: respiracao_rpg 1.5s infinite alternate ease-in-out;
-    transform-origin: bottom center; /* Garante que os pés ficam no chão */
-}
+/* A respiração antiga (respiracao_rpg, via transform) foi trocada por eldora-respirar (propriedade scale),
+   que não briga com as investidas e golpes. */
 #combat-log-box {
     /* Cores padrão do perfil: Fundo muito escuro com leve transparência */
     background: rgba(10, 10, 10, 0.95) !important;
@@ -301,22 +359,48 @@
 }
 
 /* Ajuste visual do mob no combate principal (bosque e demais regiões). */
+/* Arena em plataformas: monstro ao fundo (alto, à direita, menor) e herói na frente (baixo, à esquerda, maior).
+   Valores em % da arena 4:3, iguais em todos os fundos e para skins de 128 e 256 px. */
 #tela-combate-global #arena-box #sprite-mob {
-    height: 75px !important;
+    /* Centralizado em 72% sem a propriedade translate (WebViews antigas do Telegram não suportam). */
+    left: 44% !important;
+    right: 0 !important;
+    margin: 0 auto;
+    bottom: 46% !important;
+    height: 30% !important;
+    max-height: 240px;
     width: auto !important;
 }
-
-/* Posicionamento específico do Bosque Depois da Muralha (fundo 4:3). */
-#tela-combate-global #arena-box.arena-bosque-muralha #sprite-player {
-    bottom: 15% !important;
-    left: 2% !important;
+#tela-combate-global #arena-box #sprite-player {
+    /* Centralizado em 26%. */
+    left: 0;
+    right: 48%;
+    margin: 0 auto;
+    bottom: 26%;
+    height: 42%;
+    max-height: 320px;
+    width: auto;
 }
-#tela-combate-global #arena-box.arena-bosque-muralha #sprite-mob {
-    bottom: 39% !important;
-    right: 10% !important;
-    height: 75px !important;
-    width: auto !important;
+.arena-plataforma {
+    position: absolute;
+    z-index: 3;
+    height: 0; /* altura vem do padding-bottom (elipse 4:1), funciona em WebViews antigas */
+    border-radius: 50%;
+    /* O centro da elipse fica na linha dos pés. O JS (eldoraAlinharPlataformas) ajusta left/bottom
+       pelos pés reais de cada imagem; estes valores são o padrão. */
+    transform: translate(-50%, 50%);
+    pointer-events: none;
+    background: radial-gradient(ellipse closest-side,
+        rgba(214, 190, 140, .30) 0%,
+        rgba(150, 124, 82, .34) 55%,
+        rgba(78, 60, 38, .46) 74%,
+        rgba(255, 228, 160, .78) 82%,
+        rgba(255, 228, 160, .25) 89%,
+        rgba(255, 228, 160, 0) 100%);
+    filter: drop-shadow(0 5px 7px rgba(0, 0, 0, .55));
 }
+#plataforma-mob { left: 72%; bottom: 46%; width: 30%; padding-bottom: 7.5%; }
+#plataforma-player { left: 26%; bottom: 26%; width: 40%; padding-bottom: 10%; }
 
 /* Combate: arena flexível e painel legível em telas pequenas. */
 body.combate-aberto #btn-painel-gm { display:none !important; pointer-events:none !important; }
@@ -333,7 +417,7 @@ body.combate-aberto #btn-painel-gm { display:none !important; pointer-events:non
 #tela-combate-global #botoes-fim-batalha .modern-btn { background:#b8944a20 !important; color:#edd8a6; border-color:#ad8b49; padding:11px; }
 #tela-combate-global #boss-bar-container {
     box-sizing:border-box;
-    width:min(86%, 380px) !important;
+    width:min(56%, 340px) !important; /* cartão do monstro no canto de cima à esquerda */
     padding:6px 9px 5px !important;
     border:1px solid rgba(224,190,111,.32);
     border-radius:12px;

@@ -3,7 +3,7 @@
         0%, 100% { filter: drop-shadow(0 0 7px rgba(168, 85, 247, .75)); }
         50% { filter: drop-shadow(0 0 17px rgba(192, 132, 252, 1)); }
     }
-    #sprite-mob.mob-corrompido { animation: eldora-aura-corrompida 1.3s ease-in-out infinite; }
+    #sprite-mob.mob-corrompido { animation: eldora-aura-corrompida 1.3s ease-in-out infinite, eldora-respirar 2.9s ease-in-out -0.7s infinite; }
 </style>
 <div id="tela-combate-global" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; flex-direction: column; background-color: #020617; z-index: 99999;">
     
@@ -21,7 +21,7 @@
             
             <div id="arena-background" style="position: absolute; width: 100%; height: 100%; background-size: contain; background-position: center; pointer-events: none;"></div>
 
-            <div id="boss-bar-container" class="mob-hud-target" style="position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 60%; z-index: 100; pointer-events: none;">
+            <div id="boss-bar-container" class="mob-hud-target" style="position: absolute; top: 10px; left: 3%; width: min(56%, 340px); z-index: 100; pointer-events: none;">
                 
                 <div class="mob-hud-heading">
                     <span id="hud-nome-mob">Monstro</span>
@@ -55,8 +55,11 @@
                 </div>
             </div>
 
-            <img id="sprite-player" src="" style="position: absolute; bottom: 10px; left: 10px; height: 110px; z-index: 5; filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.6));">
-            <img id="sprite-mob" src="" style="position: absolute; bottom: 60px; right: 20px; height: 100px; z-index: 4; transition: transform 0.1s;">
+            <!-- Plataformas: cada lutador fica num lugar marcado no chão. -->
+            <div id="plataforma-mob" class="arena-plataforma" aria-hidden="true"></div>
+            <div id="plataforma-player" class="arena-plataforma" aria-hidden="true"></div>
+            <img id="sprite-player" src="" style="position: absolute; bottom: 26%; left: 0; right: 48%; margin: 0 auto; height: 42%; max-height: 300px; width: auto; z-index: 5; filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.6));">
+            <img id="sprite-mob" src="" style="position: absolute; bottom: 46%; left: 44%; right: 0; margin: 0 auto; height: 30%; max-height: 300px; width: auto; z-index: 4; transition: transform 0.1s;">
             
             <div id="damage-flash" style="position: absolute; top:0; left:0; width:100%; height:100%; background: rgba(231, 76, 60, 0.3); opacity: 0; pointer-events: none; z-index: 20;"></div>
         </div>

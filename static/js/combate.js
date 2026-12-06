@@ -203,19 +203,174 @@ function animarEfeitoVisual(alvoId, tipoEfeito = 'corte', corExtra = '#fff') {
         default: efeito.className = 'slash-effect'; efeito.style.boxShadow = `0 0 10px #fff, 0 0 20px ${corExtra}`; break;
     }
     
+    // Tamanho do efeito acompanha o boneco (bonecos maiores desde a nova escala).
+    const tamanho = Math.max(60, Math.round(alvo.offsetHeight || 0));
+    efeito.style.setProperty('--tam', tamanho + 'px');
     efeito.style.left = (alvo.offsetLeft + alvo.offsetWidth / 2) + 'px';
     efeito.style.top = (alvo.offsetTop + alvo.offsetHeight / 2) + 'px';
     alvo.parentElement.appendChild(efeito);
     setTimeout(() => efeito.remove(), 600);
+
+    // Corte: segundo risco cruzado. Cura: partículas verdes subindo.
+    if (tipoEfeito === 'corte' || !['impacto', 'fogo', 'cura', 'trevas', 'veneno'].includes(tipoEfeito)) {
+        const risco2 = efeito.cloneNode();
+        risco2.classList.add('slash-effect-2');
+        risco2.style.animationDelay = '0.08s';
+        alvo.parentElement.appendChild(risco2);
+        setTimeout(() => risco2.remove(), 700);
+    } else if (tipoEfeito === 'cura' && !combateReduzMovimento()) {
+        for (let i = 0; i < 7; i++) {
+            const p = document.createElement('div');
+            p.className = 'heal-particle';
+            p.style.background = corExtra;
+            p.style.color = corExtra;
+            p.style.left = (alvo.offsetLeft + alvo.offsetWidth * (0.25 + Math.random() * 0.5)) + 'px';
+            p.style.top = (alvo.offsetTop + alvo.offsetHeight * (0.55 + Math.random() * 0.35)) + 'px';
+            p.style.animationDelay = (Math.random() * 0.25).toFixed(2) + 's';
+            alvo.parentElement.appendChild(p);
+            setTimeout(() => p.remove(), 1200);
+        }
+    }
 }
 
-function mostrarNumeroDano(alvoId, valor, critico = false) {
+// Entrada da luta: monstro surge na plataforma, herói desliza até a sua (~500 ms).
+function animarEntradaCombate() {
+    const mob = document.getElementById('sprite-mob');
+    const heroi = document.getElementById('sprite-player');
+    const reduz = combateReduzMovimento();
+    if (mob) {
+        mob.animate(reduz ? [{ opacity: 0 }, { opacity: 1 }] : [
+            { opacity: 0, transform: 'translate(0, 14%) scale(0.85)', filter: 'brightness(2)' },
+            { opacity: 1, transform: 'translate(0, -3%) scale(1.03)', filter: 'brightness(1.2)', offset: 0.7 },
+            { opacity: 1, transform: 'translate(0, 0) scale(1)', filter: 'brightness(1)' }
+        ], { duration: 520, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
+    }
+    if (heroi) {
+        heroi.animate(reduz ? [{ opacity: 0 }, { opacity: 1 }] : [
+            { opacity: 0, transform: 'translate(-45%, 0)' },
+            { opacity: 1, transform: 'translate(0, 0)' }
+        ], { duration: 480, delay: 80, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'backwards' });
+    }
+}
+
+function combateReduzMovimento() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function larguraArenaCombate(el) {
+    const arena = (el && el.closest && el.closest('#arena-box')) || document.getElementById('arena-box');
+    const largura = arena ? arena.getBoundingClientRect().width : 0;
+    return largura > 0 ? largura : 400;
+}
+
+// ==========================================
+// PLATAFORMAS: a base de cada lutador segue os pés reais da imagem.
+// Cada skin/monstro tem um espaço vazio diferente em volta; medimos o pixel mais baixo
+// e o centro dos pés uma vez por imagem (cache) e posicionamos a base ali.
+// A base não acompanha investidas nem respiração (fica parada no chão).
+// ==========================================
+function eldoraMedirPesSprite(img, aoMedir) {
+    const src = img && (img.currentSrc || img.src);
+    if (!src) return;
+    const cache = window.__eldoraPesCache || (window.__eldoraPesCache = {});
+    if (cache[src]) { aoMedir(cache[src]); return; }
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => {
+        try {
+            const w = Math.max(1, Math.min(im.naturalWidth, 256));
+            const h = Math.max(1, Math.round(im.naturalHeight * w / im.naturalWidth));
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(im, 0, 0, w, h);
+            const d = ctx.getImageData(0, 0, w, h).data;
+            const opaco = (x, y) => d[(y * w + x) * 4 + 3] > 40;
+            let base = -1;
+            for (let y = h - 1; y >= 0 && base < 0; y--) {
+                for (let x = 0; x < w; x++) { if (opaco(x, y)) { base = y; break; } }
+            }
+            if (base < 0) return;
+            const faixa = Math.max(2, Math.round(h * 0.12));
+            let minX = w, maxX = -1;
+            for (let y = Math.max(0, base - faixa); y <= base; y++) {
+                for (let x = 0; x < w; x++) { if (opaco(x, y)) { if (x < minX) minX = x; if (x > maxX) maxX = x; } }
+            }
+            cache[src] = {
+                pesY: (base + 1) / h,
+                centroX: maxX >= minX ? (minX + maxX + 1) / 2 / w : 0.5
+            };
+            aoMedir(cache[src]);
+        } catch (e) { /* imagem sem CORS: mantém a posição padrão do CSS */ }
+    };
+    im.src = src;
+}
+
+function eldoraAlinharPlataforma(spriteId, plataformaId) {
+    const img = document.getElementById(spriteId);
+    const plat = document.getElementById(plataformaId);
+    if (!img || !plat || !img.naturalWidth) return;
+    eldoraMedirPesSprite(img, (m) => {
+        const arena = img.parentElement;
+        if (!arena || !arena.clientWidth || !img.offsetWidth) return;
+        // offsetLeft/Top ignoram transform/scale, então a base não "pula" durante animações.
+        const x = img.offsetLeft + img.offsetWidth * m.centroX;
+        const yPes = img.offsetTop + img.offsetHeight * m.pesY;
+        plat.style.left = (x / arena.clientWidth * 100) + '%';
+        plat.style.bottom = ((arena.clientHeight - yPes) / arena.clientHeight * 100) + '%';
+    });
+}
+
+function eldoraAlinharPlataformas() {
+    const alinhar = () => {
+        eldoraAlinharPlataforma('sprite-player', 'plataforma-player');
+        eldoraAlinharPlataforma('sprite-mob', 'plataforma-mob');
+    };
+    // setTimeout (e não requestAnimationFrame) para também rodar com a aba em segundo plano.
+    clearTimeout(window.__eldoraTimerPlataforma);
+    window.__eldoraTimerPlataforma = setTimeout(alinhar, 30);
+}
+
+(function ligarPlataformasCombate() {
+    const ligar = () => {
+        ['sprite-player', 'sprite-mob'].forEach((id) => {
+            const img = document.getElementById(id);
+            if (img && !img.__eldoraPlataforma) {
+                img.__eldoraPlataforma = true;
+                img.addEventListener('load', eldoraAlinharPlataformas);
+            }
+        });
+        const arena = document.getElementById('arena-box');
+        if (arena && window.ResizeObserver && !arena.__eldoraPlataforma) {
+            arena.__eldoraPlataforma = true;
+            new ResizeObserver(eldoraAlinharPlataformas).observe(arena);
+        }
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligar); else ligar();
+    window.addEventListener('resize', eldoraAlinharPlataformas);
+})();
+
+// tipo: null (dano/cura), 'esquiva' ou 'bloqueio'.
+function mostrarNumeroDano(alvoId, valor, critico = false, tipo = null) {
     const alvo = document.getElementById(alvoId);
     const container = alvo ? alvo.parentElement : null;
     if (!alvo || !container) return;
     
     const num = document.createElement('div');
-    num.innerText = valor;
+    num.style.textAlign = 'center';
+    num.style.lineHeight = '1';
+    num.style.whiteSpace = 'nowrap';
+    if (critico) {
+        const rotulo = document.createElement('div');
+        rotulo.textContent = 'CRÍTICO!';
+        rotulo.style.fontSize = '0.45em';
+        rotulo.style.letterSpacing = '1px';
+        rotulo.style.marginBottom = '2px';
+        num.appendChild(rotulo);
+    }
+    const textoValor = document.createElement('div');
+    textoValor.textContent = valor;
+    num.appendChild(textoValor);
     
     num.style.position = 'absolute';
     num.style.zIndex = '999';
@@ -223,24 +378,30 @@ function mostrarNumeroDano(alvoId, valor, critico = false) {
     num.style.fontFamily = "'Cinzel', 'Impact', sans-serif"; 
     num.style.fontWeight = '900';
     
-    num.style.fontSize = critico ? '32px' : '24px'; 
+    num.style.fontSize = critico ? '38px' : tipo ? '20px' : '24px'; 
     const ehCuraVisual = String(valor).trim().startsWith('+');
-    num.style.color = ehCuraVisual ? '#4ade80' : critico ? '#f1c40f' : (alvoId === 'sprite-player' ? '#ff4757' : '#ffffff');
+    num.style.color = tipo === 'esquiva' ? '#cbd5e1'
+        : tipo === 'bloqueio' ? '#7dd3fc'
+        : ehCuraVisual ? '#4ade80' : critico ? '#f1c40f' : (alvoId === 'sprite-player' ? '#ff4757' : '#ffffff');
     num.style.textShadow = '2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 0 6px 10px rgba(0,0,0,0.8)';
     
     const alvoRect = alvo.getBoundingClientRect();
     const containerRect = container.getBoundingClientRect();
-    const posX = (alvoRect.left - containerRect.left) + (alvoRect.width / 2);
-    const posY = (alvoRect.top - containerRect.top) + (alvoRect.height / 2);
+    // O número sobe para dentro da arena e fica a 40 px das bordas (nunca é cortado).
+    const margem = 40;
+    const direcao = alvoId === 'sprite-player' ? 1 : -1;
+    const desvioX = (Math.random() * 50 + 20) * direcao;
+    const desvioY = - (Math.random() * 40 + 60);
+    const limitar = (v, min, max) => Math.min(Math.max(v, min), Math.max(min, max));
+    const posX = limitar((alvoRect.left - containerRect.left) + (alvoRect.width / 2),
+        margem - Math.min(desvioX, 0), containerRect.width - margem - Math.max(desvioX, 0));
+    const posY = limitar((alvoRect.top - containerRect.top) + (alvoRect.height / 2),
+        margem - desvioY + 15, containerRect.height - margem);
     
     num.style.left = posX + 'px';
     num.style.top = posY + 'px';
     
     container.appendChild(num);
-
-    const direcao = alvoId === 'sprite-player' ? -1 : 1; 
-    const desvioX = (Math.random() * 50 + 20) * direcao; 
-    const desvioY = - (Math.random() * 40 + 60); 
 
     num.animate([
         { transform: 'translate(-50%, -50%) scale(0.3)', opacity: 0, offset: 0 },
@@ -278,6 +439,11 @@ function atualizarVisualBarra(elementId, atual, maximo, isMana = false) {
         if (elementId === 'bar-hp-mob') barra.style.backgroundColor = ''; // Restaura a cor vermelha original
     }
 
+    // Rastro branco: a parte perdida fica clara e some devagar (só vida, não mana).
+    if (!isMana && (elementId === 'bar-hp-mob' || elementId === 'bar-hp-player')) {
+        eldoraRastroBarra(barra, isMobNivelZero ? 100 : Math.max(0, Math.min(100, porcentagem)));
+    }
+
     const textId = elementId.replace('bar-', 'val-');
     const textoElemento = document.getElementById(textId);
     if (textoElemento) {
@@ -287,6 +453,33 @@ function atualizarVisualBarra(elementId, atual, maximo, isMana = false) {
             textoElemento.innerText = `${Math.floor(vAtual)}/${vMaximo}`;
         }
     }
+}
+
+function eldoraRastroBarra(barra, novaLargura) {
+    const trilho = barra.parentElement;
+    if (!trilho) return;
+    let rastro = null;
+    for (const filho of trilho.children) { if (filho.classList && filho.classList.contains('barra-rastro')) { rastro = filho; break; } }
+    if (!rastro) {
+        rastro = document.createElement('div');
+        rastro.className = 'barra-rastro';
+        rastro.style.width = novaLargura + '%';
+        trilho.insertBefore(rastro, barra);
+        barra.__eldoraLarguraAnterior = novaLargura;
+        return;
+    }
+    const anterior = typeof barra.__eldoraLarguraAnterior === 'number' ? barra.__eldoraLarguraAnterior : novaLargura;
+    barra.__eldoraLarguraAnterior = novaLargura;
+    if (novaLargura >= anterior) {
+        // Cura ou nova luta: o rastro acompanha na hora.
+        rastro.style.transition = 'none';
+        rastro.style.width = novaLargura + '%';
+        void rastro.offsetWidth;
+        rastro.style.transition = '';
+        return;
+    }
+    // Dano: o rastro fica no valor antigo e desce depois de ~400 ms (transição no CSS).
+    rastro.style.width = novaLargura + '%';
 }
 
 async function avisarProntoCombateGrupo() {
@@ -645,12 +838,26 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         document.getElementById('arena-box').style.backgroundSize = 'contain';
         document.getElementById('arena-box').style.backgroundPosition = 'center';
         document.getElementById('arena-box').style.backgroundRepeat = 'no-repeat';
-        // A arena nova usa o fundo capital.png da região capital_eldora.
-        // O arquivo de imagem pode ser substituído sem mudar o caminho no código.
-        document.getElementById('arena-box').classList.toggle(
-            'arena-bosque-muralha',
-            est.regiao === 'capital_eldora'
-        );
+        // Bosque depois da muralha: usar novo PNG na Pradaria Inicial quando disponível.
+        // Até o arquivo ser publicado em static-img, manter o cenário antigo (sem tela vazia).
+        const arenaBoxElemento = document.getElementById('arena-box');
+        const requisicaoFundo = (window.__eldoraRequisicaoFundo = (window.__eldoraRequisicaoFundo || 0) + 1);
+        arenaBoxElemento.classList.remove('arena-bosque-muralha');
+        if (est.regiao === 'pradaria_inicial') {
+            const urlBosque = `${LINK_FUNDOS}bosque_depois_muralha.png`;
+            const imagemBosque = new Image();
+            imagemBosque.onload = () => {
+                if (window.__eldoraRequisicaoFundo !== requisicaoFundo) return;
+                arenaBoxElemento.style.backgroundImage = `url('${urlBosque}')`;
+                arenaBoxElemento.classList.add('arena-bosque-muralha');
+            };
+            imagemBosque.onerror = () => {
+                if (window.__eldoraRequisicaoFundo === requisicaoFundo) {
+                    console.info('[COMBATE] Fundo novo do bosque ainda não encontrado; usando pradaria.png.');
+                }
+            };
+            imagemBosque.src = urlBosque;
+        }
         document.getElementById('hud-nome-mob').innerText = est.mob_nome;
         document.getElementById('hud-lvl-mob').innerText = `LV.${est.monster_level || '??'}`;
         document.getElementById('hud-lvl-player').innerText = `LV.${est.player_level || '??'}`;
@@ -659,10 +866,12 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         document.getElementById('sprite-mob').src = est.mob_img;
         document.getElementById('sprite-mob').classList.toggle('mob-corrompido', est.is_corrupted === true);
         
+        if (window.__eldoraAnimMorteMob) { window.__eldoraAnimMorteMob.cancel(); window.__eldoraAnimMorteMob = null; }
         document.getElementById('sprite-mob').style.opacity = "1";
         document.getElementById('sprite-player').style.opacity = "1";
         document.getElementById('sprite-mob').style.transform = "translate(0, 0)";
         document.getElementById('sprite-player').style.transform = "translate(0, 0)";
+        animarEntradaCombate();
 
         // 💥 LÓGICA DE EMBOSCADA (TREMER TELA E LOG VERMELHO)
         if (est.ambush_log) {
@@ -1603,6 +1812,7 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
                 if (alvoEsquivou || alvoDefendeu) {
                     // Um golpe esquivado ou defendido ainda mostra a investida
                     // correspondente, inclusive em cada tentativa de ataque duplo.
+                    mostrarNumeroDano('sprite-mob', alvoEsquivou ? 'Esquivou' : 'Bloqueou', false, alvoEsquivou ? 'esquiva' : 'bloqueio');
                     const reacaoAlvo = alvoEsquivou ? animarEsquivaCombate("sprite-mob") : animarDefesaCombate("sprite-mob");
                     await Promise.all([obterMovimentoAtaqueJogador(db), reacaoAlvo]);
                     if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
@@ -1657,7 +1867,7 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
                 atualizarVisualBarra('bar-hp-mob', db.mobHpAtual, db.mobHpMax);
                 if (danoCausado > 0) {
                     mostrarNumeroDano('sprite-mob', `-${danoCausado}`, ehCritico);
-                    window.animarDanoSprite('sprite-mob');
+                    window.animarDanoSprite('sprite-mob', ehCritico);
                 }
             }
          
@@ -1689,6 +1899,8 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
             
             if (danoTomado > 0) {
                 mostrarNumeroDano('sprite-player', `-${danoTomado}`, false);
+            } else if (esquivou || defendeu) {
+                mostrarNumeroDano('sprite-player', esquivou ? 'Esquivou' : 'Bloqueou', false, esquivou ? 'esquiva' : 'bloqueio');
             }
             
             if (db.playerHpAtual <= 0) db.playerHpAtual = 0;
@@ -1779,7 +1991,7 @@ function finalizarAnimacaoCombate(dados) {
         if (valMob) valMob.innerText = `0/${window.dadosCombateAtual.mobHpMax}`;
 
         const mobSprite = document.getElementById('sprite-mob');
-        if (mobSprite) mobSprite.style.opacity = "0";
+        if (mobSprite) animarMorteMonstro();
 
         // Gatilho de Level Up vindo do Python
         if (dados.recompensas && dados.recompensas.lv_up) {
@@ -1843,6 +2055,9 @@ function finalizarAnimacaoCombate(dados) {
 
 function tremerArena() {
     const arena = document.getElementById('arena-box');
+    if (!arena || combateReduzMovimento()) return;
+    arena.classList.remove('shake-animation');
+    void arena.offsetWidth;
     arena.classList.add('shake-animation');
     setTimeout(() => arena.classList.remove('shake-animation'), 300);
 }
@@ -1980,16 +2195,29 @@ window.animarInvestidaSprite = function(alvoId) {
     if (!el) return Promise.resolve();
     
     const isPlayer = alvoId === 'sprite-player';
-    const moveX = isPlayer ? '38px' : '-38px';
-    const moveY = isPlayer ? '-7px' : '7px';
+    if (combateReduzMovimento()) {
+        return el.animate([
+            { filter: 'brightness(1)' }, { filter: 'brightness(1.6)' }, { filter: 'brightness(1)' }
+        ], { duration: 300 }).finished.catch(() => undefined);
+    }
+    // Avança ~18% da largura da arena (acompanha o tamanho dos bonecos) e recua um pouco ao voltar.
+    const largura = larguraArenaCombate(el);
+    const sentido = isPlayer ? 1 : -1;
+    const moveX = `${Math.round(largura * 0.18) * sentido}px`;
+    // Diagonal: o monstro fica mais alto (ao fundo), então a investida sobe/desce na direção do alvo.
+    const arenaInvestida = el.closest && el.closest('#arena-box');
+    const alturaArena = arenaInvestida ? arenaInvestida.getBoundingClientRect().height : largura * 0.75;
+    const moveY = `${Math.round(alturaArena * -0.14) * sentido}px`;
+    const recuoX = `${Math.round(largura * -0.015) * sentido}px`;
     const rot = isPlayer ? '5deg' : '-5deg';
 
     const movimento = el.animate([
         { transform: 'translate(0, 0) rotate(0) scale(1)', offset: 0 },
-        { transform: `translate(${moveX}, ${moveY}) rotate(${rot}) scale(1.06)`, offset: 0.38 },
-        { transform: `translate(${moveX}, ${moveY}) rotate(${rot}) scale(1.02)`, offset: 0.58 },
+        { transform: `translate(${moveX}, ${moveY}) rotate(${rot}) scale(1.06)`, offset: 0.35 },
+        { transform: `translate(${moveX}, ${moveY}) rotate(${rot}) scale(1.02)`, offset: 0.52 },
+        { transform: `translate(${recuoX}, 0) rotate(0) scale(1)`, offset: 0.85 },
         { transform: 'translate(0, 0) rotate(0) scale(1)', offset: 1 }
-    ], { duration: 500, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' });
+    ], { duration: 560, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' });
     return movimento.finished.catch(() => undefined);
 }
 
@@ -2016,24 +2244,63 @@ function animarDefesaCombate(alvoId) {
     return animacao.finished.catch(() => undefined);
 }
 
-window.animarDanoSprite = function(alvoId) {
+window.animarDanoSprite = function(alvoId, critico = false) {
     const el = document.getElementById(alvoId);
     if (!el) return;
-    
-    el.animate([
-        { transform: 'translate(0, 0)' },
-        { transform: 'translate(-8px, 4px)' },
-        { transform: 'translate(8px, -4px)' },
-        { transform: 'translate(-8px, -4px)' },
-        { transform: 'translate(8px, 4px)' },
-        { transform: 'translate(0, 0)' }
-    ], { duration: 300 });
+    const reduz = combateReduzMovimento();
+    // Crítico: pequena pausa (~60 ms) no impacto antes do recuo.
+    const atraso = critico ? 60 : 0;
+
+    if (!reduz) {
+        const sentido = alvoId === 'sprite-player' ? -1 : 1;
+        const recuo = Math.round(larguraArenaCombate(el) * (critico ? 0.06 : 0.04)) * sentido;
+        el.animate([
+            { transform: 'translate(0, 0)' },
+            { transform: `translate(${recuo}px, 0)`, offset: 0.3 },
+            { transform: 'translate(0, 0)' }
+        ], { duration: 320, delay: atraso, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' });
+    }
 
     el.animate([
-        { filter: 'brightness(1) saturate(1) hue-rotate(0deg)' },
-        { filter: 'brightness(2.5) saturate(5) hue-rotate(-50deg)' }, 
-        { filter: 'brightness(1) saturate(1) hue-rotate(0deg)' }
-    ], { duration: 300 });
+        { filter: 'brightness(1) saturate(1)' },
+        { filter: 'brightness(3) saturate(0)', offset: 0.15 },
+        { filter: 'brightness(1) saturate(1)' }
+    ], { duration: 260, delay: atraso });
+
+    if (critico) tremerArena();
+}
+
+// Morte do monstro: flash, tomba para trás, afunda e some numa fumaça.
+function animarMorteMonstro() {
+    const el = document.getElementById('sprite-mob');
+    if (!el) return;
+    if (window.__eldoraAnimMorteMob) window.__eldoraAnimMorteMob.cancel();
+    const reduz = combateReduzMovimento();
+    const quadros = reduz ? [
+        { opacity: 1, filter: 'brightness(1)' },
+        { opacity: 1, filter: 'brightness(3) saturate(0)', offset: 0.2 },
+        { opacity: 0, filter: 'brightness(1)' }
+    ] : [
+        { transform: 'translate(0, 0) rotate(0deg)', opacity: 1, filter: 'brightness(1)' },
+        { transform: 'translate(0, 0) rotate(0deg)', opacity: 1, filter: 'brightness(3) saturate(0)', offset: 0.15 },
+        { transform: 'translate(6%, 4%) rotate(14deg)', opacity: 0.9, filter: 'brightness(1.3) saturate(0.4)', offset: 0.5 },
+        { transform: 'translate(10%, 18%) rotate(22deg)', opacity: 0, filter: 'brightness(0.6) saturate(0)' }
+    ];
+    const anim = el.animate(quadros, { duration: 700, easing: 'ease-in' });
+    window.__eldoraAnimMorteMob = anim;
+    // Ao terminar, o estilo fixo mantém o monstro escondido (a próxima luta volta para 1).
+    el.style.opacity = '0';
+    anim.finished.then(() => { if (window.__eldoraAnimMorteMob === anim) window.__eldoraAnimMorteMob = null; }).catch(() => undefined);
+
+    if (!reduz && el.parentElement) {
+        const fumaca = document.createElement('div');
+        fumaca.className = 'combate-fumaca';
+        fumaca.style.left = (el.offsetLeft + el.offsetWidth / 2) + 'px';
+        fumaca.style.top = (el.offsetTop + el.offsetHeight * 0.75) + 'px';
+        fumaca.style.animationDelay = '0.3s';
+        el.parentElement.appendChild(fumaca);
+        setTimeout(() => fumaca.remove(), 1300);
+    }
 }
 
 // Adicione ao final do seu combate.js
