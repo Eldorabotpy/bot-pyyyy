@@ -1232,11 +1232,6 @@ window.atualizarHudCircular = async function() {
         if(document.getElementById('label-hp')) document.getElementById('label-hp').innerText = `HP: ${Math.round(percHp * 100)}%`;
         if(document.getElementById('label-mp')) document.getElementById('label-mp').innerText = `MP: ${Math.round(percMp * 100)}%`;
         if(document.getElementById('label-xp')) document.getElementById('label-xp').innerText = `XP: ${Math.round(percXp * 100)}%`;
-        // Barrinha dentro de cada pílula (CSS usa --pct).
-        [['label-hp', percHp], ['label-mp', percMp], ['label-xp', percXp]].forEach(([id, perc]) => {
-            const el = document.getElementById(id);
-            if (el) el.style.setProperty('--pct', perc.toFixed(3));
-        });
 
         // 4. Animação dos Anéis SVG (strokeDashoffset)
         const barraHp = document.getElementById('barra-hp-css');
