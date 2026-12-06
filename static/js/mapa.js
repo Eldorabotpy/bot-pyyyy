@@ -86,9 +86,11 @@ class MapaScene extends Phaser.Scene {
         const outer = this.add.ellipse(0, 0, 58, 84, 0x160a2b, 0.94).setStrokeStyle(4, 0xa855f7, 0.95);
         const inner = this.add.ellipse(0, 0, 42, 68, 0x9333ea, 0.42).setStrokeStyle(2, 0xe9d5ff, 0.8);
         const core = this.add.ellipse(0, 0, 25, 56, 0xd8b4fe, 0.34);
-        const label = this.add.text(0, 54, 'FENDA SOMBRIA', {
-            fontFamily: 'Cinzel, Georgia, serif', fontSize: '10px', fontStyle: 'bold',
-            color: '#ead7ff', stroke: '#160a2b', strokeThickness: 4,
+        // Nome acima do portal (embaixo ele encostava no nome do Alquimista Paracelso).
+        const label = this.add.text(0, -64, 'FENDA SOMBRIA', {
+            fontFamily: 'Cinzel, Georgia, serif', fontSize: '11px', fontStyle: 'bold',
+            color: '#f3e8ff', stroke: '#160a2b', strokeThickness: 4,
+            backgroundColor: 'rgba(22, 10, 43, 0.72)', padding: { x: 5, y: 2 },
         }).setOrigin(0.5);
         portal.add([glow, outer, inner, core, label]);
         portal.setSize(76, 96).setInteractive({ useHandCursor: true });

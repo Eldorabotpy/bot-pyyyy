@@ -294,12 +294,16 @@ class NPCsEngine {
                 }
             });
 
+            // Nome legível sobre qualquer chão: texto claro, contorno escuro e faixa azul-marinho.
             npc.label = this.scene.add.text(posX, posY - 30, nome, {
-                fontSize: '10px', 
-                color: '#2ecc71',
-                fontFamily: 'Cinzel, Arial', 
-                stroke: '#000000', 
-                strokeThickness: 3
+                fontSize: '11px',
+                fontStyle: 'bold',
+                color: '#f6ead0',
+                fontFamily: 'Cinzel, Georgia, serif',
+                stroke: '#0b1320',
+                strokeThickness: 3,
+                backgroundColor: 'rgba(9, 16, 28, 0.72)',
+                padding: { x: 5, y: 2 }
             }).setOrigin(0.5).setDepth(30);
 
             this.npcs[id] = npc;
