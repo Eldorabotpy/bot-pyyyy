@@ -2312,7 +2312,9 @@ window.carregarDadosDoHUD = async function() {
 }; // 👈 ESTA É A CHAVE QUE FECHA A window.atualizarHudCircular
 
 // Inicia o loop de atualização a cada 2 segundos
-setInterval(window.atualizarHudCircular, 2000);
+// HUD: atualiza a cada 10 s e so com a aba visivel (antes 2 s, mesmo em segundo plano).
+setInterval(() => { if (!document.hidden) window.atualizarHudCircular(); }, 10000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) window.atualizarHudCircular(); });
 
 // ==========================================
 // BOTÃO SECRETO DE GM (SÓ APARECE PARA O ADMIN)

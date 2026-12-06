@@ -3300,6 +3300,7 @@
         buscarStatusDimensional();
 
         setInterval(() => {
+            if (document.hidden) return;
             buscarStatusDimensional();
             atualizarBotaoDimensional();
             sincronizarDimensionalNoMapa();
