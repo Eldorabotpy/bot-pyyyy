@@ -884,6 +884,7 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         document.getElementById('sprite-player').style.opacity = "1";
         document.getElementById('sprite-mob').style.transform = "translate(0, 0)";
         document.getElementById('sprite-player').style.transform = "translate(0, 0)";
+        document.querySelectorAll('#arena-box .painel-vitoria').forEach(e => e.remove());
         aplicarAuraTierCombate(est.classe_player);
         animarEntradaCombate();
 
@@ -1978,6 +1979,109 @@ function rodarAnimacaoLevelUp(novoNivel) {
     }, 3500);
 }
 
+// ==========================================
+// PAINEL DE VITÓRIA: faixa "VITÓRIA!", barra de XP enchendo, ouro e itens com raridade,
+// e festa quando sobe de nível. Só exibe o que o servidor já entregou na vitória.
+// ==========================================
+function infoItemVitoria(id) {
+    const inv = (window.perfilDadosGlobais && window.perfilDadosGlobais.inventario) || [];
+    const achado = Array.isArray(inv) ? inv.find(i => [i.base_id, i.item_id, i.id].map(String).includes(String(id))) : null;
+    const nome = (achado && (achado.nome || achado.display_name || achado.name)) ||
+        String(id).replace(/^work_/, '').replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
+    const raridade = String((achado && (achado.raridade || achado.rarity)) || 'comum').toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const cores = { comum: '#cbd5e1', incomum: '#22c55e', raro: '#3b82f6', epico: '#a855f7', lendario: '#eab308', mitico: '#06b6d4' };
+    return { nome, cor: cores[raridade] || '#f0d796', item: achado || { base_id: id, item_id: id } };
+}
+
+function mostrarPainelVitoria(gold, xpGanho, itens, subiuNivel, novoNivel) {
+    const arena = document.getElementById('arena-box');
+    if (!arena) return;
+    arena.querySelectorAll('.painel-vitoria').forEach(e => e.remove());
+    const reduz = combateReduzMovimento();
+    const p = window.perfilDadosGlobais || {};
+    const xpAntes = Math.max(0, Number(p.xp) || 0);
+    const xpMax = Math.max(0, Number(p.xp_max) || 0);
+
+    const painel = document.createElement('div');
+    painel.className = 'painel-vitoria' + (subiuNivel ? ' com-nivel' : '') + (reduz ? ' sem-movimento' : '');
+    painel.setAttribute('role', 'status');
+    painel.title = 'Toque para fechar';
+
+    const faixa = document.createElement('div');
+    faixa.className = 'vit-faixa';
+    faixa.textContent = 'VITÓRIA!';
+    painel.appendChild(faixa);
+
+    const linhaXp = document.createElement('div');
+    linhaXp.className = 'vit-linha';
+    linhaXp.innerHTML = '<span>Experiência</span><b class="vit-xp-valor"></b>';
+    linhaXp.querySelector('b').textContent = `+${Number(xpGanho || 0).toLocaleString('pt-BR')} XP`;
+    painel.appendChild(linhaXp);
+    const barra = document.createElement('div');
+    barra.className = 'vit-xp';
+    const enchimento = document.createElement('i');
+    barra.appendChild(enchimento);
+    painel.appendChild(barra);
+    const inicio = xpMax ? Math.min(100, (xpAntes / xpMax) * 100) : 0;
+    const fim = subiuNivel ? 100 : (xpMax ? Math.min(100, ((xpAntes + Number(xpGanho || 0)) / xpMax) * 100) : 100);
+    enchimento.style.width = inicio + '%';
+
+    const linhaOuro = document.createElement('div');
+    linhaOuro.className = 'vit-linha';
+    linhaOuro.innerHTML = '<span>Ouro</span><b class="vit-ouro"></b>';
+    linhaOuro.querySelector('b').textContent = `+${Number(gold || 0).toLocaleString('pt-BR')}`;
+    painel.appendChild(linhaOuro);
+
+    const lista = (Array.isArray(itens) ? itens : [])
+        .map(it => typeof it === 'string' ? it : (it && (it.item_id || it.base_id || it.id)))
+        .filter(Boolean);
+    if (lista.length) {
+        const caixaItens = document.createElement('div');
+        caixaItens.className = 'vit-itens';
+        const contagem = {};
+        lista.forEach(id => { contagem[id] = (contagem[id] || 0) + 1; });
+        Object.keys(contagem).slice(0, 6).forEach(id => {
+            const info = infoItemVitoria(id);
+            const chip = document.createElement('div');
+            chip.className = 'vit-item';
+            chip.style.setProperty('--cor', info.cor);
+            const img = document.createElement('img');
+            img.alt = '';
+            img.hidden = true;
+            img.addEventListener('load', () => { img.hidden = false; });
+            const texto = document.createElement('span');
+            texto.textContent = `${contagem[id] > 1 ? contagem[id] + '× ' : ''}${info.nome}`;
+            chip.append(img, texto);
+            if (typeof window.aplicarImagemPerfilEldora === 'function') window.aplicarImagemPerfilEldora(img, info.item);
+            caixaItens.appendChild(chip);
+        });
+        painel.appendChild(caixaItens);
+    }
+
+    if (subiuNivel) {
+        const nivel = document.createElement('div');
+        nivel.className = 'vit-nivel';
+        nivel.textContent = `NÍVEL ${novoNivel || ''}!`.replace(' !', '!');
+        painel.appendChild(nivel);
+        const hudNivel = document.getElementById('hud-lvl-player');
+        if (hudNivel && novoNivel) hudNivel.innerText = `LV.${novoNivel}`;
+    }
+
+    const dica = document.createElement('small');
+    dica.className = 'vit-dica';
+    dica.textContent = 'Toque para fechar';
+    painel.appendChild(dica);
+
+    painel.addEventListener('click', () => {
+        painel.classList.add('saindo');
+        setTimeout(() => painel.remove(), 260);
+    });
+    arena.appendChild(painel);
+    // A barra enche depois que o painel aparece.
+    setTimeout(() => { enchimento.style.width = fim + '%'; }, reduz ? 0 : 380);
+}
+
 function finalizarAnimacaoCombate(dados) {
     if (window.dadosCombateAtual) {
         window.dadosCombateAtual.rodadaVisualPendente = false;
@@ -2058,6 +2162,12 @@ function finalizarAnimacaoCombate(dados) {
         // Guardado para o mapa mostrar os itens no chão ao voltar (só visual; já estão na mochila).
         window.__eldoraUltimoLoot = Array.isArray(itensDropados) ? itensDropados.slice() : [];
         window.__eldoraUltimoOuro = Number(gold) || 0;
+        // Painel de vitória depois da morte do monstro (~0,7 s).
+        setTimeout(() => {
+            try {
+                mostrarPainelVitoria(gold, xpGanho, itensDropados, !!(dados.recompensas && dados.recompensas.lv_up), dados.recompensas && dados.recompensas.new_level);
+            } catch (e) { console.warn('[COMBATE] Painel de vitória:', e); }
+        }, combateReduzMovimento() ? 0 : 700);
         const nomesItens = itensDropados.map(item => typeof item === "string" ? item : (item.nome || item.name || item.item_id || "Item"));
         registrarEventoLogCombate({
             actor: "Recompensas",
