@@ -271,3 +271,8 @@ position: absolute; top: 20px; left: 15px;
 
 .btn-pocao-verde { background: radial-gradient(circle, #27ae60, #145a32); color: #e8f8f5; }
 .btn-pocao-azul { background: radial-gradient(circle, #2980b9, #154360); color: #ebf5fb; }
+/* Tela cheia no app (viewport-fit=cover): o jogo desenha sob o recorte da câmera,
+   e os elementos colados no topo descem a altura desse recorte. No PC e no Telegram o valor é 0. */
+#hud-moderno, #online-counter, #botoes-pocao-mapa, #eldora-toast.mostrar, #hud-status-flutuante {
+    margin-top: env(safe-area-inset-top, 0px);
+}

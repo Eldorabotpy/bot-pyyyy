@@ -80,3 +80,6 @@ body{background:linear-gradient(180deg,rgba(10,26,44,.55),rgba(6,14,26,.78)),url
 .btn-personagem{background:#142033;border-color:#c7ab69;color:#e5edf8;border-radius:9px}
 .btn-personagem:hover{background:#c7ab6922}
 .input-container input:-webkit-autofill,.input-container input:-webkit-autofill:hover,.input-container input:-webkit-autofill:focus,.input-container input:-webkit-autofill:active{-webkit-text-fill-color:#eff3fa!important;caret-color:#eff3fa!important;-webkit-box-shadow:0 0 0 1000px #0d1626 inset!important;box-shadow:0 0 0 1000px #0d1626 inset!important}
+/* Tela cheia no app: o logo não fica sob o recorte da câmera. */
+body{padding-top:calc(24px + env(safe-area-inset-top, 0px))}
+@media(max-width:360px){body{padding-top:calc(16px + env(safe-area-inset-top, 0px))}}

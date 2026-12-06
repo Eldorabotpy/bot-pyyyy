@@ -509,3 +509,5 @@ body.combate-aberto #btn-painel-gm { display:none !important; pointer-events:non
     #pvp-arena-box, #pve-arena-box { flex:0 0 54dvh !important; min-height:190px; }
     #pvp-combat-panel, #pve-combat-panel { max-height:none; }
 }
+/* Tela cheia no app: a arena começa abaixo do recorte da câmera (0 no PC e no Telegram). */
+#tela-combate-global { box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); }
