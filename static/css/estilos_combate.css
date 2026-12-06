@@ -660,3 +660,40 @@ body.combate-aberto #btn-painel-gm { display:none !important; pointer-events:non
   .arena-plataforma::after, #tela-combate-global #arena-box #sprite-mob { animation: none !important; }
   #tela-combate-global #arena-box #sprite-mob.mob-corrompido { animation: eldora-aura-corrompida 1.3s ease-in-out infinite !important; }
 }
+
+/* ===== Efeitos por elemento (fogo, gelo, raio, sagrado, sombra, veneno, arcano) ===== */
+.fx-elem { position: absolute; z-index: 32; width: 0; height: 0; pointer-events: none; }
+.fx-elem::before { content: ''; position: absolute; left: 0; top: 0; width: calc(var(--tam) * .9); height: calc(var(--tam) * .9); border-radius: 50%;
+  transform: translate(-50%, -50%) scale(.2); opacity: 0; background: radial-gradient(circle, #fff 0, var(--cor) 32%, transparent 70%); mix-blend-mode: screen; animation: fx-explosao .55s ease-out forwards; }
+.fx-elem i { position: absolute; left: 0; top: 0; display: block; pointer-events: none; }
+@keyframes fx-explosao { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.2); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.25); } }
+.fx-elem-flash { position: absolute; inset: 0; z-index: 31; pointer-events: none; background: var(--cor); mix-blend-mode: screen; opacity: 0; animation: fx-flash .4s ease-out forwards; }
+@keyframes fx-flash { 0% { opacity: 0; } 20% { opacity: .35; } 100% { opacity: 0; } }
+/* Fogo: brasas subindo */
+.fx-fogo i { width: 9px; height: 13px; border-radius: 50% 50% 45% 45%; background: radial-gradient(circle at 50% 70%, #fff3b0, #ff8a3d 55%, #e2371a); box-shadow: 0 0 8px #ff8a3d;
+  animation: fx-brasa .8s ease-out forwards; }
+@keyframes fx-brasa { from { opacity: 1; transform: rotate(var(--ang)) translateY(-6px) scale(1); } to { opacity: 0; transform: rotate(var(--ang)) translateY(calc(var(--tam) * -.55)) scale(.3); } }
+/* Gelo: estilhaços */
+.fx-gelo i { width: 6px; height: 22px; background: linear-gradient(180deg, #fff, #7dd3fc); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); box-shadow: 0 0 6px #7dd3fc;
+  animation: fx-estilhaco .6s ease-out forwards; }
+@keyframes fx-estilhaco { from { opacity: 1; transform: rotate(var(--ang)) translateY(0); } to { opacity: 0; transform: rotate(var(--ang)) translateY(calc(var(--tam) * -.5)); } }
+/* Raio: descarga vinda do alto */
+.fx-raio i { left: -14px; top: var(--topo); width: 28px; height: calc(-1 * var(--topo)); background: linear-gradient(180deg, transparent, #fff 20%, #fde047);
+  clip-path: polygon(45% 0, 70% 0, 52% 38%, 78% 38%, 30% 100%, 44% 52%, 20% 52%); filter: drop-shadow(0 0 6px #fde047); animation: fx-raio .45s steps(2) forwards; }
+@keyframes fx-raio { 0%,60% { opacity: 1; } 100% { opacity: 0; } }
+/* Sagrado: pilar de luz dourada */
+.fx-sagrado i { left: calc(var(--tam) * -.22); top: var(--topo); width: calc(var(--tam) * .44); height: calc(-1 * var(--topo) + var(--tam) * .25);
+  background: linear-gradient(90deg, transparent, rgba(253,230,138,.85) 35%, #fff 50%, rgba(253,230,138,.85) 65%, transparent); mix-blend-mode: screen; animation: fx-pilar .7s ease-out forwards; }
+@keyframes fx-pilar { 0% { opacity: 0; transform: scaleX(.2); } 25% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(.6); } }
+/* Sombra: redemoinho roxo */
+.fx-sombra i { width: calc(var(--tam) * .8); height: calc(var(--tam) * .8); margin: calc(var(--tam) * -.4) 0 0 calc(var(--tam) * -.4); border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(88,28,135,.9), transparent 30%, rgba(192,132,252,.8) 50%, transparent 75%, rgba(59,7,100,.9)); -webkit-mask: radial-gradient(circle, transparent 18%, #000 22%, #000 62%, transparent 70%); mask: radial-gradient(circle, transparent 18%, #000 22%, #000 62%, transparent 70%);
+  animation: fx-redemoinho .75s ease-in forwards; }
+@keyframes fx-redemoinho { from { opacity: 1; transform: rotate(0) scale(1.1); } to { opacity: 0; transform: rotate(-300deg) scale(.2); } }
+/* Veneno: bolhas verdes */
+.fx-veneno i { width: 11px; height: 11px; border-radius: 50%; border: 2px solid #86efac; background: rgba(34,197,94,.35); box-shadow: 0 0 6px #22c55e;
+  animation: fx-bolha .85s ease-out forwards; }
+@keyframes fx-bolha { from { opacity: 1; transform: translate(calc(var(--dx) * 22px), 10px) scale(.5); } to { opacity: 0; transform: translate(calc(var(--dx) * 34px), calc(var(--tam) * -.5)) scale(1.2); } }
+/* Arcano: faíscas */
+.fx-arcano i { width: 7px; height: 7px; border-radius: 50%; background: #e0e7ff; box-shadow: 0 0 8px #a5b4fc; animation: fx-estilhaco .6s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { .fx-elem i { display: none; } .fx-elem::before { animation-duration: .3s; } }

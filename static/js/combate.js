@@ -381,7 +381,7 @@ function eldoraAlinharPlataformas() {
 })();
 
 // tipo: null (dano/cura), 'esquiva' ou 'bloqueio'.
-function mostrarNumeroDano(alvoId, valor, critico = false, tipo = null) {
+function mostrarNumeroDano(alvoId, valor, critico = false, tipo = null, elemento = null) {
     const alvo = document.getElementById(alvoId);
     const container = alvo ? alvo.parentElement : null;
     if (!alvo || !container) return;
@@ -412,7 +412,9 @@ function mostrarNumeroDano(alvoId, valor, critico = false, tipo = null) {
     const ehCuraVisual = String(valor).trim().startsWith('+');
     num.style.color = tipo === 'esquiva' ? '#cbd5e1'
         : tipo === 'bloqueio' ? '#7dd3fc'
-        : ehCuraVisual ? '#4ade80' : critico ? '#f1c40f' : (alvoId === 'sprite-player' ? '#ff4757' : '#ffffff');
+        : ehCuraVisual ? '#4ade80' : critico ? '#f1c40f'
+        : (elemento && CORES_ELEMENTO[elemento]) ? CORES_ELEMENTO[elemento]
+        : (alvoId === 'sprite-player' ? '#ff4757' : '#ffffff');
     num.style.textShadow = '2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 0 6px 10px rgba(0,0,0,0.8)';
     
     const alvoRect = alvo.getBoundingClientRect();
@@ -1873,6 +1875,7 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
 
                 let corEfeito = ehCritico ? '#FFD700' : '#8B0000';
                 let tipoVisual = 'corte'; 
+                let elementoAtaque = null;
 
                 if (tipoAcao === 'magia') {
                     let nomeSprite = acao.anim_effect;
@@ -1887,6 +1890,10 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
                     await window.animarMagiaSpriteGrid(alvoDaAnimacao, nomeSprite);
                     await movimentoInvestida;
                     if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
+                    if (!isSuporte) {
+                        elementoAtaque = elementoDaHabilidade(skillId, skillNome, acao.anim_effect);
+                        animarElemento('sprite-mob', elementoAtaque);
+                    }
                 } else {
                     await movimentoInvestida;
                     if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
@@ -1903,7 +1910,7 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
                 db.mobHpAtual = Math.max(0, db.mobHpAtual - danoCausado);
                 atualizarVisualBarra('bar-hp-mob', db.mobHpAtual, db.mobHpMax);
                 if (danoCausado > 0) {
-                    mostrarNumeroDano('sprite-mob', `-${danoCausado}`, ehCritico);
+                    mostrarNumeroDano('sprite-mob', `-${danoCausado}`, ehCritico, null, elementoAtaque);
                     window.animarDanoSprite('sprite-mob', ehCritico);
                 }
             }
@@ -2442,6 +2449,68 @@ window.animarDanoSprite = function(alvoId, critico = false) {
     ], { duration: 260, delay: atraso });
 
     if (critico) tremerArena();
+}
+
+// ==========================================
+// EFEITOS POR ELEMENTO (só visual). O elemento vem do nome/id da habilidade,
+// porque o banco de habilidades só diz "physical" ou "magic".
+// ==========================================
+const ELEMENTOS_COMBATE = [
+    // Sagrado primeiro: "Chama Sagrada" é fogo sagrado, deve sair dourado.
+    ['sagrado', /sagrad|divin|holy|luz|celest|santo|bencao|aegis|egide|anjo/],
+    ['fogo', /fogo|fire|chama|flame|meteor|magma|inferno|brasa|queim|ignea|fenix/],
+    ['gelo', /gelo|ice|frost|congel|nevasca|glacial|frio|cristal de gelo/],
+    ['raio', /raio|trov|lightning|thunder|eletri|choque|relampag|tempest|storm/],
+    ['sombra', /sombr|trevas|shadow|dark|morte|ceifador|reaper|necro|esquelet|alma|void|abismo|noite/],
+    ['veneno', /venen|poison|tox|praga|acido|peste/]
+];
+const CORES_ELEMENTO = { fogo: '#ff8a3d', gelo: '#7dd3fc', raio: '#fde047', sagrado: '#fcd34d', sombra: '#c084fc', veneno: '#86efac', arcano: '#a5b4fc' };
+
+function elementoDaHabilidade(skillId, skillNome, animEffect) {
+    const skillDb = skillId && window.perfilDadosGlobais && window.perfilDadosGlobais.database_skills ? window.perfilDadosGlobais.database_skills[skillId] : null;
+    const texto = [skillId, skillNome, animEffect, skillDb && (skillDb.display_name || skillDb.name || skillDb.nome), skillDb && skillDb.element]
+        .filter(Boolean).join(' ').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    for (const [elemento, padrao] of ELEMENTOS_COMBATE) if (padrao.test(texto)) return elemento;
+    return 'arcano';
+}
+
+function animarElemento(alvoId, elemento) {
+    const alvo = document.getElementById(alvoId);
+    const arena = alvo && alvo.parentElement;
+    if (!alvo || !arena) return;
+    const reduz = combateReduzMovimento();
+    const cor = CORES_ELEMENTO[elemento] || CORES_ELEMENTO.arcano;
+    const cx = alvo.offsetLeft + alvo.offsetWidth / 2;
+    const cy = alvo.offsetTop + alvo.offsetHeight * 0.55;
+    const tam = Math.max(60, alvo.offsetHeight);
+    const fx = document.createElement('div');
+    fx.className = `fx-elem fx-${elemento}`;
+    fx.style.left = cx + 'px';
+    fx.style.top = cy + 'px';
+    fx.style.setProperty('--tam', tam + 'px');
+    fx.style.setProperty('--cor', cor);
+    fx.style.setProperty('--topo', (-cy) + 'px');
+    if (!reduz) {
+        const qtd = { fogo: 8, gelo: 7, veneno: 8, sombra: 1, sagrado: 1, raio: 1, arcano: 6 }[elemento] || 6;
+        for (let i = 0; i < qtd; i++) {
+            const p = document.createElement('i');
+            const ang = (i / qtd) * 360 + Math.random() * 25;
+            p.style.setProperty('--ang', ang + 'deg');
+            p.style.setProperty('--dx', (Math.random() * 2 - 1).toFixed(2));
+            p.style.animationDelay = (Math.random() * 0.12).toFixed(2) + 's';
+            fx.appendChild(p);
+        }
+    }
+    arena.appendChild(fx);
+    setTimeout(() => fx.remove(), 900);
+    // Clarão de tela na cor do elemento e tom no alvo.
+    const flash = document.createElement('div');
+    flash.className = 'fx-elem-flash';
+    flash.style.setProperty('--cor', cor);
+    arena.appendChild(flash);
+    setTimeout(() => flash.remove(), 450);
+    const tons = { fogo: 'sepia(1) saturate(4) hue-rotate(-20deg) brightness(1.2)', gelo: 'saturate(.6) hue-rotate(160deg) brightness(1.25)', raio: 'brightness(2.2) saturate(.3)', sagrado: 'sepia(.8) saturate(3) brightness(1.5)', sombra: 'brightness(.55) saturate(1.6) hue-rotate(230deg)', veneno: 'sepia(1) saturate(3) hue-rotate(60deg)' };
+    if (tons[elemento]) alvo.animate([{ filter: 'none' }, { filter: tons[elemento], offset: .3 }, { filter: 'none' }], { duration: 520 });
 }
 
 // Morte do monstro: flash, tomba para trás, afunda e some numa fumaça.
