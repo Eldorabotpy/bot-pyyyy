@@ -1553,15 +1553,21 @@ window.carregarMaisItensMochila = function() {
         ).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
             .replace(/[^a-z0-9_-]/g, '');
         const corBorda = estado.coresRaridade[raridade] || '#334155';
+        // Nome visível no quadrinho (antes só aparecia a quantidade).
+        const nomeItem = String(
+            item.nome || item.display_name || item.name || item.base?.nome || item.base?.name ||
+            item.item_data?.nome || item.item_data?.name || ''
+        ).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
         return `
-            <div class="eldora-item-slot" onclick="abrirModalItem('${item.id}', 'mochila')"
-                 style="--rarity-border:${corBorda}">
+            <div class="eldora-item-slot${nomeItem ? ' tem-nome' : ''}" onclick="abrirModalItem('${item.id}', 'mochila')"
+                 style="--rarity-border:${corBorda}"${nomeItem ? ` title="${nomeItem}"` : ''}>
                 <img data-item-img="${item.id}" src="/static/assets/box.png" loading="lazy" decoding="async" onerror="this.hidden=true; if(this.nextElementSibling){this.nextElementSibling.classList.add('eldora-image-fallback','is-visible')}" class="eldora-profile-style-c8590c2b">
                 <span class="eldora-profile-style-e6b19889">${item.emoji || '📦'}</span>
                 <div class="eldora-item-quantity eldora-profile-style-6a5a7d0d">x${item.qtd || item.quantidade || 1}</div>
                 ${window.renderRuneSockets?.(item) || ''}
                 ${item.refino > 0 ? `<div class="eldora-item-refinement eldora-profile-style-7acfd725">+${item.refino}</div>` : ''}
+                ${nomeItem ? `<div class="eldora-item-nome">${nomeItem}</div>` : ''}
             </div>
         `;
     }).join('');

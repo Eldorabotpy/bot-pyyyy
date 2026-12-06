@@ -517,3 +517,19 @@
     font-size: 11px;
     text-align: center;
 }
+/* Mochila: nome do item no rodapé do quadrinho, com a cor da raridade na borda (já existente). */
+#aba-perfil .eldora-item-slot.tem-nome > img[data-item-img] { top: 40%; width: 62%; height: 62%; }
+#aba-perfil .eldora-item-slot.tem-nome > span.eldora-profile-style-e6b19889 { top: 40%; }
+#aba-perfil .eldora-item-slot.tem-nome::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 46%;
+    border-radius: 0 0 13px 13px; background: linear-gradient(180deg, transparent, rgba(5, 10, 16, .82));
+    pointer-events: none;
+}
+#aba-perfil .eldora-item-slot .eldora-item-nome {
+    position: absolute; left: 4px; right: 4px; bottom: 4px; z-index: 1;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    color: #f4ead2; font: 700 9px/1.15 'Segoe UI', Arial, sans-serif; text-align: center;
+    text-shadow: 0 1px 2px #000, 0 0 3px #000; overflow-wrap: anywhere; pointer-events: none;
+}
+#aba-perfil .eldora-item-slot.tem-nome .eldora-item-quantity { top: -5px !important; bottom: auto !important; }
+@media (min-width: 520px) { #aba-perfil .eldora-item-slot .eldora-item-nome { font-size: 10px; } }
