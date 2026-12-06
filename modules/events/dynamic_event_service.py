@@ -50,6 +50,27 @@ def points_after_daily_cap(base_points, already_today, daily_cap):
     return min(max(0, int(base_points)), max(0, int(daily_cap) - int(already_today)))
 
 
+# Meta justa da Invasão Sombria: acompanha quem participa em vez de ser sempre 5000.
+# 100 pontos por participante, no mínimo 150 e no máximo a meta configurada no evento.
+# Como o número de participantes só cresce, a meta só cresce.
+META_POR_PARTICIPANTE = 100
+META_MINIMA = 150
+
+
+def meta_justa(participantes, meta_maxima):
+    maxima = max(1, int(meta_maxima or 0))
+    return min(maxima, max(META_MINIMA, META_POR_PARTICIPANTE * max(0, int(participantes or 0))))
+
+
+def usa_meta_justa(event):
+    return str((event or {}).get("event_key", "")).startswith("invasao-sombria-")
+
+
+def meta_justa_do_evento(event):
+    maxima = event.get("global_goal_max") or event.get("global_goal")
+    return meta_justa(event.get("participant_count", 0), maxima)
+
+
 def ensure_indexes():
     global _indexes_ready
     if EVENTS is None:
@@ -226,6 +247,9 @@ def create_event(data: dict):
         "created_at": now,
         "updated_at": now,
     }
+    if usa_meta_justa(doc):
+        doc["global_goal_max"] = doc["global_goal"]
+        doc["global_goal"] = meta_justa(0, doc["global_goal_max"])
     result = EVENTS.insert_one(doc)
     return _public({**doc, "_id": result.inserted_id})
 
@@ -308,6 +332,13 @@ def update_event(event_id, data):
     merged = {**existing, **data}
     normalized = normalize_config(merged)
     cfg = {key: normalized[key] for key in data if key in normalized}
+    if usa_meta_justa(existing) and "global_goal" in cfg:
+        # O painel reenvia a meta atual; só um valor diferente vira a nova meta máxima.
+        if int(cfg["global_goal"]) == int(existing.get("global_goal", 0)):
+            cfg.pop("global_goal")
+        else:
+            cfg["global_goal_max"] = int(cfg["global_goal"])
+            cfg["global_goal"] = meta_justa(existing.get("participant_count", 0), cfg["global_goal_max"])
     cfg["updated_at"] = utcnow()
     doc = EVENTS.find_one_and_update({"_id": _event_id(event_id), "state": {"$in": ["scheduled", "active"]}}, {"$set": cfg}, return_document=ReturnDocument.AFTER)
     if not doc:
@@ -510,6 +541,11 @@ def contribute(character_id, action_key, kind, *, character_name="Aventureiro", 
                 participant_update["$set"]["points_today"] = amount
             PARTICIPANTS.update_one(pkey, participant_update, session=s)
             updated = EVENTS.find_one_and_update({"_id": event["_id"]}, {"$inc": {"global_points": amount}, "$set": {"updated_at": now}}, return_document=ReturnDocument.AFTER, session=s)
+            if usa_meta_justa(updated) and not updated.get("global_completed_at"):
+                nova_meta = meta_justa_do_evento(updated)
+                if nova_meta > int(updated.get("global_goal", 0)):
+                    EVENTS.update_one({"_id": event["_id"]}, {"$set": {"global_goal": nova_meta, "global_goal_max": updated.get("global_goal_max") or updated.get("global_goal")}}, session=s)
+                    updated["global_goal"] = nova_meta
             if updated.get("global_points", 0) >= updated["global_goal"] and not updated.get("global_completed_at"):
                 EVENTS.update_one({"_id": event["_id"], "global_completed_at": None}, {"$set": {"global_completed_at": now}}, session=s)
             awards.append({"awarded": amount, "event_id": str(event["_id"])})

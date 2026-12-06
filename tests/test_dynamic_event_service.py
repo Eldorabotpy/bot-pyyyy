@@ -6,13 +6,30 @@ from modules.events.dynamic_event_service import (
     DEFAULT_TIERS,
     EventError,
     ITEMS_DATA,
+    meta_justa,
     monthly_invasion_windows,
     normalize_config,
     points_after_daily_cap,
+    usa_meta_justa,
 )
 
 
 class DynamicEventConfigTests(unittest.TestCase):
+    def test_invasion_goal_scales_with_participants(self):
+        self.assertEqual(meta_justa(0, 5000), 150)
+        self.assertEqual(meta_justa(1, 5000), 150)
+        self.assertEqual(meta_justa(3, 5000), 300)
+        self.assertEqual(meta_justa(9, 5000), 900)
+        self.assertEqual(meta_justa(80, 5000), 5000)
+
+    def test_invasion_goal_never_exceeds_configured_goal(self):
+        self.assertEqual(meta_justa(10, 400), 400)
+        self.assertEqual(meta_justa(1, 100), 100)
+
+    def test_only_shadow_invasions_use_fair_goal(self):
+        self.assertTrue(usa_meta_justa({"event_key": "invasao-sombria-mensal-202612"}))
+        self.assertFalse(usa_meta_justa({"event_key": "evento-natal"}))
+
     def test_monthly_invasion_runs_first_seven_days_in_sao_paulo(self):
         windows = monthly_invasion_windows(datetime(2026, 11, 5, 12, tzinfo=timezone.utc))
         self.assertEqual(
