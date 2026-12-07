@@ -2408,6 +2408,131 @@ setTimeout(() => {
 // História + Missões da Guilda
 // ==========================================
 
+// ==========================================
+// 📖 DIÁRIO: missões da história com contador e progresso
+// ==========================================
+function eldoraEstiloDiario() {
+    if (document.getElementById('estilo-diario-jornada')) return;
+    const estilo = document.createElement('style');
+    estilo.id = 'estilo-diario-jornada';
+    estilo.textContent = `
+#modal-diario-quests .diario-container{max-width:380px;width:92%;padding:18px 14px 14px;box-shadow:0 18px 50px rgba(0,0,0,.7),0 0 30px rgba(202,138,4,.18);}
+#modal-diario-quests .diario-container>h2{font-size:1.35em;letter-spacing:.5px;margin-bottom:0;}
+#modal-diario-quests #lista-de-quests{max-height:min(64vh,560px) !important;margin-top:10px !important;padding-right:2px;overscroll-behavior:contain;}
+.dj-resumo{display:flex;gap:6px;margin:0 0 12px;}
+.dj-chip{flex:1;min-width:0;padding:7px 4px 6px;border:1px solid #334155;border-radius:10px;background:rgba(2,6,23,.55);text-align:center;}
+.dj-chip b{display:block;color:#f8fafc;font:800 15px/1.1 'Segoe UI',Arial,sans-serif;}
+.dj-chip span{display:block;margin-top:3px;color:#94a3b8;font:700 9px/1.2 'Segoe UI',Arial,sans-serif;letter-spacing:.6px;text-transform:uppercase;}
+.dj-chip.ouro{border-color:rgba(250,204,21,.55);} .dj-chip.ouro b{color:#facc15;}
+.dj-chip.verde b{color:#4ade80;}
+.dj-historia{margin:0 0 12px;}
+.dj-historia-linha{display:flex;justify-content:space-between;color:#cbd5e1;font:700 11px/1.3 'Segoe UI',Arial,sans-serif;margin-bottom:5px;}
+.dj-historia-linha b{color:#facc15;}
+.dj-barra{position:relative;height:7px;border-radius:99px;background:#0b1222;border:1px solid #273449;overflow:hidden;}
+.dj-barra>i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,#2563eb,#60a5fa);}
+.dj-barra.ouro>i{background:linear-gradient(90deg,#b45309,#facc15);}
+.dj-barra.verde>i{background:linear-gradient(90deg,#15803d,#4ade80);}
+.dj-card{position:relative;margin:0 0 10px;padding:11px 11px 10px;border:1px solid #334155;border-left:4px solid #3b82f6;border-radius:10px;background:linear-gradient(135deg,rgba(30,41,59,.96),rgba(10,16,29,.98));text-align:left;box-shadow:0 3px 8px rgba(0,0,0,.35);}
+.dj-card.pronta{border-color:rgba(250,204,21,.7);border-left-color:#facc15;box-shadow:0 0 0 1px rgba(250,204,21,.15),0 0 16px rgba(250,204,21,.18);}
+.dj-card.disponivel{border-left-color:#a78bfa;}
+.dj-card.secundaria{border-left-color:#22d3ee;}
+.dj-topo{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
+.dj-titulo{color:#facc15;font:800 14px/1.25 'Segoe UI',Arial,sans-serif;}
+.dj-pct{flex:none;color:#e2e8f0;font:800 12px/1.2 'Segoe UI',Arial,sans-serif;}
+.dj-tags{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0;}
+.dj-tag{padding:2px 6px;border-radius:6px;background:rgba(51,65,85,.6);color:#cbd5e1;font:700 9.5px/1.3 'Segoe UI',Arial,sans-serif;letter-spacing:.3px;}
+.dj-tag.status{background:rgba(37,99,235,.25);color:#93c5fd;}
+.dj-tag.status.pronta{background:rgba(250,204,21,.18);color:#fde047;}
+.dj-tag.status.disponivel{background:rgba(139,92,246,.22);color:#c4b5fd;}
+.dj-tag.secundaria{background:rgba(8,145,178,.22);color:#67e8f9;}
+.dj-texto{margin:8px 0 8px;color:#cbd5e1;font:400 12px/1.45 'Segoe UI',Arial,sans-serif;}
+.dj-texto.recolhido{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;}
+.dj-objs{display:flex;flex-direction:column;gap:7px;margin:2px 0 8px;}
+.dj-obj-linha{display:flex;justify-content:space-between;gap:8px;margin-bottom:3px;color:#e2e8f0;font:600 11.5px/1.3 'Segoe UI',Arial,sans-serif;}
+.dj-obj-linha b{flex:none;color:#93c5fd;}
+.dj-obj.feito .dj-obj-linha{color:#86efac;} .dj-obj.feito .dj-obj-linha b{color:#4ade80;}
+.dj-obj .dj-barra{height:5px;}
+.dj-rodape{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#94a3b8;font:600 10.5px/1.3 'Segoe UI',Arial,sans-serif;}
+.dj-rodape.pronta{color:#fde047;}
+.dj-proxima{margin:4px 0 10px;padding:9px 10px;border:1px dashed #475569;border-radius:10px;color:#94a3b8;font:600 11px/1.4 'Segoe UI',Arial,sans-serif;text-align:left;}
+.dj-proxima b{color:#e2e8f0;}
+.dj-card.pronta .dj-tag.status.pronta{animation:djBrilho 1.8s ease-in-out infinite;}
+@keyframes djBrilho{0%,100%{box-shadow:0 0 0 rgba(250,204,21,0)}50%{box-shadow:0 0 10px rgba(250,204,21,.55)}}
+@media (prefers-reduced-motion: reduce){.dj-card.pronta .dj-tag.status.pronta{animation:none;}}`;
+    document.head.appendChild(estilo);
+}
+
+function eldoraMontarDiarioJornada(dados, escaparHTML) {
+    eldoraEstiloDiario();
+    const missoes = Array.isArray(dados.missoes) ? dados.missoes : [];
+    const historia = dados.historia || { concluidas: 0, total: 0 };
+    const nAndamento = missoes.filter(m => m.situacao === 'andamento').length;
+    const nProntas = missoes.filter(m => m.situacao === 'pronta').length;
+    const pctHistoria = historia.total > 0 ? Math.round(100 * historia.concluidas / historia.total) : 0;
+    const barra = (pct, cls) => `<div class="dj-barra ${cls || ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>`;
+
+    let html = `
+        <div class="dj-resumo">
+            <div class="dj-chip"><b>${nAndamento}</b><span>Em andamento</span></div>
+            <div class="dj-chip ouro"><b>${nProntas}</b><span>Para entregar</span></div>
+            <div class="dj-chip verde"><b>${historia.concluidas}/${historia.total}</b><span>História</span></div>
+        </div>
+        <div class="dj-historia">
+            <div class="dj-historia-linha"><span>Jornada de Eldora</span><b>${pctHistoria}%</b></div>
+            ${barra(pctHistoria, 'verde')}
+        </div>`;
+
+    const ativas = missoes.filter(m => m.situacao !== 'disponivel');
+    const novas = missoes.filter(m => m.situacao === 'disponivel');
+
+    const cartao = (m) => {
+        const pronta = m.situacao === 'pronta';
+        const disponivel = m.situacao === 'disponivel';
+        const classes = ['dj-card', m.situacao, m.tipo !== 'principal' ? 'secundaria' : ''].join(' ');
+        const statusTxt = pronta ? 'Pronta para entregar' : (disponivel ? 'Nova missão' : 'Em andamento');
+        const tipoTxt = m.tipo === 'secundaria' ? 'Secundária' : (m.tipo === 'opcional' ? 'Opcional' : 'História');
+        const objetivos = (m.objetivos || []).map(o => {
+            const pct = Math.round(100 * Math.min(1, (Number(o.atual) || 0) / Math.max(1, Number(o.necessario) || 1)));
+            const conta = o.tipo === 'nivel' || o.tipo === 'oficio' || o.tipo === 'decisao'
+                ? (o.concluido ? 'Feito' : (o.tipo === 'nivel' ? `Nv ${o.atual}/${o.necessario}` : 'Pendente'))
+                : `${o.atual}/${o.necessario}`;
+            return `
+                <div class="dj-obj ${o.concluido ? 'feito' : ''}">
+                    <div class="dj-obj-linha"><span>${o.concluido ? '✔' : '•'} ${escaparHTML(o.nome)}</span><b>${conta}</b></div>
+                    ${o.tipo === 'oficio' || o.tipo === 'decisao' ? '' : barra(pct, o.concluido ? 'verde' : '')}
+                </div>`;
+        }).join('');
+        const rodape = pronta
+            ? `<div class="dj-rodape pronta"><span>✦ Fale com ${escaparHTML(m.npc_nome)} para receber a recompensa</span></div>`
+            : (disponivel
+                ? `<div class="dj-rodape"><span>Fale com ${escaparHTML(m.npc_nome)} para aceitar</span></div>`
+                : `<div class="dj-rodape"><span>Entregar para ${escaparHTML(m.npc_nome)}</span></div>`);
+        return `
+            <div class="${classes}">
+                <div class="dj-topo">
+                    <div class="dj-titulo">${escaparHTML(m.titulo)}</div>
+                    ${disponivel ? '' : `<div class="dj-pct">${m.percentual}%</div>`}
+                </div>
+                <div class="dj-tags">
+                    <span class="dj-tag status ${m.situacao}">${statusTxt}</span>
+                    <span class="dj-tag ${m.tipo !== 'principal' ? 'secundaria' : ''}">${tipoTxt}</span>
+                    ${m.regiao_nome ? `<span class="dj-tag">📍 ${escaparHTML(m.regiao_nome)}</span>` : ''}
+                    ${disponivel ? `<span class="dj-tag">Nv ${m.nivel}</span>` : ''}
+                </div>
+                <p class="dj-texto recolhido" onclick="this.classList.toggle('recolhido')">${escaparHTML(m.objetivo)}</p>
+                ${objetivos ? `<div class="dj-objs">${objetivos}</div>` : ''}
+                ${rodape}
+            </div>`;
+    };
+
+    html += ativas.map(cartao).join('');
+    html += novas.map(cartao).join('');
+    if (dados.proxima) {
+        html += `<div class="dj-proxima">🔒 Próxima missão no <b>nível ${dados.proxima.nivel}</b>: <b>${escaparHTML(dados.proxima.titulo)}</b>, com ${escaparHTML(dados.proxima.npc_nome)}.</div>`;
+    }
+    return { html, temMissoes: missoes.length > 0 || Boolean(dados.proxima) };
+}
+
 window.toggleDiarioQuests = async function() {
 
     const modal =
@@ -2503,6 +2628,18 @@ window.toggleDiarioQuests = async function() {
     let temGuilda = false;
     let temGuildaCla = false;
 
+    let diarioServidor = null;
+    try {
+        const idDiario = localStorage.getItem("jogadorEldoraID");
+        if (idDiario) {
+            const respostaDiario = await fetch(`/api/npc/diario?user_id=${encodeURIComponent(idDiario)}`, { cache: "no-store" });
+            const dadosDiario = await respostaDiario.json();
+            if (dadosDiario && dadosDiario.success) diarioServidor = dadosDiario;
+        }
+    } catch (erro) {
+        console.warn("📖 Diário da história indisponível, usando o modo antigo:", erro);
+    }
+
     // ========================================================
     // 📖 MISSÕES DE HISTÓRIA / CLASSE
     // ========================================================
@@ -2538,6 +2675,7 @@ window.toggleDiarioQuests = async function() {
 
 
         if (
+            !diarioServidor &&
             p.quests &&
             typeof p.quests === "object"
         ) {
@@ -3646,6 +3784,10 @@ window.toggleDiarioQuests = async function() {
 
     let htmlFinal = "";
 
+    if (diarioServidor) {
+        htmlFinal += eldoraMontarDiarioJornada(diarioServidor, escaparHTML).html;
+    }
+
 
     // ==========================================
     // 📖 HISTÓRIA
@@ -3781,6 +3923,7 @@ window.toggleDiarioQuests = async function() {
     // ==========================================
 
     if (
+        !diarioServidor &&
         !temHistoria &&
         !temGuilda &&
         !temGuildaCla

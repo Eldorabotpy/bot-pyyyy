@@ -789,6 +789,137 @@ def marcadores_npc(player_data: dict) -> dict:
     return marcadores
 
 
+# ==========================================
+# 📖 DIÁRIO DE AVENTURAS (só leitura)
+# ==========================================
+
+NOMES_NPC_DIARIO = {
+    "varek": "Capitão Varek",
+    "selene_arquimaga": "Arquimaga Selene",
+    "thorek_mestre": "Mestre Thorek",
+}
+
+
+def _nome_item_diario(item_id: str) -> str:
+    try:
+        from modules.game_data.items import get_display_name
+        return get_display_name(item_id)
+    except Exception:
+        return str(item_id).replace("_", " ").title()
+
+
+def _objetivos_diario(pacote: dict) -> list:
+    objetivos = []
+    nivel = pacote.get("progresso_nivel")
+    if nivel:
+        objetivos.append({
+            "tipo": "nivel",
+            "nome": f"Alcançar o nível {nivel['necessario']}",
+            "atual": nivel["atual"], "necessario": nivel["necessario"], "concluido": nivel["concluido"],
+        })
+    for alvo in (pacote.get("progresso_abates") or {}).values():
+        objetivos.append({
+            "tipo": "abate", "nome": f"Derrotar {alvo['nome']}",
+            "atual": alvo["atual"], "necessario": alvo["necessario"], "concluido": alvo["concluido"],
+        })
+    evento = pacote.get("progresso_evento")
+    if evento:
+        objetivos.append({
+            "tipo": "abate", "nome": f"Derrotar {evento['nome']}",
+            "atual": evento["atual"], "necessario": evento["necessario"], "concluido": evento["concluido"],
+        })
+    for item_id, item in (pacote.get("progresso_itens") or {}).items():
+        objetivos.append({
+            "tipo": "item", "nome": f"Trazer {_nome_item_diario(item_id)}",
+            "atual": item["atual"], "necessario": item["necessario"], "concluido": item["concluido"],
+        })
+    oficio = pacote.get("progresso_profissao")
+    if oficio:
+        feito = bool(oficio.get("concluido"))
+        objetivos.append({
+            "tipo": "oficio", "nome": "Escolher um ofício com Thorek",
+            "atual": 1 if feito else 0, "necessario": 1, "concluido": feito,
+        })
+    if (pacote.get("data") or {}).get("decisao_ativa"):
+        objetivos.append({
+            "tipo": "decisao", "nome": "Tomar uma decisão com o Capitão Varek",
+            "atual": 0, "necessario": 1, "concluido": False,
+        })
+    return objetivos
+
+
+def diario_jornada(player_data: dict) -> dict:
+    """Missões da história com o progresso de cada objetivo, para o Diário.
+    Só lê o jogador: não altera nada."""
+    missoes = []
+    proximas = []
+    situacoes = (
+        ("prontas_para_entrega", "pronta"),
+        ("em_andamento", "andamento"),
+        ("disponiveis", "disponivel"),
+    )
+    for npc_id in sorted({q.get("npc") for q in QUESTS_DATA.values() if q.get("npc")}):
+        try:
+            status = obter_status_npc(player_data, npc_id)
+        except Exception:
+            continue
+        npc_nome = NOMES_NPC_DIARIO.get(npc_id, npc_id.replace("_", " ").title())
+        for chave, situacao in situacoes:
+            for pacote in status.get(chave) or []:
+                dados = pacote.get("data") or {}
+                objetivos = _objetivos_diario(pacote) if situacao != "disponivel" else []
+                if objetivos:
+                    percentual = round(100 * sum(
+                        min(1.0, o["atual"] / max(1, o["necessario"])) for o in objetivos
+                    ) / len(objetivos))
+                else:
+                    percentual = 100 if situacao == "pronta" else 0
+                if situacao == "pronta":
+                    percentual = 100
+                missoes.append({
+                    "id": pacote.get("id"),
+                    "titulo": dados.get("titulo") or "Missão",
+                    "objetivo": dados.get("objetivo") or "",
+                    "npc": npc_id,
+                    "npc_nome": npc_nome,
+                    "regiao_nome": dados.get("regiao_nome") or "",
+                    "nivel": _int_seguro(dados.get("level_req", 1), 1),
+                    "tipo": "opcional" if dados.get("opcional") else ("secundaria" if dados.get("secundaria") else "principal"),
+                    "situacao": situacao,
+                    "objetivos": objetivos,
+                    "percentual": percentual,
+                })
+        for pacote in status.get("bloqueadas") or []:
+            if pacote.get("tipo") != "nivel":
+                continue
+            dados = pacote.get("data") or {}
+            proximas.append({
+                "titulo": dados.get("titulo") or "Missão",
+                "npc_nome": npc_nome,
+                "nivel": pacote.get("nivel_necessario"),
+            })
+
+    ordem = {"pronta": 0, "andamento": 1, "disponivel": 2}
+    grupo = {"principal": 0, "secundaria": 1, "opcional": 2}
+    missoes.sort(key=lambda m: (ordem[m["situacao"]], grupo[m["tipo"]], m["nivel"]))
+    proximas.sort(key=lambda p: _int_seguro(p.get("nivel"), 999))
+
+    quests = player_data.get("quests") or {}
+    principais = [
+        q_id for q_id, q in QUESTS_DATA.items()
+        if not q.get("secundaria") and not q.get("opcional")
+    ]
+    concluidas = sum(
+        1 for q_id in principais
+        if (quests.get(q_id) or {}).get("status") == "resgatada"
+    )
+    return {
+        "missoes": missoes,
+        "proxima": proximas[0] if proximas else None,
+        "historia": {"concluidas": concluidas, "total": len(principais)},
+    }
+
+
 def registrar_decisao_jornada(user_id: str, etapa: str, escolha_id: str) -> dict:
     """Registra as duas decisões narrativas finais da provação da caravana."""
     quest_id = "q3_varek_provacao"

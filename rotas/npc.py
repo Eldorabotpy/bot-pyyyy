@@ -2,7 +2,7 @@
 from flask import Blueprint, request, jsonify
 from bson import ObjectId
 from modules.player.core import users_collection
-from modules.missoes import obter_status_npc, aceitar_missao, entregar_missao, registrar_decisao_jornada
+from modules.missoes import obter_status_npc, aceitar_missao, entregar_missao, registrar_decisao_jornada, diario_jornada
 
 npc_bp = Blueprint('npc_bp', __name__)
 
@@ -28,6 +28,19 @@ def npc_status(npc_id):
         "npc_id": npc_id, 
         "status": status
     })
+
+# ==========================================
+# 📖 DIÁRIO DE AVENTURAS: missões da história com progresso
+# ==========================================
+@npc_bp.route('/api/npc/diario', methods=['GET'])
+def npc_diario():
+    user_id = request.args.get('user_id')
+    if not user_id or not ObjectId.is_valid(user_id):
+        return jsonify({"success": False, "error": "O pergaminho de identidade (User ID) está em branco."}), 400
+    player = users_collection.find_one({"_id": ObjectId(user_id)})
+    if not player:
+        return jsonify({"success": False, "error": "Herói não encontrado nas lendas de Eldora."}), 404
+    return jsonify({"success": True, **diario_jornada(player)})
 
 # ==========================================
 # 📜 ROTA 2: ACEITAR UMA MISSÃO
