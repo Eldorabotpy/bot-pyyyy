@@ -38,6 +38,8 @@ const FUNDOS_ARENAS = {
     "pedreira_granito": `${LINK_FUNDOS}pedreira.png`,
     "pico_grifo":       `${LINK_FUNDOS}pico.png`,
     "mina_ferro":       `${LINK_FUNDOS}mina.png`,
+    "mina_ferro_2":     `${LINK_FUNDOS}mina.png`,
+    "mina_ferro_3":     `${LINK_FUNDOS}mina.png`,
     "forja_abandonada": `${LINK_FUNDOS}forja.png`,
     "pantano_maldito":  `${LINK_FUNDOS}pantano.png`,
     "picos_gelados":    `${LINK_FUNDOS}gelados.png`,

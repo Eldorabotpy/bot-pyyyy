@@ -11,7 +11,8 @@
     const NOMES = {
         capital_eldora: 'Capital de Eldora', reino_eldora: 'Reino de Eldora', pradaria_inicial: 'Pradaria Inicial',
         floresta_sombria: 'Floresta Sombria', campos_linho: 'Campos de Linho', pedreira_granito: 'Pedreira de Granito',
-        pico_grifo: 'Pico do Grifo', mina_ferro: 'Mina de Ferro', forja_abandonada: 'Forja Abandonada',
+        pico_grifo: 'Pico do Grifo', mina_ferro: 'Mina de Ferro', mina_ferro_2: 'Mina de Ferro: Galerias Fundas',
+        mina_ferro_3: 'Mina de Ferro: Coração da Mina', forja_abandonada: 'Forja Abandonada',
         pantano_maldito: 'Pântano Maldito', picos_gelados: 'Picos Gelados', deserto_ancestral: 'Deserto Ancestral',
         dungeon_01: 'Catacumbas'
     };
@@ -23,6 +24,8 @@
         campos_linho: ['petalas'],
         pedreira_granito: ['poeira'],
         mina_ferro: ['poeira'],
+        mina_ferro_2: ['poeira'],
+        mina_ferro_3: ['poeira'],
         deserto_ancestral: ['poeira'],
         forja_abandonada: ['brasas'],
         pantano_maldito: ['vagalumes'],
@@ -141,7 +144,7 @@
     // fixos do Phaser (950+) e dos vaga-lumes; o HUD em HTML fica de fora.
     // Não roda em lugares fechados (Catacumbas, Mina).
     // ==========================================
-    const SEM_CEU = { dungeon_01: true, mina_ferro: true };
+    const SEM_CEU = { dungeon_01: true, mina_ferro: true, mina_ferro_2: true, mina_ferro_3: true };
     // [hora, cor, opacidade]
     const CEU = [
         [0, 0x071652, 0.42], [4.5, 0x071652, 0.40], [6, 0xff8a6a, 0.14], [7.5, 0xffd08a, 0.06],

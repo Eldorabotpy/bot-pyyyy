@@ -1463,6 +1463,8 @@ class MotorCacada {
             "capital_eldora": "capital",             // O mapa capital_eldora usa a pasta 'capital'
             "pradaria_inicial": "pradaria_inicial",  // A pradaria usa a pasta 'pradaria_inicial'
             "floresta_sombria": "floresta",           // A floresta usa a pasta 'floresta'
+            "mina_ferro_2": "mina_ferro",            // Andares da Mina usam a pasta da Mina
+            "mina_ferro_3": "mina_ferro",
         };
 
         // Ele busca no tradutor. Se não tiver no tradutor, usa a região atual.

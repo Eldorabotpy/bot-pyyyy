@@ -266,6 +266,12 @@ class MapaScene extends Phaser.Scene {
         if (this.regiaoAtual === 'mina_ferro') {
             this.load.image('tiles_mina_ferro_base', '/static/images/tilesets/mina_ferro_base.png?v=1');
         }
+        if (this.regiaoAtual === 'mina_ferro_2') {
+            this.load.image('tiles_mina_ferro_2_base', '/static/images/tilesets/mina_ferro_2_base.png?v=1');
+        }
+        if (this.regiaoAtual === 'mina_ferro_3') {
+            this.load.image('tiles_mina_ferro_3_base', '/static/images/tilesets/mina_ferro_3_base.png?v=1');
+        }
 
         if (this.regiaoAtual === 'capital_eldora') {
             this.load.image(
@@ -682,6 +688,13 @@ class MapaScene extends Phaser.Scene {
             );
         }
 
+        // Andares 2 e 3 da Mina: uma imagem por andar, como o andar 1.
+        if ((this.regiaoAtual === 'mina_ferro_2' || this.regiaoAtual === 'mina_ferro_3') && map.tilesets.some(t => t.name === 'chao')) {
+            todosTilesets.push(
+                map.addTilesetImage('chao', 'tiles_' + this.regiaoAtual + '_base')
+            );
+        }
+
         if (this.regiaoAtual === 'campos_linho') {
             const texturasPorNome = {
                 campos_linho_linho: 'tiles_campos_linho_linho',
@@ -818,6 +831,8 @@ class MapaScene extends Phaser.Scene {
             'tiles_pedreira',
             'tiles_pico_grifo_base',
             'tiles_mina_ferro_base',
+            'tiles_mina_ferro_2_base',
+            'tiles_mina_ferro_3_base',
             'tiles_campos_linho_linho',
             'tiles_campos_linho_agua',
             'tiles_campos_linho_construcao',
@@ -845,7 +860,7 @@ class MapaScene extends Phaser.Scene {
             ]
             : this.regiaoAtual === 'pico_grifo'
             ? ['Chao', 'Chao2', 'Arvores', 'Arvores2', 'Decoracao']
-            : this.regiaoAtual === 'mina_ferro'
+            : (this.regiaoAtual === 'mina_ferro' || this.regiaoAtual === 'mina_ferro_2' || this.regiaoAtual === 'mina_ferro_3')
             ? ['Chao']
             : this.regiaoAtual === 'campos_linho'
             ? [
@@ -3384,7 +3399,7 @@ class MapaScene extends Phaser.Scene {
                     const res = await fetch('/api/personagem/coletar', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ user_id: charId, recurso_tipo: recurso.tipo, regiao: this.regiaoAtual, acao: 'verificar' })
+                        body: JSON.stringify({ user_id: charId, recurso_tipo: recurso.tipo, regiao: (({ mina_ferro_2: 'mina_ferro', mina_ferro_3: 'mina_ferro' })[this.regiaoAtual] || this.regiaoAtual), acao: 'verificar' })
                     });
                     
                     const data = await res.json();
@@ -3515,6 +3530,11 @@ class MapaScene extends Phaser.Scene {
             spawnRecurso('ferro_1', 'minerio_de_ferro', '⛏️ Veio de Ferro', 'item_ferro', 47, 49);
             spawnRecurso('ferro_2', 'minerio_de_ferro', '⛏️ Veio de Ferro', 'item_ferro', 44, 19);
         }
+        else if (this.regiaoAtual === 'mina_ferro_2') {
+            // Veios nos poços de minério das Galerias Fundas.
+            spawnRecurso('ferro_g1', 'minerio_de_ferro', '⛏️ Veio de Ferro', 'item_ferro', 48, 40);
+            spawnRecurso('ferro_g2', 'minerio_de_ferro', '⛏️ Veio de Ferro', 'item_ferro', 52, 40);
+        }
         else if (this.regiaoAtual === 'campos_linho') {
             // Os quatro nós ficam sobre os canteiros desenhados no TMJ dos Campos de Linho.
             spawnRecurso('linho_canteiro_1', 'linho', '🌾 Linho', 'item_linho', 12, 4);
@@ -3538,7 +3558,8 @@ class MapaScene extends Phaser.Scene {
                         user_id: charId,
                         recurso_tipo: recurso.tipo,
                         recurso_id: recurso.id,
-                        regiao: this.regiaoAtual,
+                        // Os andares da Mina usam a tabela de coleta da Mina de Ferro.
+                        regiao: (({ mina_ferro_2: 'mina_ferro', mina_ferro_3: 'mina_ferro' })[this.regiaoAtual] || this.regiaoAtual),
                         acao: 'coletar'
                     })
                 });

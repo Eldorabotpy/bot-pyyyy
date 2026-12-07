@@ -430,33 +430,61 @@ MAP_SPAWNS = {
         ("abelha_gigante_rainha", 44, 52),
     ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
 
-    # Mina de Ferro (nv 45 a 55): posições conferidas na máscara de chão do mapa.
+    # Mina de Ferro, andar 1 (Entrada): posições conferidas na máscara de chão do mapa.
     "mina_ferro": gerar_spawns("mina", [
         ("morcego_das_minas", 31, 24),
         ("morcego_das_minas", 31, 28),
         ("morcego_das_minas", 48, 18),
         ("morcego_das_minas", 54, 19),
+        ("morcego_das_minas", 50, 34),
 
-        ("caranguejo_de_rocha", 26, 31),
-        ("caranguejo_de_rocha", 26, 36),
-        ("caranguejo_de_rocha", 33, 33),
+        ("slime_de_ferrugem", 38, 41),
+        ("slime_de_ferrugem", 42, 41),
+        ("slime_de_ferrugem", 52, 17),
+        ("slime_de_ferrugem", 54, 34),
 
         ("kobold_capataz", 50, 47),
         ("kobold_capataz", 36, 42),
         ("kobold_capataz", 40, 12),
 
-        ("slime_de_ferrugem", 38, 41),
-        ("slime_de_ferrugem", 42, 41),
-        ("slime_de_ferrugem", 52, 17),
+        ("caranguejo_de_rocha", 2, 30),
+        ("caranguejo_de_rocha", 7, 40),
+        ("caranguejo_de_rocha", 13, 42),
+        ("caranguejo_de_rocha", 18, 41),
+    ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
 
-        ("troll_da_caverna", 33, 14),
-        ("troll_da_caverna", 30, 17),
+    # Mina de Ferro, andar 2 (Galerias Fundas): posições conferidas na máscara de chão do mapa.
+    "mina_ferro_2": gerar_spawns("mina2", [
+        ("kobold_capataz", 9, 36),
+        ("kobold_capataz", 12, 40),
+        ("kobold_capataz", 16, 45),
+        ("kobold_capataz", 40, 10),
+        ("kobold_capataz", 48, 12),
+        ("kobold_capataz", 52, 13),
 
-        ("fantasma_de_mineiro", 8, 7),
-        ("fantasma_de_mineiro", 12, 8),
-        ("fantasma_de_mineiro", 6, 13),
-        ("fantasma_de_mineiro", 16, 18),
-        ("fantasma_de_mineiro", 22, 6),
+        ("slime_de_ferrugem", 49, 41),
+        ("slime_de_ferrugem", 45, 43),
+        ("slime_de_ferrugem", 42, 47),
+
+        ("caranguejo_de_rocha", 27, 28),
+        ("caranguejo_de_rocha", 34, 28),
+        ("caranguejo_de_rocha", 26, 21),
+        ("caranguejo_de_rocha", 33, 22),
+    ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
+
+    # Mina de Ferro, andar 3 (Coração da Mina): posições conferidas na máscara de chão do mapa.
+    "mina_ferro_3": gerar_spawns("mina3", [
+        ("fantasma_de_mineiro", 7, 28),
+        ("fantasma_de_mineiro", 14, 29),
+        ("fantasma_de_mineiro", 4, 34),
+        ("fantasma_de_mineiro", 13, 36),
+        ("fantasma_de_mineiro", 9, 41),
+
+        ("troll_da_caverna", 46, 32),
+        ("troll_da_caverna", 50, 35),
+
+        ("morcego_das_minas", 30, 33),
+        ("morcego_das_minas", 30, 24),
     ], respawn_padrao=TEMPO_RESPAWN_REGIOES_SEGUNDOS),
 
     "dungeon_01": gerar_spawns("dungeon01", [
