@@ -898,10 +898,41 @@ class MapaInterativo {
         });
     }
 
+    // A colisão do pedestal é só o contorno. Se o jogador surgir dentro
+    // dele (posição salva antiga, troca de mapa etc.), não consegue sair;
+    // então o levamos para o chão livre logo ao sul do pedestal.
+    soltarJogadorDoPedestal(obj, player) {
+        if (!obj.eEstatuaPedroca || !player?.body) return;
+        if (!obj.areaInternaPedestal) {
+            const corpos = [...(obj.colisoesCristal || []), ...(obj.colisoesEstatua || [])];
+            if (!corpos.length) {
+                obj.areaInternaPedestal = false;
+                return;
+            }
+            const margem = 8;
+            const esquerda = Math.min(...corpos.map(c => c.x)) + margem;
+            const topo = Math.min(...corpos.map(c => c.y)) + margem;
+            const direita = Math.max(...corpos.map(c => c.right)) - margem;
+            const base = Math.max(...corpos.map(c => c.bottom)) - margem;
+            obj.areaInternaPedestal = new Phaser.Geom.Rectangle(
+                esquerda, topo, direita - esquerda, base - topo
+            );
+        }
+        const area = obj.areaInternaPedestal;
+        if (!area || !area.contains(player.body.center.x, player.body.center.y)) return;
+
+        player.body.stop();
+        this.scene.isMoving = false;
+        player.setPosition(obj.x + 16, obj.y + 48);
+        player.body.reset(player.x, player.y);
+    }
+
     // Função que deve ser chamada no update() do mapa.js
     verificarProximidade(player) {
 
         this.objetosInterativos.forEach(obj => {
+
+            this.soltarJogadorDoPedestal(obj, player);
 
             const botao = obj.botao;
 
