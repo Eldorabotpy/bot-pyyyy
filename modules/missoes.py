@@ -16,13 +16,17 @@ QUESTS_DATA = {
         "level_req": 1,
         "conclusao_nivel": 2,
         "pre_req": None,
-        "objetivo": "Conquiste experiência nos arredores, alcance o Nível 2 e volte ao Capitão Varek.",
+        "objetivo": "Slimes estão invadindo as hortas perto da Capital. Derrote 5 Slimes Verdes na Pradaria, alcance o Nível 2 e volte ao Capitão Varek.",
+        "regiao_objetivo": "pradaria_inicial",
+        "regiao_nome": "Pradaria Inicial",
         "req_itens": {},
+        "req_abates": {"slime_verde": 5},
+        "nomes_abates": {"slime_verde": "Slime Verde"},
         "recompensas": {"gold": 100},
         "escolhas": [
-            {"id": "proteger", "titulo": "Proteger os moradores", "descricao": "Priorizar quem está perto do perigo.", "sinais": {"protecao": 1, "compaixao": 1}},
-            {"id": "investigar", "titulo": "Observar as criaturas", "descricao": "Entender a ameaça antes de agir.", "sinais": {"curiosidade": 1, "prudencia": 1}},
-            {"id": "avancar", "titulo": "Ir direto ao combate", "descricao": "Enfrentar o risco sem hesitar.", "sinais": {"coragem": 1, "determinacao": 1}},
+            {"id": "proteger", "titulo": "Proteger os moradores", "descricao": "Priorizar quem está perto do perigo. Prêmio extra: 3 Poções de Cura Leve.", "sinais": {"protecao": 1, "compaixao": 1}, "recompensas": {"itens": {"pocao_cura_leve": 3}}},
+            {"id": "investigar", "titulo": "Observar as criaturas", "descricao": "Entender a ameaça antes de agir. Prêmio extra: 60 de XP.", "sinais": {"curiosidade": 1, "prudencia": 1}, "recompensas": {"xp": 60}},
+            {"id": "avancar", "titulo": "Ir direto ao combate", "descricao": "Enfrentar o risco sem hesitar. Prêmio extra: 60 de ouro.", "sinais": {"coragem": 1, "determinacao": 1}, "recompensas": {"gold": 60}},
         ],
         "fala_aceite": "Varek anotou sua decisão. Entre o ruído da pradaria e o som distante das criaturas, você ouve um sussurro: ‘Ainda há alguém…’. Quando olha ao redor, não há ninguém ali.",
         "fala_conclusao": "Você voltou mais experiente. Ao entregar o relatório, o sussurro retorna: ‘A estrada guarda os que ficaram para trás’. Varek não ouviu nada. Ele paga sua recompensa."
@@ -33,13 +37,17 @@ QUESTS_DATA = {
         "level_req": 2,
         "conclusao_nivel": 4,
         "pre_req": "q1_varek_recruta",
-        "objetivo": "Continue sua jornada, alcance o Nível 4 e retorne ao Capitão Varek para receber a avaliação da fronteira.",
+        "objetivo": "A estrada da caravana precisa estar livre. Derrote 4 Slimes Azuis e 4 Slimes Venenosos na Pradaria, alcance o Nível 4 e retorne ao Capitão Varek.",
+        "regiao_objetivo": "pradaria_inicial",
+        "regiao_nome": "Pradaria Inicial",
         "req_itens": {},
+        "req_abates": {"slime_azul": 4, "slime_venenoso": 4},
+        "nomes_abates": {"slime_azul": "Slime Azul", "slime_venenoso": "Slime Venenoso"},
         "recompensas": {"gold": 150},
         "escolhas": [
-            {"id": "barricada", "titulo": "Reforçar as barricadas", "descricao": "Manter a rota segura para os moradores.", "sinais": {"protecao": 1, "dever": 1}},
-            {"id": "rastrear", "titulo": "Rastrear a ameaça", "descricao": "Procurar de onde vêm as feras.", "sinais": {"curiosidade": 1, "prudencia": 1}},
-            {"id": "patrulhar", "titulo": "Patrulhar a linha de frente", "descricao": "Conter o perigo onde ele aparecer.", "sinais": {"coragem": 1, "dever": 1}},
+            {"id": "barricada", "titulo": "Reforçar as barricadas", "descricao": "Manter a rota segura para os moradores. Prêmio extra: 4 Poções de Cura Leve.", "sinais": {"protecao": 1, "dever": 1}, "recompensas": {"itens": {"pocao_cura_leve": 4}}},
+            {"id": "rastrear", "titulo": "Rastrear a ameaça", "descricao": "Procurar de onde vêm as feras. Prêmio extra: 120 de XP.", "sinais": {"curiosidade": 1, "prudencia": 1}, "recompensas": {"xp": 120}},
+            {"id": "patrulhar", "titulo": "Patrulhar a linha de frente", "descricao": "Conter o perigo onde ele aparecer. Prêmio extra: 100 de ouro.", "sinais": {"coragem": 1, "dever": 1}, "recompensas": {"gold": 100}},
         ],
         "fala_aceite": "Varek registrou sua prioridade. Naquela noite, uma voz desconhecida murmura: ‘A caravana… não deixem a estrada em silêncio’. O som desaparece antes que encontre sua origem.",
         "fala_conclusao": "A fronteira resistiu enquanto você amadurecia. No silêncio que sucede a conversa, a voz retorna: ‘A caravana guarda uma alma’. Varek não percebe o sussurro; ele reconhece sua disciplina e paga a recompensa."
@@ -56,9 +64,9 @@ QUESTS_DATA = {
         "nome_abates_evento": "Goblin Batedor",
         "recompensas": {"gold": 250},
         "escolhas": [
-            {"id": "resgatar", "titulo": "Priorizar os viajantes", "descricao": "A vida de quem está na caravana vem primeiro.", "sinais": {"compaixao": 1, "protecao": 1}},
-            {"id": "conter", "titulo": "Conter a ameaça", "descricao": "Impedir que a emboscada alcance a estrada e a cidade.", "sinais": {"coragem": 1, "dever": 1}},
-            {"id": "planejar", "titulo": "Avaliar o terreno", "descricao": "Procurar uma forma segura de ajudar os sobreviventes.", "sinais": {"prudencia": 1, "curiosidade": 1}},
+            {"id": "resgatar", "titulo": "Priorizar os viajantes", "descricao": "A vida de quem está na caravana vem primeiro. Prêmio extra: 5 Poções de Cura Leve.", "sinais": {"compaixao": 1, "protecao": 1}, "recompensas": {"itens": {"pocao_cura_leve": 5}}},
+            {"id": "conter", "titulo": "Conter a ameaça", "descricao": "Impedir que a emboscada alcance a estrada e a cidade. Prêmio extra: 150 de ouro.", "sinais": {"coragem": 1, "dever": 1}, "recompensas": {"gold": 150}},
+            {"id": "planejar", "titulo": "Avaliar o terreno", "descricao": "Procurar uma forma segura de ajudar os sobreviventes. Prêmio extra: 200 de XP.", "sinais": {"prudencia": 1, "curiosidade": 1}, "recompensas": {"xp": 200}},
         ],
         "decisoes_finais": {
             "alma_guardiao": {
@@ -89,7 +97,7 @@ QUESTS_DATA = {
         "pre_req": "q3_varek_provacao",
         "objetivo": "Fale com Selene. As escolhas feitas na Pradaria podem revelar uma ressonância que ela nunca viu antes.",
         "req_itens": {},
-        "recompensas": {}
+        "recompensas": {"gold": 200, "itens": {"pocao_cura_leve": 5, "pocao_mana_leve": 3}}
     },
 
     ## 2. A Forja do Destino (Nível 7)
@@ -111,8 +119,8 @@ QUESTS_DATA = {
         "level_req": 17,
         "pre_req": "q5_thorek_profissao",
         "requires_profession": True,
-        "objetivo": "Sobreviva à Floresta Sombria. Traga 15 Ectoplasmas e 30 Couro de lobo Alfa para Selene.",
-        "req_itens": {"ectoplasma": 15, "couro_de_lobo_alfa": 30},
+        "objetivo": "Sobreviva à Floresta Sombria. Traga 10 Ectoplasmas e 10 Couros de Lobo Alfa para Selene.",
+        "req_itens": {"ectoplasma": 10, "couro_de_lobo_alfa": 10},
         "recompensas": {"xp": 1000, "gold": 500} # A Skill será injetada via npc.py
     },
     
@@ -184,6 +192,7 @@ QUESTS_DATA = {
     # (nv 7) e o Grimório (nv 17). Não bloqueia a linha de Selene.
     # ==========================================================
     "q5b_varek_ecos_floresta": {
+        "secundaria": True,
         "titulo": "Ecos sob as Árvores",
         "npc": "varek",
         "level_req": 11,
@@ -210,6 +219,91 @@ QUESTS_DATA = {
     },
 
     # ==========================================================
+    # ATO I (roteiro v2): missões que fecham os buracos de nível
+    # ==========================================================
+    "q5a_varek_coroa_das_gosmas": {
+        "secundaria": True,
+        "titulo": "A Coroa das Gosmas",
+        "npc": "varek",
+        "level_req": 8,
+        "pre_req": "q5_thorek_profissao",
+        "objetivo": (
+            "Um mercador da caravana perdeu um fragmento de cristal na Pradaria, e o Rei Slime "
+            "o engoliu. Desde então ele cresce e os slimes ao redor ficam agitados. "
+            "Derrote o Rei Slime e recupere o fragmento para o Capitão Varek."
+        ),
+        "regiao_objetivo": "pradaria_inicial",
+        "regiao_nome": "Pradaria Inicial",
+        "requer_monstros_na_regiao": True,
+        "req_itens": {},
+        "req_abates": {"rei_slime": 1, "slime_escuridao": 3},
+        "nomes_abates": {"rei_slime": "Rei Slime", "slime_escuridao": "Slime da Escuridão"},
+        "recompensas": {"xp": 600, "gold": 300, "itens": {"pocao_cura_leve": 3}},
+        "fala_aceite": "Varek bate na mesa. ‘Um slime com coroa engolindo cristais. Eu queria estar brincando, recruta. Traga esse fragmento antes que a Pradaria inteira vire gosma.’",
+        "fala_conclusao": "O fragmento ainda está quente quando você o tira da gosma. Ao segurá-lo, você ouve dezenas de vozes ao mesmo tempo, todas pedindo para voltar para casa. Varek embrulha o fragmento num pano. ‘A Arquimaga precisa ver isso.’"
+    },
+    "q5c_selene_tumulos_sem_nome": {
+        "secundaria": True,
+        "titulo": "Túmulos sem Nome",
+        "npc": "selene_arquimaga",
+        "level_req": 14,
+        "pre_req": "q5_thorek_profissao",
+        "objetivo": (
+            "Selene estudou o fragmento e ele aponta para o coração da Floresta Sombria. "
+            "Lá, Ents Jovens guardam túmulos sem nome, e Lobos Alfa rondam as pedras. "
+            "Derrote 5 Ents Jovens e 3 Lobos Alfa para chegar aos túmulos."
+        ),
+        "regiao_objetivo": "floresta_sombria",
+        "regiao_nome": "Floresta Sombria",
+        "requer_monstros_na_regiao": True,
+        "req_itens": {},
+        "req_abates": {"ent_jovem": 5, "lobo_alfa": 3},
+        "nomes_abates": {"ent_jovem": "Ent Jovem", "lobo_alfa": "Lobo Alfa"},
+        "recompensas": {"xp": 1800, "gold": 600},
+        "fala_aceite": "Selene gira o fragmento entre os dedos e fica pálida por um instante. ‘Ele reage como uma bússola. Vá até onde ele aponta e me diga o que encontrar. Só isso.’",
+        "fala_conclusao": "Os túmulos são centenas, todos sem nome, cobertos por raízes. Os Ents não atacavam viajantes: protegiam os mortos de quem quisesse apagá-los. Quando você conta a Selene, ela guarda o fragmento numa caixa de chumbo e muda de assunto."
+    },
+    "q7b_varek_muralhas_de_lapides": {
+        "titulo": "Muralhas de Lápides",
+        "npc": "varek",
+        "level_req": 22,
+        "pre_req": "q7_selene_guildas",
+        "objetivo": (
+            "Os kobolds cavaram fundo demais na Pedreira e expuseram blocos gravados com nomes. "
+            "São lápides, iguais às pedras das muralhas da Capital. Derrote 3 Basiliscos Jovens "
+            "e 4 Gárgulas de Vigia que guardam a escavação e veja aonde o buraco leva."
+        ),
+        "regiao_objetivo": "pedreira_granito",
+        "regiao_nome": "Pedreira de Granito",
+        "requer_monstros_na_regiao": True,
+        "req_itens": {},
+        "req_abates": {"basilisco_jovem": 3, "gargula_de_vigia": 4},
+        "nomes_abates": {"basilisco_jovem": "Basilisco Jovem", "gargula_de_vigia": "Gárgula de Vigia"},
+        "recompensas": {"xp": 2600, "gold": 1200},
+        "fala_aceite": "Varek passa a mão na muralha do quartel. ‘Trinta anos encostado nesta pedra e nunca reparei nas letras. Descubra de onde vieram, e por que alguém construiu uma cidade com túmulos.’",
+        "fala_conclusao": "No fundo da escavação há uma porta com uma coroa partida ao meio. O túnel desce até as Catacumbas do Rei Caído. As muralhas de Eldora foram erguidas com as lápides do povo enterrado ali. Varek fica em silêncio. ‘Então vamos ouvir o que esse rei tem a dizer.’"
+    },
+    "q7c_varek_ultima_palavra": {
+        "titulo": "A Última Palavra do Rei",
+        "npc": "varek",
+        "level_req": 24,
+        "pre_req": "q7b_varek_muralhas_de_lapides",
+        "objetivo": (
+            "Desça às Catacumbas pela porta da Pedreira e enfrente o Rei Caído. "
+            "Volte ao Capitão Varek com o que ele disser antes de cair."
+        ),
+        "regiao_objetivo": "dungeon_01",
+        "regiao_nome": "Catacumbas do Rei Caído",
+        "req_itens": {},
+        "req_abates_evento": 1,
+        "nome_abates_evento": "Rei Caído",
+        "evento_rei_caido": True,
+        "recompensas": {"xp": 3500, "gold": 2000},
+        "fala_aceite": "Varek aperta seu ombro. ‘Reis mortos não costumam falar. Se este falar, quero cada palavra.’",
+        "fala_conclusao": "Antes de desaparecer, o Rei Caído encara você: ‘Fui traído pela coroa que vocês servem’. Varek escuta o relato inteiro sem interromper. ‘Servi essa coroa a vida toda. Se isso for verdade, preciso saber.’ Ato I concluído."
+    },
+
+    # ==========================================================
     # ATO II: A COROA PARTIDA (nv 25 a 45)
     # Campos de Linho e Pico do Grifo. Começa depois do
     # Reconhecimento da Capital (q7), e não do ritual opcional
@@ -219,9 +313,9 @@ QUESTS_DATA = {
         "titulo": "As Palavras de um Rei Morto",
         "npc": "varek",
         "level_req": 25,
-        "pre_req": "q7_selene_guildas",
+        "pre_req": "q7c_varek_ultima_palavra",
         "objetivo": (
-            "Os aventureiros que voltam das Catacumbas repetem a última frase do Rei Caído: "
+            "A última frase do Rei Caído não sai da sua cabeça: "
             "‘Fui traído pela coroa que vocês servem’. Nos Campos de Linho, as banshees "
             "dizem o mesmo. Derrote 6 Banshees dos Campos e 6 Espantalhos Vivos e descubra "
             "quem eles foram em vida."
@@ -284,7 +378,7 @@ QUESTS_DATA = {
             {"id": "ler_em_voz_alta", "titulo": "Ler os nomes dos mortos", "descricao": "Os esquecidos merecem ser lembrados.", "sinais": {"compaixao": 1, "vinculo_espiritual": 1}},
         ],
         "fala_aceite": "Varek entrega um mapa com o moinho marcado. ‘Se esse registro existe, é a única prova que vai sobrar. Traga as páginas antes que os bichos as destruam.’",
-        "fala_conclusao": "As páginas contam que, há trezentos anos, os fundadores de Eldora abriram as portas de Valdhar, a capital de Eskel, durante a noite. O povo de Eskel não morreu em batalha: foi levado até um cristal e nunca mais saiu. A última linha diz: ‘O conselheiro Malvoren jurou que voltaria pelas fendas do mundo’."
+        "fala_conclusao": "As páginas contam que, há trezentos anos, os fundadores de Eldora abriram as portas de Valdhar, a capital de Eskel, durante a noite. O povo de Eskel não morreu em batalha: foi levado até um cristal e nunca mais saiu. Os últimos navios de Valdhar partiram para o oeste, além do Mar das Brumas, levando a rainha. A última linha diz: ‘O conselheiro Malvoren jurou que voltaria pelas fendas do mundo’."
     },
     "q12_thorek_estrada_antiga": {
         "titulo": "Asas sobre a Estrada Antiga",
@@ -374,6 +468,48 @@ def _missao_regiao_pronta(q_data: dict) -> bool:
     if not q_data.get("requer_monstros_na_regiao"):
         return True
     return regiao_tem_monstros(q_data.get("regiao_objetivo"))
+
+
+def _recompensa_da_escolha(q_data: dict, estado_quest: dict) -> dict:
+    """Prêmio extra da resposta dada ao aceitar a missão (se houver)."""
+    escolha_id = (estado_quest or {}).get("escolha")
+    if not escolha_id:
+        return {}
+    for escolha in q_data.get("escolhas", []) or []:
+        if escolha.get("id") == escolha_id:
+            return escolha.get("recompensas", {}) or {}
+    return {}
+
+
+def _somar_recompensas(base: dict, extra: dict) -> dict:
+    total = {"itens": dict((base or {}).get("itens", {}) or {})}
+    for chave in ("xp", "gold"):
+        valor = _int_seguro((base or {}).get(chave, 0)) + _int_seguro((extra or {}).get(chave, 0))
+        if valor:
+            total[chave] = valor
+    for item_id, qtd in ((extra or {}).get("itens", {}) or {}).items():
+        total["itens"][item_id] = _int_seguro(total["itens"].get(item_id, 0)) + _int_seguro(qtd)
+    if not total["itens"]:
+        total.pop("itens")
+    return total
+
+
+def inventario_com_itens(inventario: dict, itens: dict) -> dict:
+    """Devolve uma cópia da mochila com os itens somados (mesmo formato de entregar_missao)."""
+    novo = dict(inventario or {})
+    for item_id, qtd in (itens or {}).items():
+        qtd = _int_seguro(qtd)
+        if qtd <= 0:
+            continue
+        atual = novo.get(item_id)
+        if isinstance(atual, dict):
+            atual = dict(atual)
+            atual["quantity"] = _quantidade_item(novo, item_id) + qtd
+            atual.setdefault("base_id", item_id)
+            novo[item_id] = atual
+        else:
+            novo[item_id] = {"base_id": item_id, "quantity": _int_seguro(atual) + qtd}
+    return novo
 
 
 def _int_seguro(valor, padrao=0):
@@ -558,8 +694,11 @@ def obter_status_npc(player_data: dict, npc_id: str) -> dict:
         # Missão anterior obrigatória.
         pre_req = q_data.get("pre_req")
 
+        # Uma missão já aceita continua visível mesmo que a ordem da história
+        # tenha mudado depois (por exemplo, uma etapa nova inserida antes dela).
         if (
             pre_req
+            and status_atual not in ("ativa", "em_andamento")
             and
             my_quests.get(
                 pre_req,
@@ -732,7 +871,11 @@ def obter_status_npc(player_data: dict, npc_id: str) -> dict:
     # A história principal aparece antes das rotas opcionais (como o ritual
     # do Necromante), porque a janela do NPC mostra a primeira de cada lista.
     def _ordem(pacote):
-        return 1 if (pacote.get("data") or {}).get("opcional") else 0
+        dados = pacote.get("data") or {}
+        # Linha principal primeiro, depois as missões secundárias da história
+        # (que não travam ninguém que já passou delas), por último as opcionais.
+        grupo = 2 if dados.get("opcional") else (1 if dados.get("secundaria") else 0)
+        return (grupo, _int_seguro(dados.get("level_req", 1), 1))
 
     for lista in (missoes_disponiveis, missoes_em_andamento, missoes_concluidas, missoes_bloqueadas):
         lista.sort(key=_ordem)
@@ -1438,12 +1581,9 @@ def entregar_missao(
                     None
                 )
 
-    recompensas = (
-        q_data.get(
-            "recompensas",
-            {}
-        )
-        or {}
+    recompensas = _somar_recompensas(
+        q_data.get("recompensas", {}) or {},
+        _recompensa_da_escolha(q_data, estado_quest),
     )
 
     # Adiciona itens de recompensa.

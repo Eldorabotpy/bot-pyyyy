@@ -2083,15 +2083,23 @@ async def processar_turno_combate(
                     except Exception:
                         pass
                     if ids_participantes:
-                        users_collection.update_many(
-                            {
-                                "_id": {"$in": ids_participantes},
-                                "quests.q8_selene_eco_das_catacumbas.status": {
-                                    "$in": ["ativa", "em_andamento"]
+                        # Toda missão que pede o Rei Caído recebe a vitória:
+                        # o ritual do Necromante (q8) e a etapa principal (q7c).
+                        from modules.missoes import QUESTS_DATA
+                        missoes_rei_caido = [
+                            q_id for q_id, q_dados in QUESTS_DATA.items()
+                            if q_id == "q8_selene_eco_das_catacumbas" or q_dados.get("evento_rei_caido")
+                        ]
+                        for q_id in missoes_rei_caido:
+                            users_collection.update_many(
+                                {
+                                    "_id": {"$in": ids_participantes},
+                                    f"quests.{q_id}.status": {
+                                        "$in": ["ativa", "em_andamento"]
+                                    },
                                 },
-                            },
-                            {"$set": {"quests.q8_selene_eco_das_catacumbas.abates_evento": 1}},
-                        )
+                                {"$set": {f"quests.{q_id}.abates_evento": 1}},
+                            )
 
                 from modules.events.dynamic_event_service import contribute
                 instance_id = resultado_morte_mob.get("dungeon_instance_id")
