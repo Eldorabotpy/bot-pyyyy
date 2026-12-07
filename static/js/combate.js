@@ -591,6 +591,48 @@ function mostrarNumeroDano(alvoId, valor, critico = false, tipo = null, elemento
     setTimeout(() => num.remove(), critico ? 1100 : 900);
 }
 
+// ==========================================
+// AVISO DE VIDA BAIXA (borda vermelha pulsando e selo no HUD do herói)
+// ==========================================
+function eldoraEstiloBarrasCombate() {
+    if (document.getElementById('estilo-barras-combate')) return;
+    const estilo = document.createElement('style');
+    estilo.id = 'estilo-barras-combate';
+    estilo.textContent = `
+#aviso-vida-baixa{position:absolute;inset:0;pointer-events:none;z-index:19;opacity:0;transition:opacity .35s ease;
+  background:radial-gradient(ellipse at center,rgba(127,29,29,0) 55%,rgba(185,28,28,.55) 85%,rgba(220,38,38,.85) 100%);}
+#arena-box.vida-baixa #aviso-vida-baixa{opacity:.6;animation:eldoraPulsoVida 1.8s ease-in-out infinite;}
+#arena-box.vida-critica #aviso-vida-baixa{animation-duration:.95s;}
+@keyframes eldoraPulsoVida{0%,100%{opacity:.35}50%{opacity:.85}}
+#tela-combate-global #arena-box.vida-baixa #bar-hp-player{background:linear-gradient(90deg,#991b1b,#f87171) !important;box-shadow:0 0 9px rgba(248,113,113,.65) !important;animation:eldoraPulsoBarra 1.2s ease-in-out infinite;}
+@keyframes eldoraPulsoBarra{0%,100%{filter:brightness(1)}50%{filter:brightness(1.45)}}
+#tela-combate-global #arena-box.vida-baixa #hud-jogador::after{content:'VIDA BAIXA';position:absolute;top:-21px;right:2px;padding:2px 7px;border:1px solid #f87171;border-radius:6px;
+  background:rgba(127,29,29,.88);color:#fee2e2;font:800 9px/1.3 'Segoe UI',Arial,sans-serif;letter-spacing:1px;text-shadow:0 1px 2px #000;pointer-events:none;}
+#tela-combate-global #arena-box.vida-critica #hud-jogador::after{content:'VIDA CRÍTICA';background:rgba(185,28,28,.95);}
+#tela-combate-global #bar-hp-mob.barra-desconhecida{background:linear-gradient(90deg,#475569,#94a3b8) !important;}
+#tela-combate-global #hud-nome-mob.nome-longo{letter-spacing:.2px !important;font-size:9px !important;}
+@media (prefers-reduced-motion: reduce){
+  #arena-box.vida-baixa #aviso-vida-baixa{animation:none;opacity:.55;}
+  #tela-combate-global #arena-box.vida-baixa #bar-hp-player{animation:none;}
+}`;
+    document.head.appendChild(estilo);
+}
+
+function eldoraAvisoVidaBaixa(porcentagem) {
+    const arena = document.getElementById('arena-box');
+    if (!arena) return;
+    eldoraEstiloBarrasCombate();
+    if (!document.getElementById('aviso-vida-baixa')) {
+        const aviso = document.createElement('div');
+        aviso.id = 'aviso-vida-baixa';
+        aviso.setAttribute('aria-hidden', 'true');
+        arena.appendChild(aviso);
+    }
+    const pct = Math.max(0, Math.min(100, Number(porcentagem) || 0));
+    arena.classList.toggle('vida-baixa', pct > 0 && pct <= 30);
+    arena.classList.toggle('vida-critica', pct > 0 && pct <= 15);
+}
+
 function atualizarVisualBarra(elementId, atual, maximo, isMana = false) {
     const barra = document.getElementById(elementId);
     if (!barra) return;
@@ -606,16 +648,20 @@ function atualizarVisualBarra(elementId, atual, maximo, isMana = false) {
     let isMobNivelZero = (elementId === 'bar-hp-mob' && window.dadosCombateAtual && window.dadosCombateAtual.nivelConhecimento === 0);
     
     if (isMobNivelZero) {
-        barra.style.width = '100%'; // A barra nunca desce visualmente!
-        barra.style.backgroundColor = '#475569'; // Fica de uma cor neutra
+        // Criatura desconhecida: a barra desce (só a proporção), os números continuam ocultos.
+        barra.style.width = Math.max(0, Math.min(100, porcentagem)) + '%';
+        barra.style.backgroundColor = '#64748b'; // Cor neutra
+        barra.classList.add('barra-desconhecida');
     } else {
         barra.style.width = Math.min(100, porcentagem) + '%';
-        if (elementId === 'bar-hp-mob') barra.style.backgroundColor = ''; // Restaura a cor vermelha original
+        if (elementId === 'bar-hp-mob') { barra.style.backgroundColor = ''; barra.classList.remove('barra-desconhecida'); } // Restaura a cor vermelha original
     }
+
+    if (elementId === 'bar-hp-player' && !isMana && vMaximo > 0) eldoraAvisoVidaBaixa(porcentagem);
 
     // Rastro branco: a parte perdida fica clara e some devagar (só vida, não mana).
     if (!isMana && (elementId === 'bar-hp-mob' || elementId === 'bar-hp-player')) {
-        eldoraRastroBarra(barra, isMobNivelZero ? 100 : Math.max(0, Math.min(100, porcentagem)));
+        eldoraRastroBarra(barra, Math.max(0, Math.min(100, porcentagem)));
     }
 
     const textId = elementId.replace('bar-', 'val-');
@@ -1021,6 +1067,7 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
             imagemBosque.src = urlBosque;
         }
         document.getElementById('hud-nome-mob').innerText = est.mob_nome;
+        document.getElementById('hud-nome-mob').classList.toggle('nome-longo', String(est.mob_nome || '').length > 16);
         document.getElementById('hud-lvl-mob').innerText = `LV.${est.monster_level || '??'}`;
         document.getElementById('hud-lvl-player').innerText = `LV.${est.player_level || '??'}`;
         
