@@ -559,7 +559,7 @@ function mostrarNumeroDano(alvoId, valor, critico = false, tipo = null, elemento
     const ehCuraVisual = String(valor).trim().startsWith('+');
     num.style.color = tipo === 'esquiva' ? '#cbd5e1'
         : tipo === 'bloqueio' ? '#7dd3fc'
-        : ehCuraVisual ? '#4ade80' : critico ? '#f1c40f'
+        : ehCuraVisual ? '#4ade80' : critico ? (alvoId === 'sprite-player' ? '#ff6b6b' : '#f1c40f')
         : (elemento && CORES_ELEMENTO[elemento]) ? CORES_ELEMENTO[elemento]
         : (alvoId === 'sprite-player' ? '#ff4757' : '#ffffff');
     num.style.textShadow = '2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 0 6px 10px rgba(0,0,0,0.8)';
@@ -2135,6 +2135,8 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
             const textoMobLower = textoMob.toLocaleLowerCase("pt-BR");
             const esquivou = !!acao.esquivou || textoMobLower.includes("esquivou");
             const defendeu = !!acao.defendeu || textoMobLower.includes("defendeu") || textoMobLower.includes("bloqueou");
+            // Crítico do monstro: o servidor marca "critico" ou escreve "Crítico!" no texto.
+            const criticoMob = !esquivou && !defendeu && (!!acao.critico || /cr[ií]tico/i.test(textoMob));
             registrarEventoLogCombate({
                 actor: db.mobNome || "Inimigo",
                 title: esquivou ? "Você esquivou" : defendeu ? "Você defendeu" : "Ataque inimigo",
@@ -2147,7 +2149,7 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
             db.playerHpAtual -= danoTomado;
             
             if (danoTomado > 0) {
-                mostrarNumeroDano('sprite-player', `-${danoTomado}`, false);
+                mostrarNumeroDano('sprite-player', `-${danoTomado}`, criticoMob);
             } else if (esquivou || defendeu) {
                 mostrarNumeroDano('sprite-player', esquivou ? 'Esquivou' : 'Bloqueou', false, esquivou ? 'esquiva' : 'bloqueio');
             }
@@ -2156,17 +2158,21 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
             
             atualizarVisualBarra('bar-hp-player', db.playerHpAtual, db.playerHpMax);
 
-            if (window.AudioManager) AudioManager.tocarSFX('som_monstro');
+            if (window.AudioManager) AudioManager.tocarSFX(criticoMob && danoTomado > 0 ? 'som_critico' : 'som_monstro');
             animarEfeitoVisual('sprite-player', 'corte', '#9b59b6');
             
             await window.animarInvestidaSprite('sprite-mob');
             if (danoTomado > 0) {
-                setTimeout(() => window.animarDanoSprite('sprite-player'), 100);
+                setTimeout(() => window.animarDanoSprite('sprite-player', criticoMob), 100);
             }
             
-            if (flash) {
-                flash.style.opacity = "1";
-                setTimeout(() => { flash.style.opacity = "0"; }, 150);
+            // Flash vermelho do tamanho do golpe: arranhão quase não pisca, golpe forte e crítico pintam a tela.
+            if (flash && danoTomado > 0) {
+                const fracao = db.playerHpMax > 0 ? danoTomado / db.playerHpMax : 0.25;
+                let intensidade = Math.min(1, Math.max(0.2, fracao * 4));
+                if (criticoMob) intensidade = Math.max(intensidade, 0.9);
+                flash.style.opacity = String(intensidade);
+                setTimeout(() => { flash.style.opacity = "0"; }, criticoMob ? 220 : 150);
             }
         } else {
             registrarEventoSistemaCombate(acao);
