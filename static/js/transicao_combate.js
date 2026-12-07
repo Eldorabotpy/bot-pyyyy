@@ -80,11 +80,11 @@
         }
     }
 
-    function carregarImagem(src, limiteMs, pronto) {
+    function carregarImagem(src, limiteMs, pronto, semCors) {
         if (!src) { pronto(null); return; }
         var img = new Image();
         // Permite medir a margem transparente; as imagens vêm do GitHub com CORS liberado.
-        if (/^https:\/\/raw\.githubusercontent\.com\//.test(src)) img.crossOrigin = 'anonymous';
+        if (!semCors && /^https:\/\/raw\.githubusercontent\.com\//.test(src)) img.crossOrigin = 'anonymous';
         var feito = false;
         var fim = function (ok) {
             if (feito) return;
@@ -107,7 +107,13 @@
         var srcMob = spriteMob && spriteMob.getAttribute('src');
         var srcHeroi = spriteHeroi && spriteHeroi.getAttribute('src');
 
-        var faltam = 2;
+        var arena = document.getElementById('arena-box');
+        var fundoCss = arena ? String(arena.style.backgroundImage || '') : '';
+        var achouFundo = fundoCss.match(/url\(["']?([^"')]+)["']?\)/);
+        var srcFundo = achouFundo ? achouFundo[1] : '';
+
+        // Espera a arte chegar (até 1,5 s) para o VS não abrir vazio.
+        var faltam = 3;
         var imgMob = null;
         var imgHeroi = null;
         var seguir = function () {
@@ -115,8 +121,9 @@
             if (faltam > 0 || atual !== caixa) return;
             montarVersus(caixa, titulo, linhaNome, nome, nivel, tipo, imgMob, imgHeroi);
         };
-        carregarImagem(srcMob, 700, function (img) { imgMob = img; seguir(); });
-        carregarImagem(srcHeroi, 700, function (img) { imgHeroi = img; seguir(); });
+        carregarImagem(srcMob, 1500, function (img) { imgMob = img; seguir(); });
+        carregarImagem(srcHeroi, 1500, function (img) { imgHeroi = img; seguir(); });
+        carregarImagem(srcFundo, 1500, function () { seguir(); }, true);
     }
 
     function montarVersus(caixa, titulo, linhaNome, nome, nivel, tipo, imgMob, imgHeroi) {
@@ -154,7 +161,9 @@
         titulo.style.top = '5%';
         titulo.style.marginTop = '0';
         titulo.style.padding = '0 14px';
-        linhaNome.style.fontSize = nome.length > 18 ? '21px' : '26px';
+        var estreita = (window.innerWidth || 360) < 380;
+        linhaNome.style.fontSize = estreita ? (nome.length > 18 ? '18px' : '22px') : (nome.length > 18 ? '21px' : '26px');
+        if (estreita) titulo.style.top = '3.5%';
         var info = el('div', 'margin-top:6px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap;font-family:Arial,sans-serif;letter-spacing:0.5px;text-shadow:none;');
         if (nivel) {
             info.appendChild(el('span', 'padding:2px 9px;border-radius:10px;font-size:11px;font-weight:800;color:#fde68a;background:rgba(15,23,42,.85);border:1px solid rgba(251,191,36,.6);', 'Nível ' + nivel));
@@ -191,10 +200,16 @@
         // Monstro: entre o título e a linha (lado direito, onde a linha é mais alta).
         var baseTitulo = titulo.getBoundingClientRect().bottom || H * 0.22;
         if (imgMob) {
-            var fundoMob = linhaY(W * 0.97) - 10;
-            var topoMob = Math.max(baseTitulo + 8, fundoMob - H * 0.34);
-            imgMob.style.cssText = 'position:absolute;right:3%;top:' + topoMob + 'px;height:' + Math.max(60, fundoMob - topoMob) + 'px;' +
-                'max-width:62%;object-fit:contain;object-position:right bottom;' +
+            var fundoMob = linhaY(W * 0.9) - 8;
+            var topoMob = Math.max(baseTitulo + 6, fundoMob - H * 0.38);
+            var altMob = Math.max(60, fundoMob - topoMob);
+            // A arte tem margem transparente; amplia para o monstro ocupar o espaço.
+            var visivelMob = faixaVisivel(imgMob);
+            var fracaoMob = visivelMob ? Math.max(0.4, visivelMob.base - visivelMob.topo) : 1;
+            var caixaMob = altMob / fracaoMob;
+            var topoImgMob = fundoMob - caixaMob * (visivelMob ? visivelMob.base : 1);
+            imgMob.style.cssText = 'position:absolute;right:4%;top:' + topoImgMob + 'px;height:' + caixaMob + 'px;' +
+                'max-width:' + (W < 380 ? '74%' : '64%') + ';object-fit:contain;object-position:right bottom;' +
                 'filter:drop-shadow(0 8px 14px rgba(0,0,0,.85));opacity:0;';
             caixa.insertBefore(imgMob, titulo);
         }

@@ -1455,6 +1455,13 @@ class MotorCacada {
         
         let regiaoAtual = this.scene.regiaoAtual || localStorage.getItem("eldora_lastRegiao") || "capital_eldora";
 
+        // Deixa a arte do combate (fundo, monstro e herói) pronta antes da luta.
+        if (typeof window.preloadArteCombate === 'function' && mobData.monster_id && !mobData.quest_event_id) {
+            const regiaoPreload = regiaoAtual;
+            const monstroPreload = mobData.monster_id;
+            setTimeout(() => window.preloadArteCombate(regiaoPreload, monstroPreload), 1200);
+        }
+
         // ==========================================
         // 🗺️ O TRADUTOR DE PASTAS DEFINITIVO 🗺️
         // ==========================================
@@ -1584,7 +1591,27 @@ class MotorCacada {
         this.aplicarAuraCorrompida(sprite, mobData);
     }
 
-    desenharSprite(mobData, textureKey) {
+    texturaMobPronta(textureKey) {
+        const texturas = this.scene && this.scene.textures;
+        if (!texturas || !texturas.exists(textureKey)) return false;
+        const textura = texturas.get(textureKey);
+        if (!textura || !textura.has(0)) return false;
+        const fonte = textura.source && textura.source[0];
+        if (!fonte || !fonte.width) return false;
+        const renderer = this.scene.game && this.scene.game.renderer;
+        return !(renderer && renderer.gl) || !!fonte.glTexture;
+    }
+
+    desenharSprite(mobData, textureKey, tentativa = 0) {
+        // Desenhar antes da textura ficar pronta derruba o render do Phaser ("reading 'width'").
+        if (!this.texturaMobPronta(textureKey)) {
+            if (tentativa < 40 && this.scene && this.scene.sys && this.scene.sys.isActive()) {
+                setTimeout(() => this.desenharSprite(mobData, textureKey, tentativa + 1), 125);
+            } else {
+                console.warn(`[MAPA] Textura do mob ${mobData && mobData.monster_id} não ficou pronta; sprite não desenhado.`);
+            }
+            return;
+        }
         try {
             // ==========================================
             // 👹 TAMANHO DOS MOBS NO MAPA
@@ -1819,7 +1846,8 @@ class MotorCacada {
             this.aplicarAuraCorrompida(sprite, mobData);
             // Brilho suave para elite (dourado) e chefe (vermelho). Só no WebGL; no Canvas não faz nada.
             if ((ehBoss || etiquetaMob.texto.startsWith('★')) && !mobData.corrupted && sprite.preFX?.addGlow) {
-                try { sprite.preFX.addGlow(ehBoss ? 0xff4d4d : 0xfacc15, 3, 0, false, 0.1, 10); } catch (e) {}
+                // O mob nasce com escala 0; sem margem o efeito pede uma área de tamanho 0 e o Phaser para de desenhar.
+                try { sprite.preFX.setPadding(12); sprite.preFX.addGlow(ehBoss ? 0xff4d4d : 0xfacc15, 3, 0, false, 0.1, 10); } catch (e) {}
             }
             if (mobData.quest_event_id === 'q3_varek_provacao') {
                 const estadoIA = this.caravanaIAEstado?.mobs?.find(mob =>

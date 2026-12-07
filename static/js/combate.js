@@ -47,6 +47,130 @@ const FUNDOS_ARENAS = {
     "dungeon_01":       `${LINK_FUNDOS}fundo_combate_dungeon_01.png`
 };
 
+// ==========================================
+// IMAGENS LEVES DO COMBATE (WebP, com o PNG de reserva)
+// ==========================================
+const ELDORA_VERSAO_ARTE_COMBATE = '2';
+const PASTAS_COMBATE_REGIAO = {
+    capital_eldora: 'capital', pradaria_inicial: 'pradaria', floresta_sombria: 'floresta',
+    pedreira_granito: 'pedreira', mina_ferro_2: 'mina_ferro', mina_ferro_3: 'mina_ferro'
+};
+const RAIZ_STATIC_IMG = /^https:\/\/raw\.githubusercontent\.com\/Eldorabotpy\/static-img\//;
+
+function urlImagemLeveCombate(url) {
+    const texto = String(url || '');
+    if (!RAIZ_STATIC_IMG.test(texto)) return texto;
+    if (!/\/assets\/(fundos|mob\/combate|classes_costa)\//.test(texto)) return texto;
+    return texto.replace(/\.png(?=$|[?#])/i, '.webp');
+}
+
+function urlImagemReservaCombate(url) {
+    return String(url || '').replace(/\.webp(?=$|[?#])/i, '.png');
+}
+
+// Fundos entram como CSS (sem CORS); monstro e herói usam CORS, igual à tela de VS.
+function imagemCombateUsaCors(url) {
+    return RAIZ_STATIC_IMG.test(url) && !/\/assets\/fundos\//.test(url);
+}
+
+const imagensLevesCombate = new Map();
+
+// Resolve com a URL que carregou: o WebP ou, se ele falhar, o PNG original.
+function carregarImagemLeveCombate(url) {
+    const leve = urlImagemLeveCombate(url);
+    if (!leve) return Promise.resolve('');
+    if (imagensLevesCombate.has(leve)) return imagensLevesCombate.get(leve);
+    const tentar = (src) => new Promise((resolve, reject) => {
+        const img = new Image();
+        if (imagemCombateUsaCors(src)) img.crossOrigin = 'anonymous';
+        img.onload = () => (img.naturalWidth > 0 ? resolve(src) : reject(new Error('Imagem vazia.')));
+        img.onerror = () => reject(new Error('Falha ao carregar ' + src));
+        img.src = src;
+    });
+    const reserva = urlImagemReservaCombate(leve);
+    const promessa = tentar(leve).catch(erro => (reserva !== leve ? tentar(reserva) : Promise.reject(erro)));
+    imagensLevesCombate.set(leve, promessa);
+    promessa.catch(() => imagensLevesCombate.delete(leve));
+    return promessa;
+}
+window.carregarImagemLeveCombate = carregarImagemLeveCombate;
+
+function aplicarImagemLeveCombate(elemento, url) {
+    if (!elemento) return Promise.resolve('');
+    const leve = urlImagemLeveCombate(url);
+    if (imagemCombateUsaCors(leve)) elemento.crossOrigin = 'anonymous';
+    else elemento.removeAttribute('crossorigin');
+    elemento.onerror = function () {
+        const reserva = urlImagemReservaCombate(leve);
+        if (reserva !== leve && elemento.getAttribute('src') === leve) {
+            elemento.onerror = null;
+            elemento.src = reserva;
+        }
+    };
+    elemento.src = leve;
+    return carregarImagemLeveCombate(url).catch(() => '');
+}
+
+function aplicarFundoLeveCombate(elemento, url) {
+    if (!elemento || !url) return Promise.resolve('');
+    const leve = urlImagemLeveCombate(url);
+    elemento.style.backgroundImage = `url('${leve}')`;
+    return carregarImagemLeveCombate(url).then(src => {
+        if (src && src !== leve && elemento.style.backgroundImage.indexOf(leve) !== -1) {
+            elemento.style.backgroundImage = `url('${src}')`;
+        }
+        return src;
+    }).catch(() => '');
+}
+
+// Herói do combate: URL estável (sem horário), para o navegador reaproveitar a imagem.
+function urlHeroiCombate() {
+    const base = "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/classes_costa/";
+    const skinMemoria = localStorage.getItem("skinEquipada") || "";
+    let skinLimpa = 'aventureiro_m';
+    if (skinMemoria && skinMemoria !== "padrao") {
+        skinLimpa = skinMemoria.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, '_');
+        skinLimpa = skinLimpa.replace('_masculino', '_m').replace('_feminino', '_f');
+        if (skinLimpa === 'player') skinLimpa = 'aventureiro_m';
+    }
+    return `${base}${skinLimpa}.png?v=${ELDORA_VERSAO_ARTE_COMBATE}`;
+}
+
+// Baixa antes da luta o fundo da região, o monstro e o herói.
+function preloadArteCombate(regiao, monsterId) {
+    const tarefas = [];
+    const fundo = FUNDOS_ARENAS[regiao];
+    if (fundo) tarefas.push(carregarImagemLeveCombate(fundo));
+    if (monsterId) {
+        const pasta = PASTAS_COMBATE_REGIAO[regiao] || regiao;
+        tarefas.push(carregarImagemLeveCombate(`https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/mob/combate/${pasta}/${monsterId}.png`));
+    }
+    tarefas.push(carregarImagemLeveCombate(urlHeroiCombate()));
+    return Promise.allSettled(tarefas);
+}
+window.preloadArteCombate = preloadArteCombate;
+
+// Os comandos esperam a arte da arena (no máximo 1,5 s).
+function travarComandosAteArteCarregar(promessas) {
+    const menu = document.getElementById('menu-botoes');
+    if (!menu) return;
+    if (!document.getElementById('estilo-cmd-carregando-arte')) {
+        const estilo = document.createElement('style');
+        estilo.id = 'estilo-cmd-carregando-arte';
+        estilo.textContent = '#menu-botoes.cmd-carregando-arte{pointer-events:none;opacity:.55;filter:saturate(.6);transition:opacity .2s ease;}';
+        document.head.appendChild(estilo);
+    }
+    const marca = (window.__eldoraTravaArte = (window.__eldoraTravaArte || 0) + 1);
+    menu.classList.add('cmd-carregando-arte');
+    const liberar = () => {
+        if (window.__eldoraTravaArte === marca) menu.classList.remove('cmd-carregando-arte');
+    };
+    Promise.race([
+        Promise.allSettled(promessas),
+        new Promise(resolve => setTimeout(resolve, 1500))
+    ]).then(liberar);
+}
+
 let musicaDeFundoAtual = null;
 let sfxEmExecucao = [];
 
@@ -794,19 +918,7 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         // 1. DEFINIÇÃO DA SKIN DO JOGADOR
         // ==========================================
         const LINK_BASE_GITHUB = "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/";
-        const cacheBuster = `?v=${new Date().getTime()}`; 
-        
-        let skinMemoria = localStorage.getItem("skinEquipada") || "";
-        let urlSpritePlayer = ""; 
-
-        if (skinMemoria && skinMemoria !== "padrao" && skinMemoria !== "") {
-            let skinLimpa = skinMemoria.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '_');
-            skinLimpa = skinLimpa.replace('_masculino', '_m').replace('_feminino', '_f');
-            if (skinLimpa === 'player') skinLimpa = 'aventureiro_m';
-            urlSpritePlayer = `${LINK_BASE_GITHUB}classes_costa/${skinLimpa}.png${cacheBuster}`;
-        } else {
-            urlSpritePlayer = `${LINK_BASE_GITHUB}classes_costa/aventureiro_m.png${cacheBuster}`;
-        }
+        const urlSpritePlayer = urlHeroiCombate();
 
         // ==========================================
         // 2. PREENCHENDO OS DADOS DO COMBATE E BESTIÁRIO
@@ -884,7 +996,7 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         // ==========================================
         // 3. ATUALIZANDO O VISUAL DA TELA E EMBOSCADA
         // ==========================================
-        document.getElementById('arena-box').style.backgroundImage = `url('${bgArena}')`;
+        const promessaFundoArena = aplicarFundoLeveCombate(document.getElementById('arena-box'), bgArena);
         document.getElementById('arena-box').style.backgroundSize = 'contain';
         document.getElementById('arena-box').style.backgroundPosition = 'center';
         document.getElementById('arena-box').style.backgroundRepeat = 'no-repeat';
@@ -912,8 +1024,9 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         document.getElementById('hud-lvl-mob').innerText = `LV.${est.monster_level || '??'}`;
         document.getElementById('hud-lvl-player').innerText = `LV.${est.player_level || '??'}`;
         
-        document.getElementById('sprite-player').src = urlSpritePlayer;
-        document.getElementById('sprite-mob').src = est.mob_img;
+        const promessaHeroiArena = aplicarImagemLeveCombate(document.getElementById('sprite-player'), urlSpritePlayer);
+        const promessaMobArena = aplicarImagemLeveCombate(document.getElementById('sprite-mob'), est.mob_img);
+        travarComandosAteArteCarregar([promessaFundoArena, promessaHeroiArena, promessaMobArena]);
         document.getElementById('sprite-mob').classList.toggle('mob-corrompido', est.is_corrupted === true);
         
         if (window.__eldoraAnimMorteMob) { window.__eldoraAnimMorteMob.cancel(); window.__eldoraAnimMorteMob = null; }
@@ -2206,7 +2319,7 @@ function finalizarAnimacaoCombate(dados) {
     } else {
         const ouro = dados.ouro_perdido || 0; 
         const xp = dados.xp_perdido || 0;
-        registrarEventoLogCombate({ actor: "Sistema", title: "Derrota", detail: `Você desmaiou. Penalidade: -${ouro} Ouro e -${xp} XP.`, tone: "enemy", flag: "Combate encerrado" });
+        registrarEventoLogCombate({ actor: "Sistema", title: "Derrota", detail: `Você desmaiou. Penalidade: -${ouro} Ouro e -${xp} XP.`, tone: "enemy", flag: "Combate encerrado" });
         definirFaseLogCombate("Derrota");
     }
     
