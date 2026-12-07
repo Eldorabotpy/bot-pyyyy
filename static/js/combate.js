@@ -280,6 +280,11 @@ function ocultarUiMapaDuranteCombate() {
         el.style.pointerEvents = 'none';
     });
 
+    // Janelas do mapa (Diário, guia de objetivo) não ficam por cima da luta.
+    const diarioAberto = document.getElementById('modal-diario-quests');
+    if (diarioAberto && diarioAberto.style.display && diarioAberto.style.display !== 'none') diarioAberto.style.display = 'none';
+    ['guia-jogador', 'guia-seta'].forEach(id => { const guia = document.getElementById(id); if (guia) guia.style.display = 'none'; });
+
     document.body.classList.add('combate-aberto');
 }
 
@@ -1134,7 +1139,7 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
             registrarEventoLogCombate({
                 actor: "Sistema",
                 title: "Inimigo apareceu",
-                detail: `Um ${est.mob_nome || "inimigo"} selvagem apareceu. O que você vai fazer?`,
+                detail: `${est.mob_nome || "Um inimigo"} apareceu. O que você vai fazer?`,
                 tone: "event"
             });
         }
@@ -2244,7 +2249,7 @@ function mostrarPainelVitoria(gold, xpGanho, itens, subiuNivel, novoNivel) {
     const topo = el('div', 'vitoria-topo');
     topo.append(el('div', 'vitoria-raios'), el('h2', 'vitoria-titulo', 'VITÓRIA!'));
     cartao.appendChild(topo);
-    cartao.appendChild(el('div', 'vitoria-sub vit-linha-anim', `${nomeMob}${lvMob && lvMob !== '??' ? ' · Nv ' + lvMob : ''} derrotado`));
+    cartao.appendChild(el('div', 'vitoria-sub vit-linha-anim', `Inimigo vencido: ${nomeMob}${lvMob && lvMob !== '??' ? ' · Nv ' + lvMob : ''}`));
 
     // XP
     const blocoXp = el('div', 'vitoria-bloco vit-linha-anim');
@@ -2429,7 +2434,7 @@ function finalizarAnimacaoCombate(dados) {
     }
     
     if (dados.vitoria) {
-        registrarEventoLogCombate({ actor: "Sistema", title: "Vitória", detail: `${window.dadosCombateAtual.mobNome || "O inimigo"} foi derrotado.`, tone: "support", flag: "Combate encerrado" });
+        registrarEventoLogCombate({ actor: "Sistema", title: "Vitória", detail: `Vitória sobre ${window.dadosCombateAtual.mobNome || "o inimigo"}.`, tone: "support", flag: "Combate encerrado" });
         
         let barraHpMob = document.getElementById('bar-hp-mob');
         if (barraHpMob) barraHpMob.style.width = '0%';

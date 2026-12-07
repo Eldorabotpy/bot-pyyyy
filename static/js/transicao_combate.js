@@ -336,7 +336,7 @@
         caixa.className = 'eldora-transicao-combate';
         atual = caixa;
 
-        var fundo = el('div', 'position:absolute;inset:0;background:#05070f;opacity:0;');
+        var fundo = el('div', 'position:absolute;inset:0;background:#05070f;opacity:1;');
         caixa.appendChild(fundo);
         caixa._fundo = fundo;
 
@@ -353,7 +353,6 @@
         if (reduz()) {
             caixa.appendChild(titulo);
             document.body.appendChild(caixa);
-            fundo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, fill: 'forwards' });
             titulo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: 80, fill: 'forwards' });
         } else {
             var flash = el('div', 'position:absolute;inset:0;background:#fff;opacity:0;');
@@ -376,7 +375,6 @@
                 { transform: 'rotate(-8deg) translate(110%, 10%)' },
                 { transform: 'rotate(-8deg) translate(0, 0)' }
             ], { duration: 420, delay: 120, easing: curva, fill: 'both' });
-            fundo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 440, fill: 'forwards' });
             titulo.animate([
                 { opacity: 0, transform: 'scale(1.6)' },
                 { opacity: 1, transform: 'scale(1)' }
