@@ -40,30 +40,33 @@ BALANCE_INVASAO = {
     "def_onda": 0.07,
 }
 
+# Posições no mapa atual da Capital (100x100, blocos de 32 px). Os inimigos
+# chegam pelo campo ao sul da muralha; o portão sul (entrada da cidade) é a
+# primeira frente. O Portão Norte fica no pátio do castelo.
 FRENTES_INVASAO = [
-    {
-        "id": "norte",
-        "nome": "Portão Norte",
-        "x": 29 * 32,
-        "y": 21 * 32,
-    },
     {
         "id": "sul",
         "nome": "Portão Sul",
-        "x": 30 * 32,
-        "y": 40 * 32,
-    },
-    {
-        "id": "leste",
-        "nome": "Muralha Leste",
-        "x": 13 * 32,
-        "y": 11 * 32,
+        "x": 50 * 32,
+        "y": 86 * 32,
     },
     {
         "id": "oeste",
         "nome": "Muralha Oeste",
-        "x": 44 * 32,
-        "y": 9 * 32,
+        "x": 18 * 32,
+        "y": 86 * 32,
+    },
+    {
+        "id": "leste",
+        "nome": "Muralha Leste",
+        "x": 82 * 32,
+        "y": 86 * 32,
+    },
+    {
+        "id": "norte",
+        "nome": "Portão Norte",
+        "x": 50 * 32,
+        "y": 15 * 32,
     },
 ]
 

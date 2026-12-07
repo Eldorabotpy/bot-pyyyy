@@ -2,6 +2,74 @@
 // MOTOR DE INVASÕES E MONSTROS - MUNDO DE ELDORA
 // ==========================================
 
+// ==========================================
+// VISUAL DA INVASÃO (estilos injetados uma vez)
+// ==========================================
+const SVG_INVASAO_ESCUDO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5.2v6.1c0 5 3.4 8.9 8 10.7 4.6-1.8 8-5.7 8-10.7V5.2z"/></svg>';
+const SVG_INVASAO_ESPADAS = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 4l11 11M20 4 9 15"/><path d="M13 17l4 4M11 17l-4 4M15 15l3-3M9 15l-3-3"/></g></svg>';
+
+function eldoraEstiloInvasao() {
+    if (document.getElementById('estilo-invasao-eldora')) return;
+    const estilo = document.createElement('style');
+    estilo.id = 'estilo-invasao-eldora';
+    estilo.textContent = `
+.inv-painel{position:fixed;z-index:90;box-sizing:border-box;pointer-events:none;color:#f4ead2;padding:5px 9px 6px;
+  border:1px solid rgba(202,138,4,.85);border-radius:10px;background:linear-gradient(180deg,rgba(46,9,14,.95),rgba(7,10,24,.95));
+  box-shadow:0 4px 14px rgba(0,0,0,.55),inset 0 1px rgba(254,215,170,.08);font-family:'Segoe UI',Arial,sans-serif;}
+.inv-topo{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.inv-titulo{display:flex;align-items:center;gap:5px;min-width:0;color:#fcd34d;font:800 10px/1.15 Cinzel,Georgia,serif;letter-spacing:.7px;
+  text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.inv-titulo svg{width:13px;height:13px;flex:none;color:#fbbf24;filter:drop-shadow(0 0 4px rgba(251,191,36,.5));}
+.inv-tempo{flex:none;color:#fff;font:800 16px/1 'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 0 8px rgba(248,113,113,.65);}
+.inv-barra{height:4px;margin-top:5px;border-radius:3px;background:rgba(148,163,184,.2);overflow:hidden;}
+.inv-barra i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#b91c1c,#f59e0b);transition:width 1s linear;}
+.inv-dica{margin-top:4px;color:#cbd5e1;font:600 10px/1.25 'Segoe UI',Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.inv-painel.estreito .inv-rotulo{display:none;}
+.inv-painel.urgente{border-color:#f87171;animation:invPulso 1s ease-in-out infinite;}
+.inv-painel.urgente .inv-tempo{color:#fecaca;}
+.inv-painel.urgente .inv-dica{color:#fca5a5;}
+@keyframes invPulso{0%,100%{box-shadow:0 4px 14px rgba(0,0,0,.55)}50%{box-shadow:0 4px 14px rgba(0,0,0,.55),0 0 16px rgba(239,68,68,.8)}}
+.inv-frentes{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;}
+.inv-frente{display:inline-flex;align-items:center;gap:4px;max-width:100%;box-sizing:border-box;padding:2px 7px 2px 5px;border-radius:999px;
+  border:1px solid var(--c);background:rgba(15,23,42,.88);color:#e2e8f0;font:700 10px/1.25 'Segoe UI',Arial,sans-serif;white-space:nowrap;overflow:hidden;}
+.inv-frente b{flex:none;width:7px;height:7px;border-radius:50%;background:var(--c);box-shadow:0 0 6px var(--c);}
+.inv-frente span{overflow:hidden;text-overflow:ellipsis;}
+.inv-frente em{font-style:normal;font-weight:800;color:var(--c);}
+.inv-faixa{position:fixed;left:0;right:0;top:32%;z-index:20050;display:flex;justify-content:center;pointer-events:none;}
+.inv-faixa > div{position:relative;box-sizing:border-box;width:94%;max-width:460px;padding:12px 18px 13px;text-align:center;
+  background:linear-gradient(90deg,rgba(8,4,10,0),rgba(8,4,10,.93) 14%,rgba(8,4,10,.93) 86%,rgba(8,4,10,0));
+  animation:invFaixa 3.2s cubic-bezier(.2,.8,.3,1) both;}
+.inv-faixa > div::before,.inv-faixa > div::after{content:'';position:absolute;left:10%;right:10%;height:2px;background:linear-gradient(90deg,transparent,var(--cor),transparent);}
+.inv-faixa > div::before{top:0}.inv-faixa > div::after{bottom:0}
+.inv-faixa h3{margin:0;color:var(--cor);font:900 clamp(18px,5.6vw,26px)/1.15 Cinzel,Georgia,serif;letter-spacing:1px;text-shadow:0 0 14px var(--brilho),0 2px 0 #000;}
+.inv-faixa p{margin:6px 0 0;color:#f1f5f9;font:600 12px/1.35 'Segoe UI',Arial,sans-serif;letter-spacing:.3px;text-shadow:0 1px 2px #000;}
+@keyframes invFaixa{0%{opacity:0;transform:scaleX(.35)}12%{opacity:1;transform:scaleX(1.03)}18%{transform:scaleX(1)}84%{opacity:1;transform:scaleX(1)}100%{opacity:0;transform:scaleY(.5)}}
+.inv-vinheta{position:fixed;inset:0;z-index:20040;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 42%,var(--v) 100%);
+  animation:invVinheta 2.8s ease-out both;}
+@keyframes invVinheta{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){
+  .inv-faixa > div{animation:invFade 3.2s both}
+  .inv-vinheta{animation:invFade 2.8s both}
+  .inv-painel.urgente{animation:none}
+  .inv-barra i{transition:none}
+}
+@keyframes invFade{0%,100%{opacity:0}12%,85%{opacity:1}}`;
+    document.head.appendChild(estilo);
+}
+
+function invasaoReduzMovimento() {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function invasaoEscaparTexto(valor) {
+    return String(valor ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function invasaoFormatarTempo(segundos) {
+    const s = Math.max(0, Math.floor(Number(segundos) || 0));
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
 class MotorDeInvasao {
     constructor(scene, socket) {
         this.scene = scene;
@@ -62,6 +130,10 @@ class MotorDeInvasao {
     esconderPainelFrentesInvasao() {
         const painel = document.getElementById("painel-frentes-invasao");
         if (painel) painel.style.display = "none";
+        if (!this.statusFrentesInvasao?.ativo && this.timerPainelInvasao) {
+            clearInterval(this.timerPainelInvasao);
+            this.timerPainelInvasao = null;
+        }
     }
 
     mostrarAvisoPreparacaoInvasao(segundos) {
@@ -71,8 +143,11 @@ class MotorDeInvasao {
             return;
         }
 
+        const anterior = this.avisoPreparacaoInvasao;
         this.avisoPreparacaoInvasao = {
-            expiraEm: Date.now() + restante * 1000
+            expiraEm: Date.now() + restante * 1000,
+            // Duração total para a barra (no F5 só sabemos o que falta).
+            total: Math.max(600, restante, anterior?.total || 0)
         };
         this.renderizarAvisoPreparacaoInvasao();
 
@@ -85,23 +160,55 @@ class MotorDeInvasao {
         );
     }
 
+    // Encaixa o painel entre o HUD do herói (esquerda) e os botões (direita).
+    // Em telas estreitas, desce para baixo do HUD ocupando a largura.
+    posicionarPainelInvasao(painel) {
+        if (!painel) return;
+        const vw = window.innerWidth || document.documentElement.clientWidth || 390;
+        const hud = document.getElementById('hud-moderno');
+        const rHud = hud && hud.getClientRects().length > 0 ? hud.getBoundingClientRect() : null;
+        const icones = ['btn-abrir-menu', 'btn-passe-mapa', 'btn-chat-mapa']
+            .map(id => document.getElementById(id))
+            .filter(el => el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden')
+            .map(el => el.getBoundingClientRect().left)
+            .filter(x => x > vw / 2);
+        const esquerda = rHud && rHud.width ? Math.round(rHud.right + 6) : 10;
+        const direita = icones.length ? Math.round(Math.min(...icones) - 6) : vw - 10;
+        let largura = Math.min(236, direita - esquerda);
+        let left;
+        let top;
+        if (largura >= 150) {
+            left = esquerda + Math.round((direita - esquerda - largura) / 2);
+            top = 80;
+        } else {
+            largura = Math.min(320, vw - 20);
+            left = Math.round((vw - largura) / 2);
+            top = rHud ? Math.round(rHud.bottom + 6) : 78;
+        }
+        painel.style.left = left + 'px';
+        painel.style.top = top + 'px';
+        painel.style.width = largura + 'px';
+        painel.classList.toggle('estreito', largura < 200);
+    }
+
     renderizarAvisoPreparacaoInvasao() {
         if (!this.avisoPreparacaoInvasao) return;
 
+        eldoraEstiloInvasao();
         const painelId = "aviso-preparacao-invasao";
         let painel = document.getElementById(painelId);
         if (!painel) {
             painel = document.createElement("div");
             painel.id = painelId;
-            painel.style.cssText = `
-                position:fixed; top:78px; left:50%; transform:translateX(-50%);
-                z-index:90; width:min(88vw,300px); box-sizing:border-box;
-                padding:8px 12px; border:1px solid #ca8a04; border-radius:9px;
-                background:rgba(2,6,23,.94); color:#f4ead2;
-                font:600 12px Arial,sans-serif; text-align:center;
-                box-shadow:0 3px 10px rgba(0,0,0,.48); pointer-events:none;
-            `;
-            painel.innerHTML = '<div style="color:#facc15;font-weight:900;letter-spacing:.04em">🛡️ A INVASÃO SE APROXIMA</div><div style="margin-top:4px;color:#cbd5e1">Começa em <span id="aviso-invasao-contagem" style="color:#facc15;font-variant-numeric:tabular-nums">10:00</span></div>';
+            painel.className = "inv-painel";
+            painel.setAttribute("role", "status");
+            painel.innerHTML = `
+                <div class="inv-topo">
+                    <div class="inv-titulo">${SVG_INVASAO_ESCUDO}<span>Invasão em</span></div>
+                    <div class="inv-tempo" id="aviso-invasao-contagem">10:00</div>
+                </div>
+                <div class="inv-barra"><i></i></div>
+                <div class="inv-dica">Defenda a Capital!</div>`;
             document.body.appendChild(painel);
         }
 
@@ -116,11 +223,17 @@ class MotorDeInvasao {
             return;
         }
 
-        const minutos = String(Math.floor(restante / 60)).padStart(2, "0");
-        const segundos = String(restante % 60).padStart(2, "0");
+        const total = Math.max(1, this.avisoPreparacaoInvasao.total || 600);
         const contador = painel.querySelector("#aviso-invasao-contagem");
-        if (contador) contador.textContent = `${minutos}:${segundos}`;
+        if (contador) contador.textContent = invasaoFormatarTempo(restante);
+        const barra = painel.querySelector(".inv-barra i");
+        if (barra) barra.style.width = Math.min(100, Math.max(0, (1 - restante / total) * 100)).toFixed(1) + "%";
+        const urgente = restante <= 60;
+        painel.classList.toggle("urgente", urgente);
+        const dica = painel.querySelector(".inv-dica");
+        if (dica) dica.textContent = urgente ? "Corra para os portões!" : "Defenda a Capital!";
         painel.style.display = "block";
+        this.posicionarPainelInvasao(painel);
     }
 
     esconderAvisoPreparacaoInvasao() {
@@ -169,141 +282,107 @@ class MotorDeInvasao {
             return;
         }
 
+        eldoraEstiloInvasao();
         let painel = document.getElementById("painel-frentes-invasao");
 
         if (!painel) {
             painel = document.createElement("div");
             painel.id = "painel-frentes-invasao";
-            painel.style.cssText = `
-                position: fixed;
-                top: 78px;
-                left: 50%;
-                transform: translateX(-50%);
-                z-index: 90;
-                width: min(58vw, 170px);
-                background: rgba(2, 6, 23, .90);
-                border: 1px solid #ca8a04;
-                border-radius: 8px;
-                padding: 4px 5px;
-                color: #e2e8f0;
-                font-family: Arial, sans-serif;
-                box-shadow: 0 3px 8px rgba(0,0,0,.45);
-                backdrop-filter: blur(4px);
-                pointer-events: none;
-            `;
+            painel.className = "inv-painel";
+            painel.setAttribute("role", "status");
             document.body.appendChild(painel);
         }
 
-        if (!dados || !dados.ativo) {
-            painel.style.display = "none";
-            return;
-        }
-
         const frentes = Array.isArray(dados.frentes) ? dados.frentes : [];
-
+        const estados = {
+            aberta: { cor: "#facc15", texto: "Aberta" },
+            em_combate: { cor: "#38bdf8", texto: "Em luta" },
+            defendida: { cor: "#4ade80", texto: "Defendida" },
+            perdida: { cor: "#f87171", texto: "Caiu" }
+        };
+        const umaSo = frentes.length <= 1;
         const frentesHtml = frentes.map(f => {
-            const status = String(f.status || "aberta");
-
-            let cor = "#facc15";
-            let texto = "ABERTA";
-
-            if (status === "em_combate") {
-                cor = "#38bdf8";
-                texto = "LUTA";
-            } else if (status === "defendida") {
-                cor = "#22c55e";
-                texto = "OK";
-            } else if (status === "perdida") {
-                cor = "#ef4444";
-                texto = "CAIU";
-            }
-
-            return `
-                <div style="
-                    display:flex;
-                    align-items:center;
-                    justify-content:space-between;
-                    gap:4px;
-                    background:rgba(15,23,42,.88);
-                    border:1px solid rgba(148,163,184,.18);
-                    border-radius:6px;
-                    padding:3px 5px;
-                    min-height:18px;
-                ">
-                    <span style="
-                        color:#fff;
-                        font-size:10px;
-                        font-weight:800;
-                        white-space:nowrap;
-                        overflow:hidden;
-                        text-overflow:ellipsis;
-                    ">
-                        ${f.nome || f.id || "Frente"}
-                    </span>
-
-                    <span style="
-                        color:${cor};
-                        font-size:8px;
-                        font-weight:900;
-                        white-space:nowrap;
-                    ">
-                        ${texto}
-                    </span>
-                </div>
-            `;
+            const estado = estados[String(f.status || "aberta")] || estados.aberta;
+            const nome = String(f.nome || f.id || "Frente");
+            // Com várias frentes, só o último nome (Sul, Leste...) para caber na linha.
+            const nomeCurto = umaSo ? nome : nome.split(" ").slice(-1)[0];
+            return `<div class="inv-frente" style="--c:${estado.cor}" title="${invasaoEscaparTexto(nome)}: ${estado.texto}">` +
+                `<b></b><span>${invasaoEscaparTexto(nomeCurto)}</span>${umaSo ? ` <em>· ${estado.texto}</em>` : ""}</div>`;
         }).join("");
 
         painel.innerHTML = `
-            <div style="
-                display:flex;
-                justify-content:space-between;
-                align-items:center;
-                gap:5px;
-                margin-bottom:3px;
-                font-family:'Cinzel', Arial, sans-serif;
-                font-size:10px;
-                font-weight:900;
-                color:#facc15;
-                line-height:1;
-            ">
-                <span style="
-                    white-space:nowrap;
-                    overflow:hidden;
-                    text-overflow:ellipsis;
-                ">
-                    🛡️ INVASÃO
-                </span>
-
-                <span style="
-                    color:#facc15;
-                    font-size:10px;
-                    white-space:nowrap;
-                ">
-                    O${dados.onda || "?"}
-                </span>
-
-                <span style="
-                    color:#facc15;
-                    font-size:9px;
-                    white-space:nowrap;
-                ">
-                    ${dados.defendidas || 0}/${dados.total_frentes || frentes.length || 0}
-                </span>
+            <div class="inv-topo">
+                <div class="inv-titulo">${SVG_INVASAO_ESPADAS}<span><span class="inv-rotulo">Invasão · </span>Onda ${invasaoEscaparTexto(dados.onda || "?")}</span></div>
+                <div class="inv-tempo" id="painel-invasao-tempo"></div>
             </div>
+            <div class="inv-frentes">${frentesHtml}</div>`;
 
-            <div style="
-                display:grid;
-                grid-template-columns:1fr;
-                gap:3px;
-                max-height:72px;
-                overflow:hidden;
-            ">
-                ${frentesHtml}
-            </div>
-        `;
-
+        this.atualizarTempoPainelInvasao();
+        if (!this.timerPainelInvasao) {
+            this.timerPainelInvasao = setInterval(() => this.atualizarTempoPainelInvasao(), 1000);
+        }
         painel.style.display = "block";
+        this.posicionarPainelInvasao(painel);
     }
+
+    atualizarTempoPainelInvasao() {
+        const painel = document.getElementById("painel-frentes-invasao");
+        if (!painel || painel.style.display === "none" && !this.statusFrentesInvasao?.ativo) {
+            if (this.timerPainelInvasao) clearInterval(this.timerPainelInvasao);
+            this.timerPainelInvasao = null;
+            return;
+        }
+        const tempo = painel.querySelector("#painel-invasao-tempo");
+        if (!tempo) return;
+        if (!this.fimInvasaoEm) {
+            tempo.textContent = "";
+            return;
+        }
+        const restante = Math.ceil((this.fimInvasaoEm - Date.now()) / 1000);
+        tempo.textContent = invasaoFormatarTempo(restante);
+        painel.classList.toggle("urgente", restante > 0 && restante <= 120);
+    }
+
+    // Faixa grande no centro da tela (início, nova onda, vitória, derrota).
+    mostrarFaixaInvasao(titulo, subtitulo, tema = "perigo") {
+        const chave = `${titulo}|${subtitulo}`;
+        const agora = Date.now();
+        if (this.ultimaFaixaInvasao && this.ultimaFaixaInvasao.chave === chave && agora - this.ultimaFaixaInvasao.em < 6000) return;
+        this.ultimaFaixaInvasao = { chave, em: agora };
+
+        eldoraEstiloInvasao();
+        const temas = {
+            perigo: { cor: "#fca5a5", brilho: "rgba(220,38,38,.85)", vinheta: "rgba(127,29,29,.55)" },
+            onda: { cor: "#fdba74", brilho: "rgba(234,88,12,.8)", vinheta: "rgba(124,45,18,.45)" },
+            vitoria: { cor: "#fde68a", brilho: "rgba(234,179,8,.85)", vinheta: "rgba(161,98,7,.4)" },
+            derrota: { cor: "#f87171", brilho: "rgba(185,28,28,.9)", vinheta: "rgba(69,10,10,.7)" }
+        };
+        const t = temas[tema] || temas.perigo;
+        document.querySelectorAll(".inv-faixa, .inv-vinheta").forEach(el => el.remove());
+
+        const vinheta = document.createElement("div");
+        vinheta.className = "inv-vinheta";
+        vinheta.style.setProperty("--v", t.vinheta);
+
+        const faixa = document.createElement("div");
+        faixa.className = "inv-faixa";
+        faixa.setAttribute("role", "status");
+        faixa.style.setProperty("--cor", t.cor);
+        faixa.style.setProperty("--brilho", t.brilho);
+        const caixa = document.createElement("div");
+        const h = document.createElement("h3");
+        h.textContent = titulo;
+        caixa.appendChild(h);
+        if (subtitulo) {
+            const p = document.createElement("p");
+            p.textContent = subtitulo;
+            caixa.appendChild(p);
+        }
+        faixa.appendChild(caixa);
+        document.body.append(vinheta, faixa);
+        setTimeout(() => { vinheta.remove(); faixa.remove(); }, 3400);
+    }
+
     iniciarEscutas() {
         this.observarTelaDoMapa();
 
@@ -346,6 +425,7 @@ class MotorDeInvasao {
 
         this.socket.on('eventoEncerrado', (dados = {}) => {
             this.ultimoEncerramentoInvasao = dados || {};
+            this.fimInvasaoEm = null;
             this.esconderAvisoPreparacaoInvasao();
 
             const resultado = String(
@@ -384,15 +464,17 @@ class MotorDeInvasao {
         this.socket.on('bossPreparandoAtaque', (dados) => {
             if (!this.estaNaCapital()) return;
             // 1. Desenha a "Área de Perigo" (um círculo vermelho semitransparente) no chão
-            let zonaPerigo = this.scene.add.circle(dados.x, dados.y, dados.raio, 0xff0000, 0.3).setDepth(16);
+            let zonaPerigo = this.scene.add.circle(dados.x, dados.y, dados.raio, 0xdc2626, 0.26)
+                .setStrokeStyle(3, 0xfca5a5, 0.9).setDepth(16);
 
             // Faz o círculo pulsar para assustar o jogador
             this.scene.tweens.add({ targets: zonaPerigo, alpha: 0.6, yoyo: true, repeat: -1, duration: 250 });
 
             // 2. Coloca o nome do golpe flutuando
             let txtGolpe = this.scene.add.text(dados.x, dados.y - dados.raio, dados.nome_ataque, {
-                fontSize: '16px', color: '#ff0000', stroke: '#000', strokeThickness: 5, fontStyle: 'bold'
-            }).setOrigin(0.5).setDepth(200);
+                fontFamily: 'Cinzel, Georgia, serif', fontSize: '15px', color: '#fecaca', stroke: '#450a0a', strokeThickness: 5, fontStyle: 'bold',
+                shadow: { offsetX: 0, offsetY: 0, color: '#dc2626', blur: 10, fill: true }
+            }).setOrigin(0.5).setDepth(200).setResolution(2);
 
             // 3. O Relógio Tiquetaqueia... (2.5 segundos de Cast)
             this.scene.time.delayedCall(dados.tempo_cast, () => {
@@ -438,6 +520,7 @@ class MotorDeInvasao {
 
             if (dados.tempo_restante) {
                 let ondaAtual = dados.onda || (msg.includes('10 MINUTOS') ? 0 : 1);
+                if (Number(ondaAtual) > 0) this.fimInvasaoEm = Date.now() + Number(dados.tempo_restante) * 1000;
                 this.hud.mostrar(ondaAtual, dados.tempo_restante);
             }
 
@@ -478,6 +561,10 @@ class MotorDeInvasao {
                 let ondaMatch = msg.match(/ONDA (\d+)/);
                 let numeroOnda = ondaMatch ? ondaMatch[1] : 1;
                 this.hud.mostrar(numeroOnda);
+                if (ondaMatch && Number(numeroOnda) > 1) {
+                    if (!invasaoReduzMovimento()) this.scene?.cameras?.main?.shake(500, 0.005);
+                    this.mostrarFaixaInvasao(`ONDA ${numeroOnda}`, "Novos inimigos avançam sobre os portões", "onda");
+                }
             }
 
             else if (msg.includes('CAIU') || msg.includes('SUCUMBIU')) {
@@ -490,6 +577,9 @@ class MotorDeInvasao {
 
         this.socket.on('statusInvasaoAtual', (dados) => {
             if (dados.ativo && this.estaNaCapital()) {
+                if (Number(dados.onda) > 0 && dados.tempo_restante) {
+                    this.fimInvasaoEm = Date.now() + Number(dados.tempo_restante) * 1000;
+                }
                 this.hud.mostrar(dados.onda, dados.tempo_restante);
                 if (Number(dados.onda) === 0) {
                     this.mostrarAvisoPreparacaoInvasao(dados.tempo_restante);
@@ -519,8 +609,8 @@ class MotorDeInvasao {
 
                 // 2. Faz o número vermelho voar da sua cabeça!
                 let danoText = this.scene.add.text(this.scene.player.x, this.scene.player.y - 40, `-${dados.dano}`, {
-                    fontSize: '18px', fontFamily: 'Courier', color: '#ff0000', stroke: '#000000', strokeThickness: 4, fontStyle: 'bold'
-                }).setOrigin(0.5).setDepth(200);
+                    fontSize: '17px', fontFamily: 'Cinzel, Georgia, serif', color: '#fca5a5', stroke: '#450a0a', strokeThickness: 5, fontStyle: 'bold'
+                }).setOrigin(0.5).setDepth(200).setResolution(2);
 
                 this.scene.tweens.add({ targets: danoText, y: danoText.y - 40, alpha: 0, duration: 1000, onComplete: () => danoText.destroy() });
 
@@ -545,16 +635,19 @@ class MotorDeInvasao {
                 let pct = Math.max(0, dados.hp / m.max_hp);
                 m.atualizarBarra(pct);
 
-                let danoText = this.scene.add.text(m.sprite.x, m.sprite.y - 40, `-${dados.dano}`, {
-                    fontSize: '16px', fontFamily: 'Courier', color: '#ff0000', stroke: '#000000', strokeThickness: 3, fontStyle: 'bold'
-                }).setOrigin(0.5);
+                let danoText = this.scene.add.text(m.sprite.x + Phaser.Math.Between(-8, 8), m.sprite.y - 40, `-${dados.dano}`, {
+                    fontSize: '16px', fontFamily: 'Cinzel, Georgia, serif', color: '#fff1c2', stroke: '#7c2d12', strokeThickness: 5, fontStyle: 'bold'
+                }).setOrigin(0.5).setDepth(200).setResolution(2).setScale(0.6);
 
-                this.scene.tweens.add({ targets: danoText, y: danoText.y - 30, alpha: 0, duration: 1000, onComplete: () => danoText.destroy() });
+                this.scene.tweens.add({ targets: danoText, scale: 1, duration: 140, ease: 'Back.easeOut' });
+                this.scene.tweens.add({ targets: danoText, y: danoText.y - 30, alpha: 0, duration: 900, delay: 120, onComplete: () => danoText.destroy() });
                 m.sprite.setTint(0xff0000);
                 this.scene.time.delayedCall(150, () => m.sprite.clearTint());
 
                 if (dados.hp <= 0) {
                     m.bgBar.destroy(); m.hpBar.destroy(); m.textoNome.destroy();
+                    if (m.auraFrente) m.auraFrente.destroy();
+                    if (m.sombra) m.sombra.destroy();
                     if (this.scene.anims.exists('anim_explosao')) {
                         m.sprite.play('anim_explosao');
                         m.sprite.on('animationcomplete', () => m.sprite.destroy());
@@ -576,44 +669,12 @@ class MotorDeInvasao {
         });
     }
 
-    // 🎬 EFEITO DE INÍCIO DA INVASÃO (EXTREMO DRAMA)
+    // 🎬 EFEITO DE INÍCIO DA INVASÃO
     tocarCinematicaStart() {
-        this.scene.cameras.main.shake(3000, 0.015);
-
-        // Pisca Preto e Branco
-        this.scene.cameras.main.flash(400, 255, 255, 255);
-        setTimeout(() => this.scene.cameras.main.flash(400, 0, 0, 0), 400);
-
-        // 👇 REDUZIMOS O FONTSIZE PARA 40PX (Era 60px) 👇
-        let txt = this.scene.add.text(this.scene.cameras.main.centerX, this.scene.cameras.main.centerY, "A INVASÃO COMEÇOU", {
-            fontFamily: 'Cinzel, serif',
-            fontSize: '20px',
-            color: '#ffffff',
-            stroke: '#000000',
-            strokeThickness: 8,
-            fontStyle: 'bold',
-            align: 'center',
-            shadow: { offsetX: 0, offsetY: 0, color: '#ff0000', blur: 15, stroke: true, fill: true }
-        }).setOrigin(0.5).setScrollFactor(0).setDepth(20000).setScale(0.01).setAlpha(0);
-
-        this.scene.tweens.add({
-            targets: txt,
-            alpha: 1,
-            scale: 1, // Cresce até o tamanho real (40px)
-            duration: 1200,
-            ease: 'Power2',
-            onComplete: () => {
-                this.scene.tweens.add({
-                    targets: txt,
-                    scale: 1, // 👇 REDUZIMOS A EXPANSÃO PARA 1.8x (Era 4x)
-                    alpha: 0,
-                    duration: 800,
-                    delay: 500,
-                    ease: 'Power3',
-                    onComplete: () => txt.destroy()
-                });
-            }
-        });
+        if (!this.scene || !this.scene.cameras) return;
+        if (!invasaoReduzMovimento()) this.scene.cameras.main.shake(900, 0.006);
+        this.scene.cameras.main.flash(450, 120, 10, 10);
+        this.mostrarFaixaInvasao("A INVASÃO COMEÇOU", "Onda 1 · Defenda os portões da Capital", "perigo");
     }
 
         // 💀 EFEITO DE DERROTA DA INVASÃO
@@ -623,34 +684,15 @@ class MotorDeInvasao {
         }
 
         if (!this.scene || !this.scene.cameras || !this.scene.add) return;
+        // O servidor avisa a derrota por dois eventos; a cena toca uma vez só.
+        if (this.derrotaTocadaEm && Date.now() - this.derrotaTocadaEm < 8000) return;
+        this.derrotaTocadaEm = Date.now();
 
-        this.scene.cameras.main.shake(900, 0.01);
+        if (!invasaoReduzMovimento()) this.scene.cameras.main.shake(700, 0.008);
         this.scene.cameras.main.flash(700, 120, 0, 0);
-
-        let txtDerrota = this.scene.add.text(
-            this.scene.cameras.main.centerX,
-            this.scene.cameras.main.centerY - 80,
-            "DERROTA!\nO Reino sofreu perdas",
-            {
-                fontFamily: 'Cinzel',
-                fontSize: '32px',
-                color: '#ef4444',
-                stroke: '#000',
-                strokeThickness: 8,
-                align: 'center'
-            }
-        ).setOrigin(0.5).setScrollFactor(0).setDepth(20000).setAlpha(0);
-
-        this.scene.tweens.add({
-            targets: txtDerrota,
-            alpha: 1,
-            duration: 900,
-            yoyo: true,
-            hold: 2500,
-            onComplete: () => txtDerrota.destroy()
-        });
+        this.mostrarFaixaInvasao("DERROTA", "A Capital sofreu perdas. Prepare-se para a próxima!", "derrota");
     }
-    
+
     carregarSpriteResultadoInvasao(nomeDoArquivo, x, y, ehBoss = true) {
         if (!nomeDoArquivo) {
             return null;
@@ -728,7 +770,7 @@ class MotorDeInvasao {
             y,
             chave,
             1
-        ).setDepth(15);
+        ).setDepth(this.scene.calcularProfundidadeAtor ? this.scene.calcularProfundidadeAtor({ x, y, originY: 0.5, displayHeight: 64 }) : 15);
 
         // Guarda uma referência real do sprite criado.
         this.reiVitoriaAtual = rei;
@@ -784,7 +826,7 @@ class MotorDeInvasao {
             this.hud.esconder();
         }
 
-        this.scene.cameras.main.flash(2000, 255, 215, 0);
+        this.scene.cameras.main.flash(900, 255, 215, 0);
 
         const titulo = dados.titulo || "VITÓRIA!\nO Reino foi Salvo";
         const falaNpc = dados.fala_npc || "Glória aos Heróis!\nAs recompensas estão no baú!";
@@ -792,31 +834,12 @@ class MotorDeInvasao {
 
         let centroX = this.scene.cameras.main.centerX;
         let centroY = this.scene.cameras.main.centerY;
-        // Posição REAL no mapa, no centro da praça.
-        const reiX = 29 * 32;
-        const reiY = 31 * 32;
+        // Praça do cristal no mapa atual da Capital, logo à frente do cristal.
+        const reiX = 50 * 32 + 16;
+        const reiY = 44 * 32;
 
-        let txtVitoria = this.scene.add.text(
-            centroX,
-            centroY - 130,
-            titulo,
-            {
-                fontFamily: 'Cinzel',
-                fontSize: '40px',
-                color: '#f1c40f',
-                stroke: '#000',
-                strokeThickness: 8,
-                align: 'center'
-            }
-        ).setOrigin(0.5).setScrollFactor(0).setDepth(20000).setAlpha(0);
-
-        this.scene.tweens.add({
-            targets: txtVitoria,
-            alpha: 1,
-            duration: 1200,
-            yoyo: true,
-            hold: 3000
-        });
+        const [linhaTitulo, ...resto] = String(titulo).split("\n");
+        this.mostrarFaixaInvasao(linhaTitulo || "VITÓRIA!", resto.join(" ") || "O Reino foi salvo", "vitoria");
 
         let rei = null;
 
@@ -903,6 +926,38 @@ class MotorDeInvasao {
         return { bg, txt, seta };
     }
 
+    // O monstro surge de uma fumaça sombria (o chefe com um anel maior).
+    animarEntradaMonstroInvasao(sprite, sombra, ehBoss, tamanho) {
+        if (!this.scene || !sprite) return;
+        if (invasaoReduzMovimento()) return;
+        const x = sprite.x;
+        const pesY = sprite.y + tamanho * 0.42;
+        const anel = this.scene.add.ellipse(x, pesY, tamanho * 0.5, tamanho * 0.14, 0x7e22ce, 0.55)
+            .setStrokeStyle(2, 0xd8b4fe, 0.9).setDepth(sprite.depth - 0.01);
+        this.scene.tweens.add({
+            targets: anel, scaleX: ehBoss ? 3.2 : 2.4, scaleY: ehBoss ? 3.2 : 2.4, alpha: 0,
+            duration: ehBoss ? 900 : 650, ease: 'Quad.easeOut', onComplete: () => anel.destroy()
+        });
+        for (let i = 0; i < (ehBoss ? 10 : 5); i++) {
+            const fumaca = this.scene.add.circle(
+                x + Phaser.Math.Between(-tamanho * 0.35, tamanho * 0.35), pesY - Phaser.Math.Between(0, 6),
+                Phaser.Math.Between(3, ehBoss ? 7 : 5), 0x3b0764, 0.75
+            ).setDepth(sprite.depth + 0.01);
+            this.scene.tweens.add({
+                targets: fumaca, y: fumaca.y - Phaser.Math.Between(14, ehBoss ? 44 : 28), alpha: 0, scale: 1.8,
+                duration: Phaser.Math.Between(500, 900), onComplete: () => fumaca.destroy()
+            });
+        }
+        const escalaX = sprite.scaleX;
+        const escalaY = sprite.scaleY;
+        sprite.setAlpha(0).setScale(escalaX * 0.7, escalaY * 0.7);
+        this.scene.tweens.add({ targets: sprite, alpha: 1, scaleX: escalaX, scaleY: escalaY, duration: 420, ease: 'Back.easeOut' });
+        if (sombra) {
+            sombra.setScale(0.3);
+            this.scene.tweens.add({ targets: sombra, scale: 1, duration: 420, ease: 'Quad.easeOut' });
+        }
+    }
+
     removerMonstroInvasao(id) {
         this.monstrosAguardandoTextura.delete(String(id));
         const m = this.monstrosNaTela[id];
@@ -913,6 +968,7 @@ class MotorDeInvasao {
         if (m.textoNome) m.textoNome.destroy();
         if (m.textoFrente) m.textoFrente.destroy();
         if (m.auraFrente) m.auraFrente.destroy();
+        if (m.sombra) m.sombra.destroy();
         if (m.sprite) m.sprite.destroy();
 
         delete this.monstrosNaTela[id];
@@ -1091,6 +1147,16 @@ class MotorDeInvasao {
             }
 
             sprite.setDisplaySize(tamanhoDesejado, tamanhoDesejado);
+            if (typeof this.scene.calcularProfundidadeAtor === "function") {
+                sprite.setDepth(this.scene.calcularProfundidadeAtor(sprite));
+            }
+            const sombra = this.scene.add.ellipse(
+                dados.x, dados.y + tamanhoDesejado * 0.42,
+                tamanhoDesejado * 0.72, Math.max(6, tamanhoDesejado * 0.16),
+                0x0b0612, 0.34
+            ).setDepth(sprite.depth - 0.02);
+            if (auraFrente) auraFrente.setDepth(sprite.depth - 0.03);
+            this.animarEntradaMonstroInvasao(sprite, sombra, dados.is_boss, tamanhoDesejado);
 
             if (dados.is_boss) {
                 sprite.body.setSize(64, 64);
@@ -1139,24 +1205,31 @@ class MotorDeInvasao {
                 dados.y - offsetTextoY,
                 textoLegenda,
                 {
-                    fontSize: dados.is_boss ? "9px" : "8px",
-                    color: dados.is_boss ? "#facc15" : "#f87171",
-                    stroke: "#000",
-                    strokeThickness: 2,
-                    fontFamily: "Arial",
+                    fontSize: dados.is_boss ? "10px" : "9px",
+                    color: dados.is_boss ? "#fde047" : "#fecaca",
+                    stroke: dados.is_boss ? "#422006" : "#450a0a",
+                    strokeThickness: 3,
+                    fontFamily: "Cinzel, Georgia, serif",
                     fontStyle: "bold",
-                    align: "center"
+                    align: "center",
+                    shadow: { offsetX: 0, offsetY: 1, color: "#000", blur: 2, fill: true }
                 }
-            ).setOrigin(0.5).setDepth(30);
+            ).setOrigin(0.5).setDepth(30).setResolution(2);
 
             // Limita largura para não atravessar a tela.
-            textoNome.setWordWrapWidth(dados.is_boss ? 115 : 80);
+            textoNome.setWordWrapWidth(dados.is_boss ? 150 : 110);
             textoNome.setAlign("center");
 
-            let bgBar = this.scene.add.rectangle(dados.x, dados.y - offsetBarraY, 40, 5, 0x000000).setOrigin(0.5).setDepth(30);
-            let hpBar = this.scene.add.rectangle(dados.x - 20, dados.y - offsetBarraY, 40, 5, 0xff0000).setOrigin(0, 0.5).setDepth(30);
+            const larguraBarra = dados.is_boss ? 64 : 40;
+            const alturaBarra = dados.is_boss ? 6 : 4;
+            let bgBar = this.scene.add.rectangle(dados.x, dados.y - offsetBarraY, larguraBarra + 2, alturaBarra + 2, 0x0b0612, 0.92)
+                .setStrokeStyle(1, dados.is_boss ? 0xfacc15 : 0x7f1d1d, 0.95).setOrigin(0.5).setDepth(30);
+            let hpBar = this.scene.add.rectangle(dados.x - larguraBarra / 2, dados.y - offsetBarraY, larguraBarra, alturaBarra, dados.is_boss ? 0xdc2626 : 0xef4444)
+                .setOrigin(0, 0.5).setDepth(30);
 
-            const atualizarBarra = (pct) => { hpBar.width = 40 * Math.max(0, pct); };
+            const atualizarBarra = (pct) => { hpBar.setScale(Math.max(0, Math.min(1, pct)), 1); };
+            // O nome fica logo acima da barra e cresce para cima se quebrar a linha.
+            textoNome.setOrigin(0.5, 1).setY(dados.y - offsetBarraY - alturaBarra / 2 - 3);
             atualizarBarra(dados.hp / dados.max_hp);
 
             sprite.setInteractive();
@@ -1204,6 +1277,7 @@ class MotorDeInvasao {
                 bgBar,
                 hpBar,
                 auraFrente,
+                sombra,
                 atualizarBarra,
                 max_hp: dados.max_hp,
                 frente_id: dados.frente_id,

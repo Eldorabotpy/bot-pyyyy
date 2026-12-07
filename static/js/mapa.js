@@ -5792,6 +5792,44 @@ class MapaScene extends Phaser.Scene {
         }, 500);
     } 
 
+    // Lápide apoiada nos pés do herói (mesma base da sombra de contato), com
+    // uma queda curta e poeira. Também usada para a lápide de outros jogadores.
+    criarLapideNoChao(x, pesY, profundidade) {
+        const reduz = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        const base = pesY + 3; // a grama da arte cobre a linha da sombra
+        const prof = Number.isFinite(profundidade) ? profundidade : 14;
+        const sombra = this.add.ellipse(x, pesY + 1, 34, 8, 0x151a12, 0.32).setDepth(prof - 0.02);
+        const tumulo = this.add.sprite(x, base, 'img_lapide')
+            .setOrigin(0.5, 1)
+            .setDisplaySize(28, 48)
+            .setDepth(prof);
+        tumulo.once('destroy', () => { if (sombra.active) sombra.destroy(); });
+
+        if (!reduz) {
+            tumulo.y = base - 34;
+            tumulo.setAlpha(0);
+            sombra.setScale(0.4).setAlpha(0);
+            this.tweens.add({ targets: tumulo, y: base, alpha: 1, duration: 380, ease: 'Bounce.easeOut' });
+            this.tweens.add({ targets: sombra, scale: 1, alpha: 0.32, duration: 380, ease: 'Quad.easeOut' });
+            this.time.delayedCall(230, () => {
+                if (!tumulo.active) return;
+                for (let i = 0; i < 6; i++) {
+                    const lado = i < 3 ? -1 : 1;
+                    const poeira = this.add.circle(x + lado * Phaser.Math.Between(4, 12), pesY, Phaser.Math.Between(2, 3), 0xd6d3c4, 0.7)
+                        .setDepth(prof + 0.01);
+                    this.tweens.add({
+                        targets: poeira,
+                        x: poeira.x + lado * Phaser.Math.Between(10, 20),
+                        y: poeira.y - Phaser.Math.Between(3, 9),
+                        alpha: 0, scale: 0.4, duration: 450,
+                        onComplete: () => poeira.destroy()
+                    });
+                }
+            });
+        }
+        return tumulo;
+    }
+
     iniciarFuneralNoLocal() {
         // 🛡️ TRAVA DE SEGURANÇA: Impede que a função rode se o jogador já estiver morto
         if (!this.player || this.isDead) return;
@@ -5809,11 +5847,19 @@ class MapaScene extends Phaser.Scene {
             this.player.body.setEnable(false); // Desativa a física para não ser empurrado por mobs
         }
 
+        // Base dos pés (a mesma da sombra de contato): a lápide fica apoiada no chão.
+        const alturaVisualMorte = Number(this.player.displayHeight) || 48;
+        const origemYMorte = Number.isFinite(this.player.originY) ? this.player.originY : 0.5;
+        const pesY = Math.round(Number.isFinite(this.player.body?.bottom)
+            ? this.player.body.bottom
+            : this.player.y + alturaVisualMorte * (1 - origemYMorte));
+
         // 📢 MULTIPLAYER: Avisa o servidor para mostrar a lápide aos outros jogadores
         if (typeof socket !== 'undefined' && socket) {
-            socket.emit('jogador_morreu', { 
-                x: Math.round(this.player.x), 
-                y: Math.round(this.player.y), 
+            socket.emit('jogador_morreu', {
+                x: Math.round(this.player.x),
+                y: Math.round(this.player.y),
+                pesY,
                 nome: localStorage.getItem("jogadorEldoraNome") || "Um herói"
             });
         }
@@ -5821,25 +5867,24 @@ class MapaScene extends Phaser.Scene {
         // Configurações visuais locais
         this.player.setVisible(false);
         if (this.playerNameText) this.playerNameText.setVisible(false);
+        // A sombra de contato ficava sozinha abaixo da lápide (parecia flutuar).
+        if (this.sombraPersonagem?.active) this.sombraPersonagem.setVisible(false);
         this.cameras.main.stopFollow(); // Câmera trava no local da morte
 
-        // Cria a lápide localmente para o jogador
-        let tumulo = this.add.sprite(this.player.x, this.player.y, 'img_lapide')
-            .setOrigin(0.5, 1)
-            .setDepth(5) 
-            .setDisplaySize(28, 48);
-        
+        // Cria a lápide localmente, apoiada nos pés do herói
+        let tumulo = this.criarLapideNoChao(this.player.x, pesY, this.player.depth);
+
         // Texto do cronômetro de ressurreição
         let tempoRestante = 10;
-        let tempoTxt = this.add.text(this.player.x, this.player.y - 60, tempoRestante + "s", {
+        let tempoTxt = this.add.text(this.player.x, pesY - 62, tempoRestante + "s", {
             fontFamily: 'Cinzel, Arial', 
             fontSize: '18px', 
             color: '#ef4444', 
             stroke: '#000', 
             strokeThickness: 5, 
             fontStyle: 'bold'
-        }).setOrigin(0.5).setDepth(this.player.depth + 1);
-        
+        }).setOrigin(0.5).setDepth(Math.max(30, this.player.depth + 1));
+
         // Evento de contagem regressiva
         this.time.addEvent({
             delay: 1000,

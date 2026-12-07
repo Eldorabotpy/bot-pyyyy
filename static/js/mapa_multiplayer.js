@@ -580,10 +580,11 @@ class MotorMultiplayer {
         });
 
         // Adicione dentro do método iniciarEscutas() da classe MotorMultiplayer
-        this.socket.on('mostrar_lapide_global', (dados) => {
+        const mostrarLapideRemota = (dados) => {
+            if (!dados || !this.scene?.outrosJogadores) return;
             this.scene.outrosJogadores.getChildren().forEach((outro) => {
                 if (outro.nomeTexto && outro.nomeTexto.text === dados.nome) {
-                    
+
                     // Se já houver uma lápide ativa, destrói antes de criar outra
                     if (outro.lapideAtiva) {
                         outro.lapideAtiva.destroy();
@@ -593,14 +594,24 @@ class MotorMultiplayer {
                     outro.setVisible(false);
                     outro.nomeTexto.setVisible(false);
 
-                    // Cria a lápide e a atrela ao objeto do jogador
-                    outro.lapideAtiva = this.scene.add.sprite(dados.x, dados.y, 'img_lapide')
-                        .setOrigin(0.5, 1)
-                        .setDisplaySize(28, 48)
-                        .setDepth(5);
+                    // Lápide apoiada nos pés (pesY vem do jogador; senão, estima pela cartela 128 px).
+                    const alturaOutro = Number(outro.displayHeight) || 48;
+                    const pesY = Number.isFinite(Number(dados.pesY))
+                        ? Number(dados.pesY)
+                        : Number(dados.y) + alturaOutro * 0.4375;
+                    if (typeof this.scene.criarLapideNoChao === 'function') {
+                        outro.lapideAtiva = this.scene.criarLapideNoChao(Number(dados.x), pesY, outro.depth);
+                    } else {
+                        outro.lapideAtiva = this.scene.add.sprite(dados.x, pesY + 3, 'img_lapide')
+                            .setOrigin(0.5, 1)
+                            .setDisplaySize(28, 48)
+                            .setDepth(outro.depth || 14);
+                    }
                 }
             });
-        });
+        };
+        this.socket.on('mostrar_lapide_global', mostrarLapideRemota);
+        this.socket.on('mostrarLapide', mostrarLapideRemota);
 
         // 🛡️ O ESCUDO DE CONEXÃO: Impede que o Socket peça o histórico duas vezes no F5
         const chamarConexaoSegura = () => {
