@@ -79,41 +79,102 @@ class MapaScene extends Phaser.Scene {
         // Posição marcada no Tiled para a Fenda Sombria (tile 47,34).
         const x = 1510;
         const y = 1093;
-        const portal = this.add.container(x, y).setDepth(y + 8);
+        const portal = this.add.container(x, y);
         portal.eventId = String(event.id);
+        // Profundidade pela base do portal, na mesma escala dos personagens:
+        // caixas de texto e balões (profundidade 50/100) ficam sempre por cima.
+        const profundidadePortal = typeof this.calcularProfundidadeAtor === 'function'
+            ? this.calcularProfundidadeAtor({ x, y: y + 40, originY: 1, displayHeight: 0 })
+            : 14;
+        portal.setDepth(profundidadePortal);
+        const reduz = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-        const glow = this.add.ellipse(0, 0, 94, 112, 0x7e22ce, 0.16);
-        const outer = this.add.ellipse(0, 0, 58, 84, 0x160a2b, 0.94).setStrokeStyle(4, 0xa855f7, 0.95);
-        const inner = this.add.ellipse(0, 0, 42, 68, 0x9333ea, 0.42).setStrokeStyle(2, 0xe9d5ff, 0.8);
-        const core = this.add.ellipse(0, 0, 25, 56, 0xd8b4fe, 0.34);
+        // Textura do redemoinho (desenhada uma vez por jogo).
+        if (!this.textures.exists('fenda_sombria_vortice')) {
+            const tam = 128;
+            const tex = this.textures.createCanvas('fenda_sombria_vortice', tam, tam);
+            const ctx = tex.getContext();
+            const c = tam / 2;
+            const fundo = ctx.createRadialGradient(c, c, 2, c, c, c);
+            fundo.addColorStop(0, 'rgba(250,232,255,1)');
+            fundo.addColorStop(0.18, 'rgba(216,180,254,.95)');
+            fundo.addColorStop(0.45, 'rgba(126,34,206,.92)');
+            fundo.addColorStop(0.8, 'rgba(46,16,101,.95)');
+            fundo.addColorStop(1, 'rgba(20,6,40,0)');
+            ctx.fillStyle = fundo;
+            ctx.beginPath(); ctx.arc(c, c, c, 0, Math.PI * 2); ctx.fill();
+            // Braços em espiral.
+            ctx.lineCap = 'round';
+            for (let braco = 0; braco < 4; braco++) {
+                const inicio = braco * Math.PI / 2;
+                ctx.beginPath();
+                for (let t = 0; t <= 1; t += 0.02) {
+                    const ang = inicio + t * Math.PI * 2.1;
+                    const raio = 6 + t * (c - 10);
+                    const px = c + Math.cos(ang) * raio;
+                    const py = c + Math.sin(ang) * raio;
+                    if (t === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                }
+                ctx.strokeStyle = braco % 2 ? 'rgba(240,171,252,.55)' : 'rgba(233,213,255,.75)';
+                ctx.lineWidth = braco % 2 ? 3 : 4.5;
+                ctx.stroke();
+            }
+            tex.refresh();
+        }
+
+        const sombraChao = this.add.ellipse(0, 44, 70, 14, 0x0b0612, 0.45);
+        const glow = this.add.ellipse(0, 0, 96, 116, 0x7e22ce, 0.18);
+        // O redemoinho gira dentro de um recipiente achatado: o oval fica de pé.
+        const oval = this.add.container(0, 0).setScale(0.6, 1);
+        const vortice = this.add.image(0, 0, 'fenda_sombria_vortice').setDisplaySize(86, 86);
+        const vortice2 = this.add.image(0, 0, 'fenda_sombria_vortice').setDisplaySize(64, 64).setAlpha(0.5).setFlipX(true);
+        oval.add([vortice, vortice2]);
+        const moldura = this.add.graphics();
+        moldura.lineStyle(7, 0x1e0b36, 1).strokeEllipse(0, 0, 58, 90);
+        moldura.lineStyle(3, 0xa855f7, 0.95).strokeEllipse(0, 0, 54, 86);
+        moldura.lineStyle(1.5, 0xf5d0fe, 0.7).strokeEllipse(0, 0, 48, 80);
+        // Pedras escuras na base do portal.
+        moldura.fillStyle(0x2a1a3d, 1);
+        moldura.fillRoundedRect(-24, 36, 14, 9, 3);
+        moldura.fillRoundedRect(-7, 39, 15, 8, 3);
+        moldura.fillRoundedRect(10, 36, 14, 9, 3);
+        moldura.fillStyle(0x7c3aed, 0.8);
+        moldura.fillCircle(-17, 38, 1.6);
+        moldura.fillCircle(17, 38, 1.6);
         // Nome acima do portal (embaixo ele encostava no nome do Alquimista Paracelso).
-        const label = this.add.text(0, -64, 'FENDA SOMBRIA', {
+        const label = this.add.text(0, -60, 'FENDA SOMBRIA', {
             fontFamily: 'Cinzel, Georgia, serif', fontSize: '11px', fontStyle: 'bold',
             color: '#f3e8ff', stroke: '#160a2b', strokeThickness: 4,
-            backgroundColor: 'rgba(22, 10, 43, 0.72)', padding: { x: 5, y: 2 },
-        }).setOrigin(0.5);
-        portal.add([glow, outer, inner, core, label]);
-        portal.setSize(76, 96).setInteractive({ useHandCursor: true });
+            backgroundColor: 'rgba(22, 10, 43, 0.78)', padding: { x: 6, y: 2 },
+        }).setOrigin(0.5).setResolution(2);
+        portal.add([sombraChao, glow, oval, moldura, label]);
+        portal.setSize(76, 100).setInteractive({ useHandCursor: true });
         portal.on('pointerdown', () => {
             if (typeof window.abrirEventosEldora === 'function') window.abrirEventosEldora();
         });
         portal.on('pointerover', () => this.game.canvas.style.cursor = 'pointer');
         portal.on('pointerout', () => this.game.canvas.style.cursor = 'default');
 
-        this.tweens.add({ targets: glow, alpha: 0.38, scaleX: 1.18, scaleY: 1.12, duration: 950, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        this.tweens.add({ targets: inner, scaleX: 0.88, scaleY: 1.06, duration: 1250, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        this.tweens.add({ targets: core, alpha: 0.72, scaleX: 1.3, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: glow, alpha: 0.4, scaleX: 1.16, scaleY: 1.1, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        if (!reduz) {
+            this.tweens.add({ targets: vortice, angle: -360, duration: 5200, repeat: -1 });
+            this.tweens.add({ targets: vortice2, angle: 360, duration: 3600, repeat: -1 });
+            this.tweens.add({ targets: label, y: -63, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        }
         this.portalSombrio = portal;
         this.portalSombrioEvent = event;
         this.portalSombrioTimer = this.time.addEvent({
-            delay: 420, loop: true,
+            delay: reduz ? 1200 : 380, loop: true,
             callback: () => {
                 if (!this.portalSombrio?.active) return;
-                const particle = this.add.circle(x + Phaser.Math.Between(-24, 24), y + Phaser.Math.Between(20, 44), Phaser.Math.Between(1, 3), 0xd8b4fe, 0.9).setDepth(y + 10);
+                // Faíscas puxadas para o centro do redemoinho.
+                const ang = Math.random() * Math.PI * 2;
+                const px = x + Math.cos(ang) * Phaser.Math.Between(34, 48);
+                const py = y + Math.sin(ang) * Phaser.Math.Between(46, 60);
+                const particle = this.add.circle(px, py, Phaser.Math.Between(1, 3), 0xe9d5ff, 0.95).setDepth(profundidadePortal + 0.01);
                 this.tweens.add({
-                    targets: particle, y: particle.y - Phaser.Math.Between(28, 56),
-                    x: particle.x + Phaser.Math.Between(-18, 18), alpha: 0, scale: 0.2,
-                    duration: Phaser.Math.Between(700, 1100), onComplete: () => particle.destroy(),
+                    targets: particle, x, y, alpha: 0.1, scale: 0.3,
+                    duration: Phaser.Math.Between(650, 1000), ease: 'Quad.easeIn', onComplete: () => particle.destroy(),
                 });
             },
         });
