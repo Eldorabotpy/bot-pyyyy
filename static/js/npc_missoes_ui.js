@@ -809,6 +809,7 @@ class MotorDeMissoesNPC {
         const data = await res.json();
         
         if (data.success) {
+            if (data.message) window.alertaEldora?.('Arquimaga Selene', data.message, 'sucesso');
             if (typeof window.animarDespertarClasse === 'function') {
                 window.animarDespertarClasse(nomeClasseTexto, () => {
                     if (typeof window.carregarMeuPerfil === 'function') window.carregarMeuPerfil();

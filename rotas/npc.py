@@ -157,15 +157,30 @@ def npc_despertar_classe():
         
     # 1. Muda a classe do jogador no banco
     # 2. Marca a q4_selene_classe como resgatada
-    users_collection.update_one(
-        {"_id": ObjectId(user_id)},
-        {
-            "$set": {
-                "class": nova_classe,
-                "class_key": nova_classe,
-                f"quests.{quest_id}.status": "resgatada"
-            }
+    # 3. Entrega o prêmio do despertar (ouro e poções), uma única vez,
+    #    junto com a troca de classe.
+    from modules.missoes import QUESTS_DATA, inventario_com_itens
+    premio = (QUESTS_DATA.get(quest_id, {}) or {}).get("recompensas", {}) or {}
+    atualizacao = {
+        "$set": {
+            "class": nova_classe,
+            "class_key": nova_classe,
+            f"quests.{quest_id}.status": "resgatada",
+            "inventory": inventario_com_itens(player.get("inventory") or {}, premio.get("itens", {})),
         }
+    }
+    ouro = int(premio.get("gold", 0) or 0)
+    if ouro > 0:
+        atualizacao["$inc"] = {"gold": ouro}
+    resultado = users_collection.update_one(
+        {"_id": ObjectId(user_id), f"quests.{quest_id}.status": {"$ne": "resgatada"}},
+        atualizacao
     )
+    if not resultado.modified_count:
+        return jsonify({"success": False, "error": "Seu despertar de classe já foi concluído."}), 409
     
-    return jsonify({"success": True, "message": f"Você despertou como {nova_classe.capitalize()}!"})
+    return jsonify({
+        "success": True,
+        "message": f"Você despertou como {nova_classe.capitalize()}! Selene entrega {ouro} de ouro e poções de cura para o caminho.",
+        "recompensas_entregues": premio,
+    })
