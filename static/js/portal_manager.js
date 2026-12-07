@@ -32,44 +32,57 @@ class PortalManager {
             capital_eldora: {
                 nome: 'Capital de Eldora',
                 icone: '🏰',
-                descricao: 'Coração do Reino'
+                descricao: 'Coração do Reino',
+                imagem: 'https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/portal/capital_eldora.jpg'
             },
 
             pradaria_inicial: {
                 nome: 'Pradaria Inicial',
                 icone: '🌿',
-                descricao: 'Campos verdes de Eldora'
+                descricao: 'Campos verdes de Eldora',
+                niveis: [1, 5],
+                imagem: 'https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/portal/pradaria_inicial.jpg'
             },
 
             floresta_sombria: {
                 nome: 'Floresta Sombria',
                 icone: '🌲',
-                descricao: 'Terras tomadas pelas sombras'
+                descricao: 'Terras tomadas pelas sombras',
+                niveis: [5, 10],
+                imagem: 'https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/portal/floresta_sombria.jpg'
             },
 
             pedreira_granito: {
                 nome: 'Pedreira de Granito',
                 icone: '⛏️',
-                descricao: 'Minas e rochas ancestrais'
+                descricao: 'Minas e rochas ancestrais',
+                niveis: [15, 25],
+                imagem: 'https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/portal/pedreira_granito.jpg'
             },
 
             campos_linho: {
                 nome: 'Campos de Linho',
                 icone: '🌾',
-                descricao: 'Campos de linho e trilhas rurais'
+                descricao: 'Campos de linho e trilhas rurais',
+                niveis: [25, 35],
+                imagem: 'https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/portal/campos_linho.jpg'
             },
 
             pico_grifo: {
                 nome: 'Pico do Grifo',
                 icone: '🦅',
-                descricao: 'Picos altos dos grifos'
+                descricao: 'Picos altos dos grifos',
+                niveis: [35, 45],
+                imagem: 'https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/portal/pico_grifo.jpg'
             },
 
             // Chega sempre ao andar 1 (acampamento dos mineiros).
             mina_ferro: {
                 nome: 'Mina de Ferro',
                 icone: '⛏️',
-                descricao: 'Túneis de ferro abandonados'
+                descricao: 'Túneis de ferro abandonados',
+                niveis: [45, 55],
+                imagem: 'https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/portal/mina_ferro.jpg'
             }
 
         };
@@ -596,6 +609,10 @@ class PortalManager {
 
                     icone: dados.icone,
 
+                    niveis: dados.niveis || null,
+
+                    imagem: dados.imagem || null,
+
                     descricao:
                         dados.descricao,
 
@@ -603,6 +620,11 @@ class PortalManager {
                     exigePasse: true
 
                 })
+            )
+            .sort(
+                (a, b) =>
+                    (a.niveis ? a.niveis[0] : 0) -
+                    (b.niveis ? b.niveis[0] : 0)
             );
 
         }
@@ -632,6 +654,9 @@ class PortalManager {
 
                 icone:
                     capital.icone,
+
+                imagem:
+                    capital.imagem,
 
                 descricao:
                     'Retorno livre ao Reino',
@@ -1478,6 +1503,203 @@ class PortalManager {
             
                 }
 
+            
+
+                /* =====================================================
+                   ✨ MENU MELHORADO: MINIATURAS, NÍVEIS, ROLAGEM
+                   ===================================================== */
+
+                #eldora-portal-overlay {
+                    animation: eldoraPortalFundo 0.18s ease-out;
+                }
+
+                #eldora-portal-panel {
+                    width: min(340px, calc(100vw - 28px));
+                    max-height: min(600px, calc(100vh - 36px));
+                    display: flex;
+                    flex-direction: column;
+                    overflow: hidden;
+                    animation: eldoraPortalAbrir 0.24s cubic-bezier(.2, .9, .3, 1.15);
+                }
+
+                .eldora-portal-header,
+                .eldora-portal-local,
+                .eldora-portal-rodape {
+                    flex: 0 0 auto;
+                }
+
+                .eldora-portal-destinos {
+                    flex: 1 1 auto;
+                    min-height: 0;
+                    overflow-y: auto;
+                    overflow-x: hidden;
+                    overscroll-behavior: contain;
+                    -webkit-overflow-scrolling: touch;
+                    touch-action: pan-y;
+                    padding: 1px 2px 3px;
+                    scrollbar-width: thin;
+                    scrollbar-color: #775f25 #0b1421;
+                }
+
+                .eldora-portal-destino {
+                    min-height: 62px;
+                    grid-template-columns: 48px minmax(0, 1fr) 24px;
+                    gap: 9px;
+                    padding: 6px 8px 6px 6px;
+                    flex: 0 0 auto;
+                    animation: eldoraPortalCard 0.28s ease-out both;
+                }
+
+                .eldora-portal-destino:nth-child(2) { animation-delay: 0.03s; }
+                .eldora-portal-destino:nth-child(3) { animation-delay: 0.06s; }
+                .eldora-portal-destino:nth-child(4) { animation-delay: 0.09s; }
+                .eldora-portal-destino:nth-child(5) { animation-delay: 0.12s; }
+                .eldora-portal-destino:nth-child(n+6) { animation-delay: 0.15s; }
+
+                .eldora-portal-destino.recomendado {
+                    border-color: rgba(242, 198, 63, 0.95);
+                    box-shadow:
+                        0 0 12px rgba(242, 198, 63, 0.16),
+                        inset 3px 0 0 rgba(242, 198, 63, 0.85);
+                }
+
+                .eldora-portal-icone {
+                    position: relative;
+                    width: 48px;
+                    height: 48px;
+                    overflow: hidden;
+                    border-radius: 8px;
+                    border-color: rgba(208, 166, 52, 0.45);
+                }
+
+                .eldora-portal-icone.com-imagem img {
+                    position: absolute;
+                    inset: 0;
+                    width: 100%;
+                    height: 100%;
+                    object-fit: cover;
+                }
+
+                .eldora-portal-icone.com-imagem::after {
+                    content: '';
+                    position: absolute;
+                    inset: 0;
+                    background: linear-gradient(180deg, transparent 45%, rgba(4, 10, 20, 0.75));
+                }
+
+                .eldora-portal-emoji {
+                    position: absolute;
+                    right: 2px;
+                    bottom: 1px;
+                    z-index: 1;
+                    font-size: 13px;
+                    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9));
+                }
+
+                .eldora-portal-nome {
+                    font-size: 11px;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+
+                .eldora-portal-meta {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 4px;
+                    margin-top: 4px;
+                }
+
+                .eldora-portal-nivel,
+                .eldora-portal-recomendado {
+                    display: inline-flex;
+                    align-items: center;
+                    padding: 1px 6px;
+                    border-radius: 8px;
+                    font-size: 8px;
+                    font-weight: 800;
+                    line-height: 13px;
+                    white-space: nowrap;
+                    border: 1px solid transparent;
+                }
+
+                .eldora-portal-nivel.nivel-ok {
+                    color: #86efac;
+                    background: rgba(22, 101, 52, 0.30);
+                    border-color: rgba(74, 222, 128, 0.40);
+                }
+
+                .eldora-portal-nivel.nivel-alto {
+                    color: #fde68a;
+                    background: rgba(133, 77, 14, 0.30);
+                    border-color: rgba(250, 204, 21, 0.40);
+                }
+
+                .eldora-portal-nivel.nivel-perigo {
+                    color: #fca5a5;
+                    background: rgba(127, 29, 29, 0.34);
+                    border-color: rgba(248, 113, 113, 0.42);
+                }
+
+                .eldora-portal-nivel.nivel-baixo,
+                .eldora-portal-nivel.nivel-neutro {
+                    color: #a8b5c7;
+                    background: rgba(51, 65, 85, 0.30);
+                    border-color: rgba(148, 163, 184, 0.25);
+                }
+
+                .eldora-portal-recomendado {
+                    color: #1a1204;
+                    background: linear-gradient(180deg, #f6d77a, #d0a634);
+                    border-color: rgba(255, 233, 160, 0.7);
+                }
+
+                #eldora-portal-flash {
+                    position: fixed;
+                    inset: 0;
+                    z-index: 2147483001;
+                    pointer-events: none;
+                    background:
+                        radial-gradient(circle at 50% 50%,
+                            rgba(235, 248, 255, 0.95) 0%,
+                            rgba(90, 175, 255, 0.75) 28%,
+                            rgba(30, 64, 175, 0.35) 60%,
+                            transparent 85%);
+                    opacity: 0;
+                    animation: eldoraPortalFlash 0.5s ease-out forwards;
+                }
+
+                @keyframes eldoraPortalFundo {
+                    from { opacity: 0; }
+                    to { opacity: 1; }
+                }
+
+                @keyframes eldoraPortalAbrir {
+                    from { opacity: 0; transform: scale(0.92); }
+                    to { opacity: 1; transform: scale(1); }
+                }
+
+                @keyframes eldoraPortalCard {
+                    from { opacity: 0; }
+                    to { opacity: 1; }
+                }
+
+                @keyframes eldoraPortalFlash {
+                    0% { opacity: 0; transform: scale(0.6); }
+                    35% { opacity: 1; transform: scale(1); }
+                    100% { opacity: 0; transform: scale(1.25); }
+                }
+
+                @media (prefers-reduced-motion: reduce) {
+                    #eldora-portal-overlay,
+                    #eldora-portal-panel,
+                    .eldora-portal-destino,
+                    .eldora-portal-runa,
+                    #eldora-portal-flash {
+                        animation: none !important;
+                    }
+                }
+
             `;
 
 
@@ -1621,6 +1843,15 @@ class PortalManager {
             'eldora-portal-destinos';
 
 
+        const nivelJogador =
+            this.obterNivelJogadorPortal();
+
+        const regiaoRecomendada =
+            this.escolherRecomendadoPortal(
+                destinos,
+                nivelJogador
+            );
+
         destinos.forEach(
             destino => {
 
@@ -1655,8 +1886,32 @@ class PortalManager {
                 icone.className =
                     'eldora-portal-icone';
 
-                icone.textContent =
-                    destino.icone;
+                if (destino.imagem) {
+
+                    // Miniatura da região; se não carregar, volta ao emoji.
+                    icone.classList.add('com-imagem');
+
+                    const miniatura = document.createElement('img');
+                    miniatura.alt = '';
+                    miniatura.decoding = 'async';
+                    miniatura.src = destino.imagem;
+                    miniatura.addEventListener('error', () => {
+                        miniatura.remove();
+                        icone.classList.remove('com-imagem');
+                    });
+
+                    const emoji = document.createElement('span');
+                    emoji.className = 'eldora-portal-emoji';
+                    emoji.textContent = destino.icone;
+
+                    icone.appendChild(miniatura);
+                    icone.appendChild(emoji);
+
+                } else {
+
+                    icone.textContent =
+                        destino.icone;
+                }
 
 
                 const textos =
@@ -1691,6 +1946,33 @@ class PortalManager {
                     descricao
                 );
 
+                if (destino.niveis) {
+
+                    const meta = document.createElement('div');
+                    meta.className = 'eldora-portal-meta';
+
+                    const faixa = this.classificarNivelPortal(
+                        destino.niveis,
+                        nivelJogador
+                    );
+
+                    const nivel = document.createElement('span');
+                    nivel.className = `eldora-portal-nivel ${faixa.classe}`;
+                    nivel.textContent = `Nv ${destino.niveis[0]}–${destino.niveis[1]}`;
+                    nivel.title = faixa.dica;
+                    meta.appendChild(nivel);
+
+                    if (destino.regiao === regiaoRecomendada) {
+                        botao.classList.add('recomendado');
+                        const tag = document.createElement('span');
+                        tag.className = 'eldora-portal-recomendado';
+                        tag.textContent = '★ Recomendado';
+                        meta.appendChild(tag);
+                    }
+
+                    textos.appendChild(meta);
+                }
+
 
                 const status =
                     document.createElement('div');
@@ -1718,7 +2000,7 @@ class PortalManager {
 
 
                 botao.addEventListener(
-                    'pointerdown',
+                    'click',
                     event => {
 
                         event.preventDefault();
@@ -1813,6 +2095,15 @@ class PortalManager {
             overlay
         );
 
+        // Deixa o destino recomendado à vista quando a lista rola.
+        const cardRecomendado = lista.querySelector('.recomendado');
+        if (cardRecomendado && lista.scrollHeight > lista.clientHeight) {
+            lista.scrollTop = Math.max(
+                0,
+                cardRecomendado.offsetTop - lista.offsetTop - lista.clientHeight / 2 + cardRecomendado.offsetHeight / 2
+            );
+        }
+
 
         this.menuPortal =
             overlay;
@@ -1823,6 +2114,92 @@ class PortalManager {
     // ============================================================
     // 🌍 DESTINO SELECIONADO
     // ============================================================
+
+    // ============================================================
+    // 📊 NÍVEL DO JOGADOR E RECOMENDAÇÃO (só exibição)
+    // ============================================================
+
+    obterNivelJogadorPortal() {
+
+        const perfil = window.perfilDadosGlobais || {};
+        const nivel = Number(perfil.level ?? perfil.nivel);
+
+        return Number.isFinite(nivel) && nivel > 0 ? nivel : null;
+    }
+
+
+    classificarNivelPortal(niveis, nivelJogador) {
+
+        if (!niveis || nivelJogador === null) {
+            return { classe: 'nivel-neutro', dica: 'Faixa de nível dos monstros' };
+        }
+
+        const [minimo, maximo] = niveis;
+
+        if (nivelJogador < minimo) {
+            return minimo - nivelJogador <= 5
+                ? { classe: 'nivel-alto', dica: 'Um pouco acima do seu nível' }
+                : { classe: 'nivel-perigo', dica: 'Muito acima do seu nível' };
+        }
+
+        if (nivelJogador > maximo) {
+            return { classe: 'nivel-baixo', dica: 'Abaixo do seu nível' };
+        }
+
+        return { classe: 'nivel-ok', dica: 'Ideal para o seu nível' };
+    }
+
+
+    escolherRecomendadoPortal(destinos, nivelJogador) {
+
+        const comNivel = destinos.filter(destino => destino.niveis);
+
+        if (!comNivel.length || nivelJogador === null) {
+            return null;
+        }
+
+        // Prefere a região mais avançada que ainda cabe no nível do jogador.
+        const naFaixa = comNivel.filter(destino =>
+            nivelJogador >= destino.niveis[0] &&
+            nivelJogador <= destino.niveis[1]
+        );
+
+        const candidatas = naFaixa.length
+            ? naFaixa
+            : comNivel.filter(destino => destino.niveis[0] <= nivelJogador);
+
+        if (!candidatas.length) {
+            return comNivel[0].regiao;
+        }
+
+        return candidatas.reduce((melhor, destino) =>
+            destino.niveis[0] > melhor.niveis[0] ? destino : melhor
+        ).regiao;
+    }
+
+
+    // ============================================================
+    // ✨ CLARÃO DO PORTAL AO VIAJAR
+    // ============================================================
+
+    mostrarFlashPortal(aoTerminar) {
+
+        const reduzirMovimento =
+            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+        if (reduzirMovimento) {
+            aoTerminar();
+            return;
+        }
+
+        const flash = document.createElement('div');
+        flash.id = 'eldora-portal-flash';
+        document.body.appendChild(flash);
+
+        setTimeout(aoTerminar, 200);
+        setTimeout(() => flash.remove(), 520);
+    }
+
 
     selecionarDestinoPortal(
         destino
@@ -1844,12 +2221,20 @@ class PortalManager {
         }
 
 
+        if (this.viajandoPeloPortal) {
+            return;
+        }
+
+        this.viajandoPeloPortal = true;
+
         this.fecharMenuPortal();
 
-
-        this.viajarPortal(
-            destino
-        );
+        this.mostrarFlashPortal(() => {
+            this.viajandoPeloPortal = false;
+            this.viajarPortal(
+                destino
+            );
+        });
 
     }
 
