@@ -1883,10 +1883,11 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
             if (turnoInfo.vitoria || turnoInfo.derrota) {
                 if (turnoInfo.vitoria) {
                     if (musicaDeFundoAtual) musicaDeFundoAtual.pause(); 
-                    elemSpriteMob.style.opacity = "0";
+                    db.morteMonstroAnimada = true;
+                    animarMorteMonstro();
                     if (window.AudioManager) window.AudioManager.tocarSFX('som_vitoria');
                 } else {
-                    elemSpritePlayer.style.opacity = "0";
+                    animarQuedaHeroi();
                 }
                 setTimeout(() => {
                     if (window.dadosCombateAtual === db && !db.rodadaVisualCancelada) finalizarAnimacaoCombate(turnoInfo);
@@ -2327,6 +2328,89 @@ function mostrarPainelVitoria(gold, xpGanho, itens, subiuNivel, novoNivel) {
     setTimeout(() => { enche.style.width = fimXp + '%'; }, reduz ? 0 : 650);
 }
 
+// ==========================================
+// DERROTA: o herói cai e aparece um painel com a penalidade inteira.
+// ==========================================
+function animarQuedaHeroi() {
+    const el = document.getElementById('sprite-player');
+    if (!el) return;
+    const reduz = combateReduzMovimento();
+    if (typeof el.animate === 'function') {
+        const quadros = reduz ? [
+            { opacity: 1, filter: 'grayscale(0)' },
+            { opacity: 0, filter: 'grayscale(1)' }
+        ] : [
+            { transform: 'translate(0, 0) rotate(0deg)', opacity: 1, filter: 'brightness(1) grayscale(0)' },
+            { transform: 'translate(0, 0) rotate(0deg)', opacity: 1, filter: 'brightness(2.2) grayscale(0)', offset: 0.12 },
+            { transform: 'translate(-6%, 6%) rotate(-12deg)', opacity: 0.85, filter: 'brightness(0.8) grayscale(0.7)', offset: 0.55 },
+            { transform: 'translate(-12%, 16%) rotate(-24deg)', opacity: 0, filter: 'brightness(0.5) grayscale(1)' }
+        ];
+        try { el.animate(quadros, { duration: reduz ? 600 : 1000, easing: 'ease-in' }); } catch (e) {}
+    }
+    el.style.opacity = '0';
+}
+
+function eldoraEstiloDerrota() {
+    if (document.getElementById('estilo-derrota-combate')) return;
+    const estilo = document.createElement('style');
+    estilo.id = 'estilo-derrota-combate';
+    estilo.textContent = `
+.vitoria-overlay.derrota-overlay{background:radial-gradient(ellipse at 50% 40%,rgba(69,10,10,.55),rgba(2,6,23,.92));}
+.derrota-overlay .vitoria-cartao{border-color:rgba(248,113,113,.7);box-shadow:0 20px 50px rgba(0,0,0,.7),0 0 40px rgba(220,38,38,.25),inset 0 1px rgba(254,202,202,.08);}
+.derrota-overlay .vitoria-raios{background:repeating-conic-gradient(from 0deg,rgba(220,38,38,.18) 0deg 8deg,rgba(220,38,38,0) 8deg 22deg);}
+.derrota-overlay .vitoria-titulo{background:linear-gradient(180deg,#fee2e2 0%,#f87171 40%,#b91c1c 75%,#7f1d1d 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 2px 0 #3b0a0a) drop-shadow(0 0 14px rgba(220,38,38,.5));}
+.derrota-perdas{display:flex;gap:8px;margin:0 0 12px;}
+.derrota-perda{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 6px;border:1px solid rgba(248,113,113,.3);border-radius:12px;background:rgba(40,8,8,.55);}
+.derrota-perda b{color:#fca5a5;font:900 20px/1 'Segoe UI',Arial,sans-serif;}
+.derrota-perda span{color:#cbd5e1;font:700 11px/1.2 'Segoe UI',Arial,sans-serif;letter-spacing:.6px;text-transform:uppercase;}
+.derrota-dica{margin:0 0 12px;color:#94a3b8;font-size:12px;}
+.derrota-overlay .vitoria-botao{background:linear-gradient(110deg,#e2e8f0,#94a3b8);border-color:#cbd5e1;color:#0f172a;}`;
+    document.head.appendChild(estilo);
+}
+
+function mostrarPainelDerrota(ouroPerdido, xpPerdido) {
+    const tela = document.getElementById('tela-combate-global');
+    if (!tela) return;
+    eldoraEstiloDerrota();
+    document.querySelectorAll('.vitoria-overlay').forEach(e => e.remove());
+    const reduz = combateReduzMovimento();
+    const nomeMob = window.dadosCombateAtual?.mobNome || document.getElementById('hud-nome-mob')?.innerText || 'o inimigo';
+    const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt !== undefined) n.textContent = txt; return n; };
+
+    const overlay = el('div', 'vitoria-overlay derrota-overlay' + (reduz ? ' sem-movimento' : ''));
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-label', 'Derrota');
+    const cartao = el('div', 'vitoria-cartao');
+    const topo = el('div', 'vitoria-topo');
+    topo.append(el('div', 'vitoria-raios'), el('h2', 'vitoria-titulo', 'DERROTA'));
+    cartao.appendChild(topo);
+    cartao.appendChild(el('div', 'vitoria-sub vit-linha-anim', `Você desmaiou diante de ${nomeMob}.`));
+
+    const ouro = Math.max(0, Number(ouroPerdido) || 0);
+    const xp = Math.max(0, Number(xpPerdido) || 0);
+    if (ouro > 0 || xp > 0) {
+        const perdas = el('div', 'derrota-perdas vit-linha-anim');
+        const bloco = (valor, rotulo) => { const b = el('div', 'derrota-perda'); b.append(el('b', '', `-${valor.toLocaleString('pt-BR')}`), el('span', '', rotulo)); return b; };
+        perdas.append(bloco(ouro, 'Ouro'), bloco(xp, 'XP'));
+        cartao.appendChild(perdas);
+    } else {
+        cartao.appendChild(el('div', 'derrota-dica vit-linha-anim', 'Nenhuma perda desta vez.'));
+    }
+    cartao.appendChild(el('div', 'derrota-dica vit-linha-anim', 'Recupere a vida e tente de novo.'));
+
+    const botao = el('button', 'vitoria-botao vit-linha-anim', 'Voltar');
+    botao.type = 'button';
+    botao.addEventListener('click', () => {
+        overlay.remove();
+        if (typeof sairDaArena === 'function') sairDaArena();
+    });
+    cartao.appendChild(botao);
+    [...cartao.querySelectorAll('.vit-linha-anim')].forEach((n, i) => { n.style.animationDelay = (reduz ? 0 : 0.25 + i * 0.12) + 's'; });
+    overlay.appendChild(cartao);
+    tela.appendChild(overlay);
+}
+
 function finalizarAnimacaoCombate(dados) {
     if (window.dadosCombateAtual) {
         window.dadosCombateAtual.rodadaVisualPendente = false;
@@ -2351,10 +2435,11 @@ function finalizarAnimacaoCombate(dados) {
         if (barraHpMob) barraHpMob.style.width = '0%';
         
         const valMob = document.getElementById('val-hp-mob');
-        if (valMob) valMob.innerText = `0/${window.dadosCombateAtual.mobHpMax}`;
+        // Criatura desconhecida: os números continuam ocultos também na vitória.
+        if (valMob) valMob.innerText = window.dadosCombateAtual.nivelConhecimento === 0 ? '??? / ???' : `0/${window.dadosCombateAtual.mobHpMax}`;
 
         const mobSprite = document.getElementById('sprite-mob');
-        if (mobSprite) animarMorteMonstro();
+        if (mobSprite && !(window.dadosCombateAtual && window.dadosCombateAtual.morteMonstroAnimada)) animarMorteMonstro();
         definirFaseLogCombate("Vitória");
 
         // Gatilho de Level Up vindo do Python
@@ -2368,6 +2453,11 @@ function finalizarAnimacaoCombate(dados) {
         const xp = dados.xp_perdido || 0;
         registrarEventoLogCombate({ actor: "Sistema", title: "Derrota", detail: `Você desmaiou. Penalidade: -${ouro} Ouro e -${xp} XP.`, tone: "enemy", flag: "Combate encerrado" });
         definirFaseLogCombate("Derrota");
+        if (!autoCombateEstavaAtivo) {
+            setTimeout(() => {
+                try { mostrarPainelDerrota(ouro, xp); } catch (e) { console.warn('[COMBATE] Painel de derrota:', e); }
+            }, combateReduzMovimento() ? 0 : 400);
+        }
     }
     
     document.getElementById('menu-botoes').style.display = "none";
