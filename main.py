@@ -1010,12 +1010,10 @@ def iniciar_combate():
                 dano = max(1, mob_atk_final - (defesa_player // 2))
                 player_hp = max(0, player_hp - dano)
                 
-                nome_mob_tela = mob_data.get('name', 'Monstro')
-                textos_susto = [
-                    f"⚠️ EMBOSCADA! O monstro atacou de surpresa: -{dano} HP!",
-                    f"🩸 ATAQUE FURTIVO! {nome_mob_tela} saltou em você: -{dano} HP!"
-                ]
-                ambush_log = random.choice(textos_susto)
+                # O texto sai depois do bestiário, com o nome que o jogador conhece
+                # (criatura ainda desconhecida não revela o nome real).
+                ambush_dano = dano
+                ambush_log = True
                 
                 # Salva o HP no banco imediatamente
                 users_collection.update_one({"_id": player["_id"]}, {"$set": {"current_hp": player_hp}})
@@ -1056,6 +1054,12 @@ def iniciar_combate():
         mob_corrompido = bool(mob_vivo and mob_vivo.get("corrupted"))
         nome_mob_real = (mob_vivo or {}).get("name") or mob_data.get("name", "Monstro")
         nome_mob_tela = nome_mob_real if nivel_conhecimento > 0 or mob_elite or mob_corrompido else "Criatura Desconhecida"
+        if ambush_log is True:
+            textos_susto = [
+                f"⚠️ EMBOSCADA! O monstro atacou de surpresa: -{ambush_dano} HP!",
+                f"🩸 ATAQUE FURTIVO! {nome_mob_tela} saltou em você: -{ambush_dano} HP!"
+            ]
+            ambush_log = random.choice(textos_susto)
         lvl_mob_tela = mob_level_final if nivel_conhecimento > 0 else "??"
 
         pastas_github = {"capital_eldora": "capital", "pradaria_inicial": "pradaria", "floresta_sombria": "floresta", "pedreira_granito": "pedreira", "mina_ferro_2": "mina_ferro", "mina_ferro_3": "mina_ferro"}
