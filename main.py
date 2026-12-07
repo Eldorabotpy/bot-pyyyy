@@ -1058,7 +1058,7 @@ def iniciar_combate():
         nome_mob_tela = nome_mob_real if nivel_conhecimento > 0 or mob_elite or mob_corrompido else "Criatura Desconhecida"
         lvl_mob_tela = mob_level_final if nivel_conhecimento > 0 else "??"
 
-        pastas_github = {"capital_eldora": "capital", "pradaria_inicial": "pradaria", "floresta_sombria": "floresta", "pedreira_granito": "pedreira"}
+        pastas_github = {"capital_eldora": "capital", "pradaria_inicial": "pradaria", "floresta_sombria": "floresta", "pedreira_granito": "pedreira", "mina_ferro_2": "mina_ferro", "mina_ferro_3": "mina_ferro"}
         nome_da_pasta = (
             "floresta"
             if eh_evento_caravana
