@@ -1496,6 +1496,9 @@ window.executarAcaoTurno = async function(tipoAcao, skillId = null, skillNome = 
                 ? "Usando item"
                 : "Calculando turno";
     definirFaseLogCombate(faseAcao);
+    if (tipoAcao === "magia" && skillId) {
+        try { anunciarHabilidade(skillId, skillNome || window.perfilDadosGlobais?.database_skills?.[skillId]?.display_name); } catch (e) {}
+    }
     const logTitulo = document.getElementById('log-texto-1');
     const logDetalhe = document.getElementById('log-texto-2');
     if (logTitulo) logTitulo.textContent = `${faseAcao}...`;
@@ -2097,7 +2100,11 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
                     if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
                     if (!isSuporte) {
                         elementoAtaque = elementoDaHabilidade(skillId, skillNome, nomeSprite);
-                        if (!tocouFolha) animarElemento('sprite-mob', elementoAtaque);
+                        if (!tocouFolha) {
+                            // Golpe em área (ex.: Redemoinho de Aço): anéis girando em volta do alvo.
+                            if (categoriaHabilidade(skillId, skillNome) === 'redemoinho') animarRedemoinho('sprite-mob');
+                            else animarElemento('sprite-mob', elementoAtaque);
+                        }
                     }
                 } else {
                     await movimentoInvestida;
@@ -2462,7 +2469,7 @@ function finalizarAnimacaoCombate(dados) {
     } else {
         const ouro = dados.ouro_perdido || 0; 
         const xp = dados.xp_perdido || 0;
-        registrarEventoLogCombate({ actor: "Sistema", title: "Derrota", detail: `Você desmaiou. Penalidade: -${ouro} Ouro e -${xp} XP.`, tone: "enemy", flag: "Combate encerrado" });
+        registrarEventoLogCombate({ actor: "Sistema", title: "Derrota", detail: `Você desmaiou. Penalidade: -${ouro} Ouro e -${xp} XP.`, tone: "enemy", flag: "Combate encerrado" });
         definirFaseLogCombate("Derrota");
         if (!autoCombateEstavaAtivo) {
             setTimeout(() => {
@@ -3234,6 +3241,153 @@ function sincronizarMeuHudPelaSala(sala) {
     atualizarVisualBarra("bar-mp-player", mpAtual, mpMax, true);
 }
 
+// ==========================================
+// HABILIDADES: emblema por tipo/elemento (quando falta a arte), faixa com o nome
+// ao usar e redemoinho para golpes em área. Só visual.
+// ==========================================
+const GLIFOS_HABILIDADE = {
+    lamina: '<path fill="#fff" d="M20.5 2.5 22 4l-9.2 9.2 1.6 1.6-1.4 1.4-1.6-1.6-3.1 3.1.7 2.1-1.4 1.4-2.1-2.1-2.8 2.8-1.4-1.4 2.8-2.8-2.1-2.1 1.4-1.4 2.1.7 3.1-3.1-1.6-1.6 1.4-1.4 1.6 1.6z"/>',
+    redemoinho: '<g fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M12 3.5a8.5 8.5 0 1 1-8.2 10.7"/><path d="M12 7a5 5 0 1 1-4.8 6.4"/><path d="M12 10.3a1.8 1.8 0 1 1-1.7 2.3"/></g><path fill="#fff" d="m2.2 12.6 1.6 3.1 2.9-2z"/>',
+    fogo: '<path fill="#fff" d="M12 2c.8 3.6 5.5 5.2 5.5 10.5A5.5 5.5 0 0 1 6.5 12.5c0-2.6 1.4-3.9 2.3-6 .9 1.9 2.1 2.5 2.6 1.4C12 6.6 11.8 4.4 12 2z"/>',
+    gelo: '<g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6"/><path d="m9.5 4 2.5 2 2.5-2M9.5 20l2.5-2 2.5 2"/></g>',
+    raio: '<path fill="#fff" d="M13.5 2 4.5 13.5h6.2L9.8 22l9.7-12.4h-6.3z"/>',
+    sombra: '<path fill="#fff" d="M14.8 2.8A9.3 9.3 0 1 0 21.2 16 7.4 7.4 0 0 1 14.8 2.8z"/>',
+    veneno: '<path fill="#fff" d="M12 2.2s7 7.8 7 12.8a7 7 0 0 1-14 0c0-5 7-12.8 7-12.8z"/>',
+    sagrado: '<path fill="#fff" d="m12 1.8 2.3 6.4 6.6 1.6-5.3 4.1 1.6 6.6L12 16.8l-5.2 3.7 1.6-6.6-5.3-4.1 6.6-1.6z"/>',
+    arcano: '<path fill="#fff" d="M11 2l1.9 5.6L18.5 9.5l-5.6 1.9L11 17l-1.9-5.6L3.5 9.5l5.6-1.9z"/><path fill="#fff" d="M18.5 13.5l1 2.6 2.5.9-2.5 1-1 2.5-.9-2.5-2.6-1 2.6-.9z"/>',
+    cura: '<path fill="#fff" d="M9.6 3.5h4.8v6.1h6.1v4.8h-6.1v6.1H9.6v-6.1H3.5V9.6h6.1z"/>',
+    escudo: '<path fill="#fff" d="M12 2 4 5.2v6.1c0 5 3.4 8.9 8 10.7 4.6-1.8 8-5.7 8-10.7V5.2z"/>'
+};
+const CORES_HABILIDADE = { lamina: '#e2a94a', redemoinho: '#94a3b8', cura: '#4ade80', escudo: '#60a5fa' };
+const CLASSES_FISICAS = /^(guerreiro|berserker|assassino|cacador|monge|samurai|cavaleiro|lanceiro|bardo)/;
+
+function categoriaHabilidade(skillId, nomeMagia) {
+    const info = (window.perfilDadosGlobais?.database_skills || {})[skillId] || {};
+    const efeitos = [info.effects || {}, ...Object.values(info.rarity_effects || {}).map(r => (r && r.effects) || {})];
+    const texto = `${skillId || ''} ${nomeMagia || ''} ${info.display_name || ''}`.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    let suporte = false;
+    try { suporte = typeof skillEhSuporteGrupo === 'function' && skillEhSuporteGrupo(skillId); } catch (e) {}
+    if (suporte || info.type === 'support') return /cura|heal|regener|vida|bencao/.test(texto) ? 'cura' : 'escudo';
+    if (efeitos.some(e => e && e.aoe) || /redemoinho|giro|whirl|tornado|turbilh/.test(texto)) return 'redemoinho';
+    const elemento = elementoDaHabilidade(skillId, nomeMagia, info.anim_effect);
+    if (elemento !== 'arcano') return elemento;
+    return CLASSES_FISICAS.test(String(skillId || '')) ? 'lamina' : 'arcano';
+}
+
+function iconeHabilidadeSvg(categoria) {
+    const cor = CORES_HABILIDADE[categoria] || CORES_ELEMENTO[categoria] || CORES_ELEMENTO.arcano;
+    const glifo = GLIFOS_HABILIDADE[categoria] || GLIFOS_HABILIDADE.arcano;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><radialGradient id="g" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="${cor}" stop-opacity=".95"/><stop offset=".65" stop-color="${cor}" stop-opacity=".35"/><stop offset="1" stop-color="#0b1220"/></radialGradient></defs>` +
+        `<rect x="1.5" y="1.5" width="45" height="45" rx="9" fill="#0b1220"/><rect x="1.5" y="1.5" width="45" height="45" rx="9" fill="url(#g)" stroke="${cor}" stroke-width="2"/>` +
+        `<g transform="translate(10 10) scale(1.17)" style="filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.8))">${glifo}</g></svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+// Tenta a arte (pelo nome do ícone e pelo id da habilidade) e, se não houver, usa o emblema.
+const iconesHabilidadeAusentes = new Set();
+window.eldoraIconeHabilidadeFalhou = function (img) {
+    const lista = String(img.dataset.alternativas || '').split('|').filter(Boolean);
+    iconesHabilidadeAusentes.add(img.getAttribute('src'));
+    while (lista.length && iconesHabilidadeAusentes.has(lista[0])) lista.shift();
+    const proxima = lista.shift();
+    img.dataset.alternativas = lista.join('|');
+    if (proxima) { img.src = proxima; return; }
+    img.onerror = null;
+    img.src = img.dataset.emblema || '';
+    img.style.objectFit = 'contain';
+};
+
+function htmlIconeHabilidade(skillId, nomeMagia, nomeIcone, estilo) {
+    const base = 'https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/sprites/skills/';
+    const emblema = iconeHabilidadeSvg(categoriaHabilidade(skillId, nomeMagia));
+    const urls = [nomeIcone && nomeIcone !== 'default_skill' ? base + nomeIcone + '.png' : '', skillId ? base + skillId + '.png' : '']
+        .filter((u, i, a) => u && a.indexOf(u) === i && !iconesHabilidadeAusentes.has(u));
+    const primeira = urls.shift() || emblema;
+    const sinal = primeira === emblema ? '' : ' onerror="eldoraIconeHabilidadeFalhou(this)"';
+    return `<img src="${primeira}" data-alternativas="${urls.join('|')}" data-emblema="${emblema}"${sinal} alt="" style="${estilo}">`;
+}
+
+function eldoraEstiloHabilidades() {
+    if (document.getElementById('estilo-habilidades-combate')) return;
+    const estilo = document.createElement('style');
+    estilo.id = 'estilo-habilidades-combate';
+    estilo.textContent = `
+.faixa-habilidade{position:absolute;left:0;right:0;top:21%;z-index:60;display:flex;justify-content:center;pointer-events:none;}
+.faixa-habilidade > div{display:flex;align-items:center;gap:10px;max-width:88%;padding:7px 18px 7px 8px;border:1px solid var(--cor);border-radius:999px;
+  background:linear-gradient(90deg,rgba(5,10,20,.92),rgba(15,23,42,.88));box-shadow:0 0 18px color-mix(in srgb,var(--cor) 45%,transparent),0 6px 16px rgba(0,0,0,.6);
+  animation:faixaHab 1.25s cubic-bezier(.2,.8,.3,1) both;}
+.faixa-habilidade img{width:34px;height:34px;flex:none;border-radius:8px;object-fit:cover;}
+.faixa-habilidade b{overflow:hidden;color:#fff7e0;font:800 16px/1.15 Cinzel,Georgia,serif;letter-spacing:1px;text-overflow:ellipsis;white-space:nowrap;
+  text-shadow:0 0 10px var(--cor),0 2px 3px #000;}
+@keyframes faixaHab{0%{opacity:0;transform:scaleX(.6)}14%{opacity:1;transform:scaleX(1.04)}22%{transform:scaleX(1)}80%{opacity:1}100%{opacity:0;transform:scale(1.03)}}
+.fx-redemoinho{position:absolute;z-index:12;pointer-events:none;width:var(--tam);height:var(--tam);margin:calc(var(--tam) / -2) 0 0 calc(var(--tam) / -2);border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,rgba(125,211,252,0) 0deg,rgba(186,230,253,.35) 40deg,rgba(255,255,255,1) 84deg,rgba(255,255,255,0) 90deg);
+  -webkit-mask:radial-gradient(circle,transparent 36%,#000 42%,#000 66%,transparent 71%);mask:radial-gradient(circle,transparent 36%,#000 42%,#000 66%,transparent 71%);
+  filter:drop-shadow(0 0 2px rgba(15,23,42,.95)) drop-shadow(0 0 12px rgba(125,211,252,.9));animation:fxRedemoinho 1.1s cubic-bezier(.25,.6,.35,1) both;}
+@keyframes fxRedemoinho{0%{opacity:0;transform:rotate(0deg) scale(.4)}15%{opacity:1;transform:rotate(-160deg) scale(.9)}70%{opacity:1;transform:rotate(-720deg) scale(1.05)}100%{opacity:0;transform:rotate(-960deg) scale(1.3)}}
+.fx-redemoinho-chao{position:absolute;z-index:11;pointer-events:none;width:var(--tam);height:calc(var(--tam) * .32);margin:calc(var(--tam) * -.16) 0 0 calc(var(--tam) / -2);border-radius:50%;
+  border:3px solid rgba(224,242,254,.9);box-shadow:0 0 14px rgba(125,211,252,.85),inset 0 0 12px rgba(125,211,252,.6);animation:fxRedemoinhoChao 1s ease-out both;}
+@keyframes fxRedemoinhoChao{0%{opacity:0;transform:scale(.3)}25%{opacity:1}100%{opacity:0;transform:scale(1.5)}}
+@media (prefers-reduced-motion: reduce){.faixa-habilidade > div{animation:faixaHabFade 1.2s both}.fx-redemoinho,.fx-redemoinho-chao{animation:none;opacity:.7}}
+@keyframes faixaHabFade{0%,100%{opacity:0}15%,80%{opacity:1}}`;
+    document.head.appendChild(estilo);
+}
+
+function anunciarHabilidade(skillId, nomeMagia) {
+    const arena = document.getElementById('arena-box');
+    if (!arena || !nomeMagia) return;
+    eldoraEstiloHabilidades();
+    arena.querySelectorAll('.faixa-habilidade').forEach(f => f.remove());
+    const info = (window.perfilDadosGlobais?.database_skills || {})[skillId] || {};
+    const categoria = categoriaHabilidade(skillId, nomeMagia);
+    const faixa = document.createElement('div');
+    faixa.className = 'faixa-habilidade';
+    faixa.style.setProperty('--cor', CORES_HABILIDADE[categoria] || CORES_ELEMENTO[categoria] || CORES_ELEMENTO.arcano);
+    const caixa = document.createElement('div');
+    caixa.innerHTML = htmlIconeHabilidade(skillId, nomeMagia, info.icon, '');
+    const nome = document.createElement('b');
+    nome.textContent = nomeMagia;
+    caixa.appendChild(nome);
+    faixa.appendChild(caixa);
+    arena.appendChild(faixa);
+    setTimeout(() => faixa.remove(), 1350);
+}
+
+function animarRedemoinho(alvoId) {
+    const alvo = document.getElementById(alvoId);
+    const arena = alvo && alvo.parentElement;
+    if (!alvo || !arena) return;
+    eldoraEstiloHabilidades();
+    const tam = Math.round(Math.max(150, alvo.offsetHeight * 1.9));
+    const cx = alvo.offsetLeft + alvo.offsetWidth / 2;
+    const cy = alvo.offsetTop + alvo.offsetHeight * 0.55;
+    [0, 1].forEach(i => {
+        const anel = document.createElement('div');
+        anel.className = 'fx-redemoinho';
+        anel.style.left = cx + 'px';
+        anel.style.top = cy + 'px';
+        anel.style.setProperty('--tam', Math.round(tam * (i ? 0.7 : 1)) + 'px');
+        if (i) anel.style.animationDelay = '.15s';
+        arena.appendChild(anel);
+        setTimeout(() => anel.remove(), 1400);
+    });
+    const chao = document.createElement('div');
+    chao.className = 'fx-redemoinho-chao';
+    chao.style.left = cx + 'px';
+    chao.style.top = (alvo.offsetTop + alvo.offsetHeight * 0.92) + 'px';
+    chao.style.setProperty('--tam', Math.round(tam * 1.1) + 'px');
+    arena.appendChild(chao);
+    setTimeout(() => chao.remove(), 1200);
+    // Brilho do aço no alvo a cada volta (Web Animations, sem mexer na respiração do boneco).
+    if (typeof alvo.animate === 'function' && !combateReduzMovimento()) {
+        const claro = 'brightness(2.1) drop-shadow(0 0 8px #e0f2fe)', normal = 'brightness(1) drop-shadow(0 0 0 rgba(0,0,0,0))';
+        try { alvo.animate([{ filter: normal }, { filter: claro, offset: .15 }, { filter: normal, offset: .3 }, { filter: claro, offset: .45 }, { filter: normal, offset: .6 }, { filter: claro, offset: .75 }, { filter: normal }], { duration: 900, easing: 'ease-out' }); } catch (e) {}
+    }
+    // Três cortes seguidos acompanhando o giro.
+    [0, 260, 520].forEach(atraso => setTimeout(() => animarEfeitoVisual(alvoId, 'corte', '#bae6fd'), atraso));
+    tremerArena();
+}
+
 window.abrirMenuMagias = function() {
     const p = window.perfilDadosGlobais; 
     let container = document.getElementById('menu-skills-combate');
@@ -3295,9 +3449,6 @@ window.abrirMenuMagias = function() {
             etiquetaSkill = precisaAlvo ? "ALVO" : "GRUPO";
         }
 
-        const imgUrl = `https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/sprites/skills/${nomeIcone}.png`;
-        const fallbackIcon = `https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/sprites/skills/default_skill.png`;
-
         const btn = document.createElement('div');
         btn.style = `display:flex; flex-direction:column; align-items:center; cursor:${estaBloqueado ? 'not-allowed' : 'pointer'}; background:rgba(30, 41, 59, 0.8); border:1px solid ${estaBloqueado ? '#ef4444' : '#475569'}; border-radius:8px; padding:8px; width: 100%; transition: all 0.2s; box-shadow: 0 4px 6px rgba(0,0,0,0.3); opacity: ${estaBloqueado ? '0.6' : '1'};`;
         
@@ -3339,7 +3490,7 @@ window.abrirMenuMagias = function() {
 
         // 👇 A MÁGICA VISUAL DA CONTAGEM REGRESSIVA 👇
         let htmlImagemCentral = `
-            <img src="${imgUrl}" onerror="this.onerror=null; this.src='${fallbackIcon}'" style="width:100%; height:100%; object-fit:cover; border-radius:6px; border: 1px solid #0f172a; background:#000; filter: ${estaBloqueado ? 'grayscale(100%)' : 'none'};">
+            ${htmlIconeHabilidade(skillId, nomeMagia, nomeIcone, `width:100%; height:100%; object-fit:cover; border-radius:6px; border: 1px solid #0f172a; background:#000; filter: ${estaBloqueado ? 'grayscale(100%)' : 'none'};`)}
         `;
         
         if (emCooldown) {
