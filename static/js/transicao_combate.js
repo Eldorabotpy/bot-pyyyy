@@ -42,6 +42,132 @@
         setTimeout(function () { remover(caixa); }, 900);
     }
 
+    // ============================================================
+    // ⚔️ TELA "VS": herói (de costas) embaixo, monstro em cima.
+    // Usa as imagens que a arena já recebeu; se alguma falhar,
+    // a tela aparece sem ela e o combate nunca fica preso.
+    // ============================================================
+    function textoDe(id) {
+        var e = document.getElementById(id);
+        return e ? String(e.innerText || e.textContent || '').trim() : '';
+    }
+
+    function carregarImagem(src, limiteMs, pronto) {
+        if (!src) { pronto(null); return; }
+        var img = new Image();
+        var feito = false;
+        var fim = function (ok) {
+            if (feito) return;
+            feito = true;
+            pronto(ok ? img : null);
+        };
+        img.onload = function () { fim(img.naturalWidth > 0); };
+        img.onerror = function () { fim(false); };
+        setTimeout(function () { fim(img.complete && img.naturalWidth > 0); }, limiteMs);
+        img.src = src;
+    }
+
+    function mostrarVersus(caixa, titulo, linhaNome) {
+        var nome = textoDe('hud-nome-mob') || 'Inimigo';
+        var nivel = textoDe('hud-lvl-mob').replace(/^LV\.?\s*/i, '');
+        var cartao = document.querySelector('#arena-box .cartao-chefe-tipo');
+        var tipo = cartao ? String(cartao.textContent || '').trim() : '';
+        var spriteMob = document.getElementById('sprite-mob');
+        var spriteHeroi = document.getElementById('sprite-player');
+        var srcMob = spriteMob && spriteMob.getAttribute('src');
+        var srcHeroi = spriteHeroi && spriteHeroi.getAttribute('src');
+
+        var faltam = 2;
+        var imgMob = null;
+        var imgHeroi = null;
+        var seguir = function () {
+            faltam -= 1;
+            if (faltam > 0 || atual !== caixa) return;
+            montarVersus(caixa, titulo, linhaNome, nome, nivel, tipo, imgMob, imgHeroi);
+        };
+        carregarImagem(srcMob, 700, function (img) { imgMob = img; seguir(); });
+        carregarImagem(srcHeroi, 700, function (img) { imgHeroi = img; seguir(); });
+    }
+
+    function montarVersus(caixa, titulo, linhaNome, nome, nivel, tipo, imgMob, imgHeroi) {
+        var semMovimento = reduz();
+        var curva = 'cubic-bezier(0.2, 0.8, 0.3, 1)';
+
+        // Nome sobe para o topo e ganha nível e etiqueta de elite/chefe.
+        linhaNome.textContent = nome;
+        titulo.style.top = '5%';
+        titulo.style.marginTop = '0';
+        titulo.style.padding = '0 14px';
+        linhaNome.style.fontSize = nome.length > 18 ? '21px' : '26px';
+        var info = el('div', 'margin-top:6px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap;font-family:Arial,sans-serif;letter-spacing:0.5px;text-shadow:none;');
+        if (nivel) {
+            info.appendChild(el('span', 'padding:2px 9px;border-radius:10px;font-size:11px;font-weight:800;color:#fde68a;background:rgba(15,23,42,.85);border:1px solid rgba(251,191,36,.6);', 'Nível ' + nivel));
+        }
+        if (tipo) {
+            var cor = tipo === 'ELITE' ? '#fbbf24' : tipo === 'CORROMPIDO' ? '#c084fc' : '#f87171';
+            info.appendChild(el('span', 'padding:2px 9px;border-radius:10px;font-size:11px;font-weight:900;color:#0b1020;background:' + cor + ';', tipo));
+        }
+        if (info.childNodes.length) titulo.appendChild(info);
+
+        if (imgMob) {
+            imgMob.style.cssText = 'position:absolute;right:3%;top:17%;height:32%;max-width:62%;object-fit:contain;' +
+                'filter:drop-shadow(0 8px 14px rgba(0,0,0,.85));opacity:0;';
+            caixa.insertBefore(imgMob, titulo);
+        }
+        if (imgHeroi) {
+            imgHeroi.style.cssText = 'position:absolute;left:3%;bottom:5%;height:36%;max-width:60%;object-fit:contain;' +
+                'filter:drop-shadow(0 8px 14px rgba(0,0,0,.85));opacity:0;';
+            caixa.insertBefore(imgHeroi, titulo);
+        }
+
+        var vs = el('div',
+            'position:absolute;left:50%;top:50%;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;' +
+            'display:flex;align-items:center;justify-content:center;font-family:Cinzel,Georgia,serif;font-size:27px;font-weight:900;' +
+            'color:#1a1204;background:radial-gradient(circle at 35% 30%,#fff3c4,#f2c94c 45%,#b7862a);' +
+            'border:3px solid #0b1020;box-shadow:0 0 0 2px #fbbf24,0 0 22px rgba(251,191,36,.75);opacity:0;', 'VS');
+        caixa.appendChild(vs);
+
+        if (semMovimento) {
+            [imgMob, imgHeroi, vs].forEach(function (e) {
+                if (e) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: 'forwards' });
+            });
+        } else {
+            linhaNome.animate([{ transform: 'scale(1.25)', opacity: 0.4 }, { transform: 'scale(1)', opacity: 1 }], { duration: 240, easing: 'ease-out' });
+            if (imgMob) imgMob.animate([
+                { opacity: 0, transform: 'translateX(70%) scale(0.92)' },
+                { opacity: 1, transform: 'translateX(0) scale(1)' }
+            ], { duration: 420, easing: curva, fill: 'forwards' });
+            if (imgHeroi) imgHeroi.animate([
+                { opacity: 0, transform: 'translateX(-70%) scale(0.92)' },
+                { opacity: 1, transform: 'translateX(0) scale(1)' }
+            ], { duration: 420, delay: 60, easing: curva, fill: 'forwards' });
+            vs.animate([
+                { opacity: 0, transform: 'scale(2.4) rotate(-25deg)' },
+                { opacity: 1, transform: 'scale(1) rotate(0deg)', offset: 0.7 },
+                { opacity: 1, transform: 'scale(1.08) rotate(0deg)' }
+            ], { duration: 380, delay: 260, easing: 'ease-out', fill: 'forwards' });
+        }
+
+        // Fica ~1,5 s na tela; depois de 0,6 s um toque já abre o combate.
+        var aberto = false;
+        var fechar = function () {
+            if (aberto) return;
+            aberto = true;
+            caixa.style.pointerEvents = 'none';
+            abrir(caixa);
+        };
+        setTimeout(function () {
+            if (atual !== caixa || aberto) return;
+            caixa.style.pointerEvents = 'auto';
+            caixa.addEventListener('pointerdown', function (ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                fechar();
+            });
+        }, 600);
+        setTimeout(fechar, semMovimento ? 1200 : 1500);
+    }
+
     function entrar(opcoes) {
         if (atual) remover(atual);
         var caixa = el('div', 'position:fixed;inset:0;z-index:' + Z + ';pointer-events:none;overflow:hidden;');
@@ -101,15 +227,7 @@
             var passou = Date.now() - inicio;
             if (passou >= minimo && arenaPronta() && !caixa.dataset.nomeMostrado) {
                 caixa.dataset.nomeMostrado = '1';
-                var hud = document.getElementById('hud-nome-mob');
-                var real = hud ? String(hud.innerText || '').trim() : '';
-                if (real) {
-                    linhaNome.textContent = real;
-                    if (!reduz()) linhaNome.animate([{ transform: 'scale(1.25)', opacity: 0.4 }, { transform: 'scale(1)', opacity: 1 }], { duration: 220, easing: 'ease-out' });
-                    setTimeout(function () { abrir(caixa); }, reduz() ? 250 : 450);
-                    return;
-                }
-                abrir(caixa);
+                mostrarVersus(caixa, titulo, linhaNome);
                 return;
             }
             if (passou >= minimo && (!combateAberto() && passou > 1200 || passou > 6000)) {
