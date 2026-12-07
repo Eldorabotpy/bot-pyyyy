@@ -194,7 +194,7 @@ async def create_new_player(user_id: Union[str, ObjectId], character_name: str =
             }
         },    
         "equipped_items": {}, 
-        "skills": [], 
+        "skills": {}, 
         "equipped_skills": [], 
         "invested": {},
         "profession": None,

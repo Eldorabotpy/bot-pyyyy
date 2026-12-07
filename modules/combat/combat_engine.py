@@ -77,13 +77,14 @@ async def processar_acao_combate(
                 "tipo_skill": "",
             }
 
-        rarity = (
-            attacker_pdata
-            .get("skills", {})
-            .get(skill_id, {})
-            .get("rarity", "comum")
-        )
-        skill_instance = (attacker_pdata.get("skills") or {}).get(skill_id, {})
+        # Personagens novos podem ter "skills" salvo como lista: trata como sem raridade/nível.
+        _skills_atacante = attacker_pdata.get("skills")
+        if not isinstance(_skills_atacante, dict):
+            _skills_atacante = {}
+        skill_instance = _skills_atacante.get(skill_id, {})
+        if not isinstance(skill_instance, dict):
+            skill_instance = {}
+        rarity = skill_instance.get("rarity", "comum")
         skill_level_multiplier = get_skill_level_multiplier(
             skill_instance.get("level", 1) if isinstance(skill_instance, dict) else 1
         )

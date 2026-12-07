@@ -191,7 +191,12 @@ def apply_item_effects(player_data: dict, effects: dict) -> list[str]:
         if not skill_info:
             messages.append("⚠️ Habilidade desconhecida.")
         else:
-            current_skills = player_data.setdefault("skills", {})
+            current_skills = player_data.get("skills")
+            if not isinstance(current_skills, dict):
+                # Lista antiga: converte mantendo as habilidades que já existiam.
+                antigas = current_skills if isinstance(current_skills, list) else []
+                current_skills = {sid: {"rarity": "comum", "progress": 0} for sid in antigas if isinstance(sid, str)}
+                player_data["skills"] = current_skills
             if skill_id in current_skills:
                 messages.append(f"⚠️ Já conhece {skill_info['display_name']}!")
             else:

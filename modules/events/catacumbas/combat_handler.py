@@ -394,7 +394,9 @@ async def catacomb_use_skill_cb(update: Update, context: ContextTypes.DEFAULT_TY
         await query.answer(f"Mana insuficiente! Precisas de {mana_cost} MP.", show_alert=True)
         return
 
-    rarity = pdata.get("skills", {}).get(skill_id, {}).get("rarity", "comum")
+    _skills = pdata.get("skills")
+    _inst = _skills.get(skill_id, {}) if isinstance(_skills, dict) else {}
+    rarity = _inst.get("rarity", "comum") if isinstance(_inst, dict) else "comum"
     pdata = aplicar_cooldown(pdata, skill_id, rarity)
 
     boss = active_raid.get("boss")

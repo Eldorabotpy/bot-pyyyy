@@ -290,7 +290,7 @@ MONSTERS_DATA = {
         },
         {
             "id": "ond1_slime_eletrico",
-            "name": "Slime Eeletrico", # Causa um pouco de dano extra
+            "name": "Slime Elétrico", # Causa um pouco de dano extra
             "min_level": 1, "max_level": 5,
             "skills": ["gosma_pegajosa", "investida_brutal"], 
             "hp": 70, "attack": 4, "defense": 3, "initiative": 4, "luck": 4,
@@ -675,7 +675,7 @@ MONSTERS_DATA = {
         },
         {
             "id": "slime_eletrico",
-            "name": "Slime Eeletrico", 
+            "name": "Slime Elétrico", 
             "min_level": 1, "max_level": 5,
             "skills": ["gosma_pegajosa", "investida_brutal"],
             "hp": 30, "attack": 4, "defense": 3, "initiative": 4, "luck": 4,
