@@ -3620,7 +3620,41 @@
    "draworder": "topdown",
    "id": 2,
    "name": "Portais",
-   "objects": [],
+   "objects": [
+    {
+     "height": 106,
+     "id": 121,
+     "name": "Portal da Mina",
+     "properties": [
+      {
+       "name": "portal_id",
+       "type": "string",
+       "value": "mina_ferro"
+      },
+      {
+       "name": "spawn_offset_x",
+       "type": "int",
+       "value": 0
+      },
+      {
+       "name": "spawn_offset_y",
+       "type": "int",
+       "value": -20
+      },
+      {
+       "name": "tipo",
+       "type": "string",
+       "value": "portal_regiao"
+      }
+     ],
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 103.333,
+     "x": 1056,
+     "y": 1328
+    }
+   ],
    "opacity": 1,
    "type": "objectgroup",
    "visible": true,
@@ -5127,7 +5161,7 @@
   }
  ],
  "nextlayerid": 5,
- "nextobjectid": 121,
+ "nextobjectid": 122,
  "orientation": "orthogonal",
  "renderorder": "right-down",
  "tiledversion": "1.12.2",

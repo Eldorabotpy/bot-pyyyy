@@ -57,6 +57,19 @@ class PortalManager {
                 nome: 'Campos de Linho',
                 icone: '🌾',
                 descricao: 'Campos de linho e trilhas rurais'
+            },
+
+            pico_grifo: {
+                nome: 'Pico do Grifo',
+                icone: '🦅',
+                descricao: 'Picos altos dos grifos'
+            },
+
+            // Chega sempre ao andar 1 (acampamento dos mineiros).
+            mina_ferro: {
+                nome: 'Mina de Ferro',
+                icone: '⛏️',
+                descricao: 'Túneis de ferro abandonados'
             }
 
         };
