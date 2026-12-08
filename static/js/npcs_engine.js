@@ -793,6 +793,7 @@ window.dispararConfirmacao = function() {
         <div style="background: linear-gradient(145deg, #0f172a, #1e293b); border: 2px solid #ca8a04; border-radius: 12px; padding: 30px; text-align: center; max-width: 400px; box-shadow: 0 0 30px rgba(202, 138, 4, 0.4);">
             <h3 style="color: ${ritualNecromanteEpico ? '#c084fc' : '#ef4444'}; font-family: 'Cinzel', serif; font-size: 1.5em; margin-top: 0; text-shadow: 2px 2px 4px #000;">${ritualNecromanteEpico ? 'Ritual das Almas' : 'Caminho Sem Volta'}</h3>
             <p style="color: #cbd5e1; font-size: 1.1em; margin-bottom: 25px; line-height: 1.5;">${ritualNecromanteEpico ? 'O ritual permitirá trocar sua classe atual pelo caminho do ' : 'Tem certeza que deseja abraçar o caminho do '}<strong style="color: ${classe.cor}; text-transform: uppercase;">${classe.nome}</strong>?<br><br>${ritualNecromanteEpico ? 'Seus atributos e aparência serão recalculados para a nova classe.' : 'Esta escolha moldará seus atributos para sempre!'}</p>
+            ${ritualNecromanteEpico ? '<div id="ritual-perdas" style="text-align:left;color:#e2e8f0;font-size:.92em;line-height:1.45;margin:-10px 0 20px;max-height:38vh;overflow-y:auto;">Consultando o que o ritual leva embora…</div>' : ''}
             <div style="display: flex; gap: 15px; justify-content: center;">
                 <button onclick="document.getElementById('modal-confirm-rpg').style.display='none'" style="padding: 10px 20px; background: #334155; border: 1px solid #64748b; color: #f8fafc; border-radius: 6px; cursor: pointer; font-weight: bold; flex: 1; font-family: 'Cinzel', serif;">Repensar</button>
                 <button onclick="window.executarEscolhaClasse('${classe.id}', '${classe.nome}')" style="padding: 10px 20px; background: linear-gradient(180deg, #10b981, #059669); border: 1px solid #047857; color: white; border-radius: 6px; cursor: pointer; font-weight: bold; flex: 1; box-shadow: 0 4px 6px rgba(0,0,0,0.5); font-family: 'Cinzel', serif;">Aceitar Destino</button>
@@ -800,6 +801,33 @@ window.dispararConfirmacao = function() {
         </div>
     `;
     modalConfirm.style.display = 'flex';
+    if (ritualNecromanteEpico) window.mostrarPerdasRitualNecromante();
+};
+
+// Ritual tardio: lista o que a classe atual perde antes da confirmação.
+window.mostrarPerdasRitualNecromante = async function() {
+    const caixa = document.getElementById('ritual-perdas');
+    if (!caixa) return;
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    try {
+        const id = localStorage.getItem("jogadorEldoraID");
+        const res = await fetch(`/api/player/previa_ritual_necromante?user_id=${encodeURIComponent(id || '')}`);
+        const d = await res.json();
+        if (!d.sucesso) throw new Error(d.erro || 'falha');
+        if (['', 'aventureiro', 'aprendiz'].includes(String(d.classe_atual || ''))) { caixa.remove(); return; }
+        const itens = [];
+        if (d.evolucao) itens.push(`<li>A evolução <strong>${esc(d.evolucao.nome)}</strong>.</li>`);
+        if (d.habilidades?.length) itens.push(`<li>${d.habilidades.length} habilidade(s): ${d.habilidades.map(h => `<strong>${esc(h.nome)}</strong>`).join(', ')}.</li>`);
+        if (d.equipamentos?.length) itens.push(`<li>${d.equipamentos.length} equipamento(s) exclusivo(s) saem do corpo e voltam para a mochila: ${d.equipamentos.map(e => esc(e.nome)).join(', ')}.</li>`);
+        caixa.innerHTML = `
+            <div style="border:1px solid rgba(239,68,68,.55);background:rgba(127,29,29,.25);border-radius:8px;padding:10px 12px;">
+                <strong style="color:#fca5a5;">Ao deixar o caminho de ${esc(d.nome_classe)}, você perde:</strong>
+                ${itens.length ? `<ul style="margin:6px 0 0 18px;padding:0;">${itens.join('')}</ul>` : '<div style="margin-top:6px;">Nada além da classe atual.</div>'}
+                <div style="margin-top:8px;color:#e9d5ff;">Você recebe <strong>Levantar Esqueletos</strong>, já equipada.</div>
+            </div>`;
+    } catch (e) {
+        caixa.innerHTML = '<div style="color:#fca5a5;">Não foi possível consultar o que muda. Feche e tente de novo antes de aceitar.</div>';
+    }
 };
 
 window.executarEscolhaClasse = async function(classeId, nomeDaClasse) {

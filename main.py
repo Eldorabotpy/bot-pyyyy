@@ -633,6 +633,23 @@ def escolher_classe():
             "quests.q4_selene_classe.status": "resgatada",
         }
 
+        # Ritual tardio: quem troca outra classe pelo Necromante deixa para trás
+        # as habilidades, a evolução e os equipamentos exclusivos da classe
+        # antiga (a janela de confirmação mostra a lista antes). O que sai fica
+        # guardado em "ritual_classe_anterior".
+        ritual_tardio = nova_classe == "necromante" and caminho_epico and not classe_inicial
+        if ritual_tardio:
+            from modules.ritual_necromante import campos_do_ritual, equipar_habilidade_inicial
+            campos_ritual = campos_do_ritual(player)
+            atualizacao_classe.update(campos_ritual)
+            for campo_skill in ("skills", "skills_desbloqueadas", "database_skills"):
+                if campo_skill in campos_ritual:
+                    player[campo_skill] = campos_ritual[campo_skill]
+            atualizacao_classe["equipped_skills"] = equipar_habilidade_inicial(
+                campos_ritual.get("equipped_skills", player.get("equipped_skills")),
+                "necromante_levantar_esqueletos",
+            )
+
         # Quem desperta pelo ritual tardio já concluiu q6 com outra classe.
         # Entregue a habilidade inicial do Necromante nesse caminho também.
         if nova_classe == "necromante" and caminho_epico:
@@ -648,6 +665,9 @@ def escolher_classe():
                 atualizacao_classe[campo_skill] = habilidades
 
         filtro_classe = {"_id": ObjectId(user_id)}
+        if ritual_tardio:
+            # O ritual acontece uma vez só, mesmo com dois pedidos ao mesmo tempo.
+            filtro_classe["ritual_classe_anterior"] = {"$exists": False}
         operacao_classe = {
             "$set": atualizacao_classe,
             # 👇 3. DESBLOQUEIA PARA SEMPRE NO GUARDA-ROUPA 👇
@@ -697,6 +717,19 @@ def escolher_classe():
     except Exception as e:
         print(f"Erro na transmutação de classe: {str(e)}")
         return jsonify({"sucesso": False, "erro": "Falha na magia do servidor."})
+
+
+@app.route('/api/player/previa_ritual_necromante', methods=['GET'])
+def previa_ritual_necromante():
+    """Mostra, antes da confirmação, o que o ritual tardio leva embora."""
+    user_id = str(request.args.get('user_id') or '')
+    if not ObjectId.is_valid(user_id):
+        return jsonify({"sucesso": False, "erro": "Herói inválido."}), 400
+    player = users_collection.find_one({"_id": ObjectId(user_id)})
+    if not player:
+        return jsonify({"sucesso": False, "erro": "Jogador não encontrado!"}), 404
+    from modules.ritual_necromante import previa
+    return jsonify({"sucesso": True, **previa(player)})
         
 def _buscar_sids_por_char_ids(char_ids):
     encontrados = {}
