@@ -93,7 +93,7 @@ def public_event_claim(event_id):
     data = request.get_json(silent=True) or {}
     character_id = str(data.get("user_id") or "")
     try:
-        result = events.claim_reward(character_id, event_id, tier=data.get("tier"), collective=bool(data.get("collective")))
+        result = events.claim_reward(character_id, event_id, tier=data.get("tier"), collective=bool(data.get("collective")), collective_tier=data.get("collective_tier"))
         from modules.player.core import clear_player_cache
         import asyncio
         try:
@@ -193,7 +193,7 @@ def admin_participants(event_id):
             page = max(1, int(request.args.get("page", 1)))
             size = min(100, max(1, int(request.args.get("page_size", 50))))
             query = {"event_id": oid}
-            rows = list(events.PARTICIPANTS.find(query, {"_id": 0, "character_id": 1, "character_name": 1, "points": 1, "points_today": 1, "day_key": 1, "claimed_tiers": 1, "collective_claimed": 1}).sort([("points", -1), ("updated_at", 1)]).skip((page - 1) * size).limit(size))
+            rows = list(events.PARTICIPANTS.find(query, {"_id": 0, "character_id": 1, "character_name": 1, "points": 1, "points_today": 1, "day_key": 1, "claimed_tiers": 1, "collective_claimed": 1, "collective_claimed_tiers": 1}).sort([("points", -1), ("updated_at", 1)]).skip((page - 1) * size).limit(size))
             return jsonify(success=True, page=page, page_size=size, total=events.PARTICIPANTS.count_documents(query), participants=rows)
         except events.EventError as exc:
             return _error(exc)
@@ -215,7 +215,7 @@ def admin_create_default_invasion():
                 "description": "Criaturas corrompidas ameaçam Eldora. Una forças para estabilizar a fenda e conquiste recompensas pessoais e coletivas.",
                 "banner": events.DEFAULT_INVASION_BANNER,
                 "starts_at": now.isoformat(), "ends_at": (now + timedelta(days=7)).isoformat(),
-                "global_goal": 5000, "daily_cap": 150, "min_level": 1,
+                "global_goal": events.META_MINIMA, "daily_cap": 150, "min_level": 1,
                 "rules": {"creature": 1, "elite": 5, "dungeon": 0, "event_boss": 0},
                 "corruption": {
                     "enabled": True,

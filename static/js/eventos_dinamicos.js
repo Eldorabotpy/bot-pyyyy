@@ -35,11 +35,12 @@
     async function renderEvent(){
         const id=encodeURIComponent(currentEvent.id), uid=encodeURIComponent(charId());
         const data=await getJson(`/api/eventos/${id}?user_id=${uid}`); currentEvent=data.event;
-        const ev=currentEvent, personal=ev.personal||{}, pct=Math.min(100,Math.round((ev.global_points/Math.max(1,ev.global_goal))*100));
+        const ev=currentEvent, personal=ev.personal||{}, pct=Number.isFinite(ev.progress_percent)?Math.min(100,ev.progress_percent):Math.min(100,Math.round((ev.global_points/Math.max(1,ev.global_goal))*100));
+        const semLimite=!!ev.daily_cap_suspended;
         const state={active:'ATIVO',scheduled:'PROGRAMADO',ended:'ENCERRADO',cancelled:'CANCELADO'}[ev.state]||ev.state;
         $('eventos-conteudo').innerHTML=`
           <header class="eventos-hero"><span class="eventos-kicker">Evento comunitário · ${state}</span><h2 id="eventos-titulo">${esc(ev.title)}</h2><p class="eventos-desc">${esc(ev.description||'')}</p></header>
-          <div class="eventos-meta"><span>⏳ <b data-event-end="${esc(ev.ends_at)}">${dateRemaining(ev.ends_at)}</b></span><span>🛡️ ${Number(ev.participant_count||0).toLocaleString('pt-BR')} participantes</span><span>🌑 Sua contribuição: ${Number(personal.points||0).toLocaleString('pt-BR')} pts</span><span>📅 Hoje: ${Number(personal.points_today||0).toLocaleString('pt-BR')} / ${Number(ev.daily_cap||0)}</span></div>
+          <div class="eventos-meta"><span>⏳ <b data-event-end="${esc(ev.ends_at)}">${dateRemaining(ev.ends_at)}</b></span><span>🛡️ ${Number(ev.participant_count||0).toLocaleString('pt-BR')} participantes</span><span>🌑 Sua contribuição: ${Number(personal.points||0).toLocaleString('pt-BR')} pts</span><span>📅 Hoje: ${Number(personal.points_today||0).toLocaleString('pt-BR')}${semLimite?' pts · sem limite diário':` / ${Number(ev.daily_cap||0)}`}</span></div>
           <div class="eventos-progress-label"><span>Progresso coletivo</span><b>${Number(ev.global_points||0).toLocaleString('pt-BR')} / ${Number(ev.global_goal||0).toLocaleString('pt-BR')}</b></div><div class="eventos-progress" aria-label="Progresso coletivo"><i style="width:${pct}%"></i></div>
           <nav class="eventos-tabs"><button class="${activeTab==='overview'?'active':''}" data-tab="overview">Visão geral</button><button class="${activeTab==='missions'?'active':''}" data-tab="missions">Missões</button><button class="${activeTab==='rewards'?'active':''}" data-tab="rewards">Recompensas</button><button class="${activeTab==='ranking'?'active':''}" data-tab="ranking">Ranking</button></nav>
           <div class="eventos-panel" id="eventos-panel"></div>`;
@@ -57,17 +58,23 @@
     async function renderTab(){
         const panel=$('eventos-panel'), ev=currentEvent, personal=ev.personal||{};
         if(activeTab==='overview'){
-            panel.innerHTML=`<div class="eventos-row"><div><b>${ev.global_completed_at?'Meta coletiva alcançada!':'Evento em andamento'}</b><small>${esc(ev.description||'Contribua para alcançar a meta coletiva do evento.')}</small></div><span class="eventos-pill">Meta ${Number(ev.global_goal).toLocaleString('pt-BR')} pts</span></div><div class="eventos-row"><div><b>Seu limite diário</b><small>Caçada manual e Premium compartilham o mesmo limite.</small></div><span class="eventos-pill">${Number(personal.points_today||0)} / ${Number(ev.daily_cap)} pts</span></div>`;
+            panel.innerHTML=`<div class="eventos-row"><div><b>${ev.global_completed_at?'Meta coletiva alcançada!':'Evento em andamento'}</b><small>${esc(ev.description||'Contribua para alcançar a meta coletiva do evento.')}</small></div><span class="eventos-pill">Meta ${Number(ev.global_goal).toLocaleString('pt-BR')} pts</span></div>${ev.daily_cap_suspended?`<div class="eventos-row"><div><b>Sem limite diário</b><small>Durante a Invasão Sombria cada monstro corrompido conta, sem teto por dia. A meta cresce 500 pontos a cada novo participante.</small></div><span class="eventos-pill">Hoje ${Number(personal.points_today||0).toLocaleString('pt-BR')} pts</span></div>`:`<div class="eventos-row"><div><b>Seu limite diário</b><small>Caçada manual e Premium compartilham o mesmo limite.</small></div><span class="eventos-pill">${Number(personal.points_today||0)} / ${Number(ev.daily_cap)} pts</span></div>`}`;
         } else if(activeTab==='missions'){
             const names={creature:'Derrotar criatura elegível',elite:'Derrotar monstro elite',dungeon:'Concluir masmorra elegível',event_boss:'Derrotar chefe do evento'};
-            panel.innerHTML=Object.entries(ev.rules||{}).map(([key,points])=>`<div class="eventos-row"><div><b>${names[key]||esc(key)}</b><small>Pontuação definida pelo servidor. Limite diário de ${Number(ev.daily_cap)} pontos.</small></div><span class="eventos-pill">+${Number(points)} pts</span></div>`).join('')||'<p class="eventos-empty">Nenhuma atividade configurada.</p>';
+            panel.innerHTML=Object.entries(ev.rules||{}).map(([key,points])=>`<div class="eventos-row"><div><b>${names[key]||esc(key)}</b><small>Pontuação definida pelo servidor. ${ev.daily_cap_suspended?'Sem limite diário durante a invasão.':`Limite diário de ${Number(ev.daily_cap)} pontos.`}</small></div><span class="eventos-pill">+${Number(points)} pts</span></div>`).join('')||'<p class="eventos-empty">Nenhuma atividade configurada.</p>';
         } else if(activeTab==='rewards'){
             const tiers=(ev.tiers_view||[]).map(row=>`<div class="eventos-row"><div><b>Marco ${row.tier} · ${Number(row.points)} pontos</b><small>${esc(rewardText(row.reward))}</small></div><button class="eventos-claim" ${row.state!=='available'?'disabled':''} data-claim-tier="${row.tier}">${row.state==='claimed'?'Resgatada':row.state==='available'?'Resgatar':'Bloqueada'}</button></div>`).join('');
-            const collectiveAvailable=!!ev.global_completed_at&&Number(personal.points||0)>=Number(ev.collective_min_points||1)&&!personal.collective_claimed;
-            const collectiveState=personal.collective_claimed?'Resgatada':collectiveAvailable?'Resgatar':'Bloqueada';
-            panel.innerHTML=`${tiers}<div class="eventos-row"><div><b>Recompensa coletiva</b><small>Requer meta global concluída e ${Number(ev.collective_min_points||1)} pontos pessoais · ${esc(rewardText(ev.collective_reward))}</small></div><button class="eventos-claim" ${collectiveAvailable?'':'disabled'} data-claim-collective="1">${collectiveState}</button></div>`;
+            let coletivas;
+            if(Array.isArray(ev.collective_tiers_view)){
+                coletivas=`<div class="eventos-row"><div><b>Recompensas coletivas</b><small>Liberadas quando o reino alcança cada faixa da meta. Requer ${Number(ev.collective_min_points||1)} pontos pessoais. Faixa alcançada não se perde se a meta subir.</small></div></div>`+ev.collective_tiers_view.map(row=>`<div class="eventos-row"><div><b>Meta coletiva ${Number(row.percent)}%${row.reached?' · alcançada':''}</b><small>${esc(rewardText(row.reward))}</small></div><button class="eventos-claim" ${row.state!=='available'?'disabled':''} data-claim-collective="${Number(row.tier)}">${row.state==='claimed'?'Resgatada':row.state==='available'?'Resgatar':'Bloqueada'}</button></div>`).join('');
+            } else {
+                const collectiveAvailable=!!ev.global_completed_at&&Number(personal.points||0)>=Number(ev.collective_min_points||1)&&!personal.collective_claimed;
+                const collectiveState=personal.collective_claimed?'Resgatada':collectiveAvailable?'Resgatar':'Bloqueada';
+                coletivas=`<div class="eventos-row"><div><b>Recompensa coletiva</b><small>Requer meta global concluída e ${Number(ev.collective_min_points||1)} pontos pessoais · ${esc(rewardText(ev.collective_reward))}</small></div><button class="eventos-claim" ${collectiveAvailable?'':'disabled'} data-claim-collective="1">${collectiveState}</button></div>`;
+            }
+            panel.innerHTML=`${tiers}${coletivas}`;
             panel.querySelectorAll('[data-claim-tier]').forEach(button=>button.addEventListener('click',()=>claim({tier:Number(button.dataset.claimTier)})));
-            panel.querySelector('[data-claim-collective]')?.addEventListener('click',()=>claim({collective:true}));
+            panel.querySelectorAll('[data-claim-collective]').forEach(button=>button.addEventListener('click',()=>claim(Array.isArray(ev.collective_tiers_view)?{collective:true,collective_tier:Number(button.dataset.claimCollective)}:{collective:true})));
         } else if(activeTab==='ranking'){
             const data=await getJson(`/api/eventos/${encodeURIComponent(ev.id)}/ranking?page=${rankingPage}`);
             const pages=Math.max(1,Math.ceil(data.total/data.page_size));

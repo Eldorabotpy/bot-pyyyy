@@ -50,16 +50,25 @@ def points_after_daily_cap(base_points, already_today, daily_cap):
     return min(max(0, int(base_points)), max(0, int(daily_cap) - int(already_today)))
 
 
-# Meta justa da Invasão Sombria: acompanha quem participa em vez de ser sempre 5000.
-# 100 pontos por participante, no mínimo 150 e no máximo a meta configurada no evento.
-# Como o número de participantes só cresce, a meta só cresce.
-META_POR_PARTICIPANTE = 100
-META_MINIMA = 150
+# Meta justa da Invasão Sombria: acompanha quem participa.
+# 500 pontos por participante, no mínimo 500, sem teto. A meta é recalculada
+# quando um jogador novo faz o primeiro ponto e nunca diminui.
+META_POR_PARTICIPANTE = 500
+META_MINIMA = 500
+
+# Faixas coletivas da Invasão Sombria (porcentagem da meta). A faixa de 100%
+# usa a recompensa coletiva configurada no evento. Uma faixa alcançada fica
+# registrada no evento e não se perde se a meta subir depois.
+FAIXAS_COLETIVAS = [25, 50, 75, 100]
+RECOMPENSAS_FAIXAS_COLETIVAS = [
+    {"gold": 100, "items": [{"item_id": "folha_sombria", "quantity": 2}]},
+    {"gold": 200, "items": [{"item_id": "essencia_purificadora", "quantity": 1}]},
+    {"gold": 350, "items": [{"item_id": "folha_sombria", "quantity": 4}]},
+]
 
 
-def meta_justa(participantes, meta_maxima):
-    maxima = max(1, int(meta_maxima or 0))
-    return min(maxima, max(META_MINIMA, META_POR_PARTICIPANTE * max(0, int(participantes or 0))))
+def meta_justa(participantes):
+    return max(META_MINIMA, META_POR_PARTICIPANTE * max(0, int(participantes or 0)))
 
 
 def usa_meta_justa(event):
@@ -67,8 +76,42 @@ def usa_meta_justa(event):
 
 
 def meta_justa_do_evento(event):
-    maxima = event.get("global_goal_max") or event.get("global_goal")
-    return meta_justa(event.get("participant_count", 0), maxima)
+    return meta_justa(event.get("participant_count", 0))
+
+
+def com_meta_atual(event):
+    """Invasões criadas com a regra antiga mostram já a meta por participante."""
+    if event and usa_meta_justa(event) and not event.get("global_completed_at"):
+        event["global_goal"] = max(int(event.get("global_goal", 0) or 0), meta_justa_do_evento(event))
+    return event
+
+
+def pontos_da_acao(event, kind, ja_hoje):
+    """Pontos de uma ação; a Invasão Sombria não tem teto diário."""
+    base = max(0, int((event.get("rules") or {}).get(kind, 0)))
+    if usa_meta_justa(event):
+        return base
+    return points_after_daily_cap(base, ja_hoje, event.get("daily_cap", 0))
+
+
+def faixas_coletivas_alcancadas(pontos, meta):
+    pontos, meta = max(0, int(pontos or 0)), max(1, int(meta or 0))
+    return [i for i, pct in enumerate(FAIXAS_COLETIVAS) if pontos * 100 >= pct * meta]
+
+
+def faixas_coletivas_do_evento(event):
+    """Faixas já alcançadas: as registradas mais as que o progresso atual cobre."""
+    faixas = {int(i) for i in (event.get("collective_tiers_reached") or [])}
+    faixas.update(faixas_coletivas_alcancadas(event.get("global_points", 0), event.get("global_goal", 0)))
+    if event.get("global_completed_at"):
+        faixas.add(len(FAIXAS_COLETIVAS) - 1)
+    return sorted(faixas)
+
+
+def recompensa_faixa_coletiva(event, indice):
+    if indice == len(FAIXAS_COLETIVAS) - 1:
+        return deepcopy(event.get("collective_reward") or {})
+    return deepcopy(RECOMPENSAS_FAIXAS_COLETIVAS[indice])
 
 
 def ensure_indexes():
@@ -248,8 +291,8 @@ def create_event(data: dict):
         "updated_at": now,
     }
     if usa_meta_justa(doc):
-        doc["global_goal_max"] = doc["global_goal"]
-        doc["global_goal"] = meta_justa(0, doc["global_goal_max"])
+        doc["global_goal"] = meta_justa(0)
+        doc["collective_tiers_reached"] = []
     result = EVENTS.insert_one(doc)
     return _public({**doc, "_id": result.inserted_id})
 
@@ -306,7 +349,7 @@ def ensure_monthly_invasion_events(now=None):
                 "title": "A Invasão Sombria",
                 "description": "Criaturas corrompidas ameaçam Eldora. Una forças para estabilizar a fenda e conquiste recompensas pessoais e coletivas.",
                 "banner": DEFAULT_INVASION_BANNER,
-                "global_goal": 5000,
+                "global_goal": META_MINIMA,
                 "daily_cap": 150,
                 "min_level": 1,
                 "rules": {"creature": 1, "elite": 5, "dungeon": 0, "event_boss": 0},
@@ -333,12 +376,12 @@ def update_event(event_id, data):
     normalized = normalize_config(merged)
     cfg = {key: normalized[key] for key in data if key in normalized}
     if usa_meta_justa(existing) and "global_goal" in cfg:
-        # O painel reenvia a meta atual; só um valor diferente vira a nova meta máxima.
+        # O painel reenvia a meta atual; só um valor diferente muda a meta,
+        # e nunca abaixo da meta por participantes.
         if int(cfg["global_goal"]) == int(existing.get("global_goal", 0)):
             cfg.pop("global_goal")
         else:
-            cfg["global_goal_max"] = int(cfg["global_goal"])
-            cfg["global_goal"] = meta_justa(existing.get("participant_count", 0), cfg["global_goal_max"])
+            cfg["global_goal"] = max(int(cfg["global_goal"]), meta_justa(existing.get("participant_count", 0)))
     cfg["updated_at"] = utcnow()
     doc = EVENTS.find_one_and_update({"_id": _event_id(event_id), "state": {"$in": ["scheduled", "active"]}}, {"$set": cfg}, return_document=ReturnDocument.AFTER)
     if not doc:
@@ -373,7 +416,7 @@ def list_events(include_past=False):
     ensure_indexes()
     close_expired_events()
     query = {} if include_past else {"state": {"$in": ["scheduled", "active"]}}
-    return [_public(x) for x in EVENTS.find(query).sort("starts_at", -1).limit(50)]
+    return [_public(com_meta_atual(x)) for x in EVENTS.find(query).sort("starts_at", -1).limit(50)]
 
 
 def active_corruption_event(now=None):
@@ -422,7 +465,7 @@ def active_corruption_event(now=None):
 
 def event_detail(event_id, character_id=None):
     close_expired_events()
-    doc = EVENTS.find_one({"_id": _event_id(event_id)})
+    doc = com_meta_atual(EVENTS.find_one({"_id": _event_id(event_id)}))
     if not doc:
         raise EventError("Evento não encontrado.")
     participant = PARTICIPANTS.find_one({"event_id": doc["_id"], "character_id": str(character_id)}) if character_id else None
@@ -440,7 +483,43 @@ def event_detail(event_id, character_id=None):
     safe["rewards"] = rewards
     safe["personal"] = _public(participant) if participant else {"points": 0, "points_today": 0, "claimed_tiers": [], "collective_claimed": False}
     safe["tiers_view"] = [{"tier": i + 1, "points": points, "reward": rewards[i], "state": "claimed" if participant and i in participant.get("claimed_tiers", []) else "available" if participant and participant.get("points", 0) >= points else "locked"} for i, points in enumerate(doc["tiers"])]
+    if usa_meta_justa(doc):
+        safe["daily_cap_suspended"] = True
+        alcancadas = faixas_coletivas_do_evento(doc)
+        # A meta sobe com novos participantes; a barra não volta abaixo da faixa já alcançada.
+        atual = min(100, int(doc.get("global_points", 0)) * 100 // max(1, int(doc.get("global_goal", 0))))
+        safe["progress_percent"] = max([atual] + [FAIXAS_COLETIVAS[i] for i in alcancadas])
+        resgatadas = _faixas_coletivas_resgatadas(participant)
+        pontos_ok = bool(participant) and int(participant.get("points", 0)) >= int(doc.get("collective_min_points", 1))
+        safe["collective_tiers_view"] = [
+            {
+                "tier": i + 1,
+                "percent": pct,
+                "reached": i in alcancadas,
+                "reward": _recompensa_faixa_para(doc, player, character_id, i),
+                "state": "claimed" if i in resgatadas else "available" if i in alcancadas and pontos_ok else "locked",
+            }
+            for i, pct in enumerate(FAIXAS_COLETIVAS)
+        ]
     return safe
+
+
+def _faixas_coletivas_resgatadas(participant):
+    resgatadas = {int(i) for i in ((participant or {}).get("collective_claimed_tiers") or [])}
+    if (participant or {}).get("collective_claimed"):
+        resgatadas.add(len(FAIXAS_COLETIVAS) - 1)
+    return resgatadas
+
+
+def _recompensa_faixa_para(event, player, character_id, indice):
+    reward = recompensa_faixa_coletiva(event, indice)
+    if not player:
+        return reward
+    # A faixa de 100% mantém a mesma chave do antigo prêmio coletivo.
+    chave = f"{event.get('_id')}:{character_id}:collective"
+    if indice != len(FAIXAS_COLETIVAS) - 1:
+        chave += f":{indice + 1}"
+    return _resolve_skill_tome_markers(reward, player, chave)
 
 
 def _event_rewards_for_player(event, player=None, character_id=None):
@@ -526,7 +605,7 @@ def contribute(character_id, action_key, kind, *, character_name="Aventureiro", 
             pkey = {"event_id": event["_id"], "character_id": str(character_id)}
             participant = PARTICIPANTS.find_one(pkey, session=s)
             current_today = int((participant or {}).get("points_today", 0)) if (participant or {}).get("day_key") == daily_key else 0
-            amount = points_after_daily_cap(event["rules"][kind], current_today, event["daily_cap"])
+            amount = pontos_da_acao(event, kind, current_today)
             CONTRIBUTIONS.insert_one({"_id": contribution_id, "event_id": event["_id"], "character_id": str(character_id), "action_key": action_key, "kind": kind, "points_awarded": amount, "origin": origin, "battle_id": str(battle_id) if battle_id else None, "created_at": now}, session=s)
             if not participant:
                 PARTICIPANTS.insert_one({**pkey, "character_name": str(player.get("character_name") or character_name)[:80], "points": 0, "points_today": 0, "day_key": daily_key, "claimed_tiers": [], "collective_claimed": False, "created_at": now}, session=s)
@@ -544,8 +623,15 @@ def contribute(character_id, action_key, kind, *, character_name="Aventureiro", 
             if usa_meta_justa(updated) and not updated.get("global_completed_at"):
                 nova_meta = meta_justa_do_evento(updated)
                 if nova_meta > int(updated.get("global_goal", 0)):
-                    EVENTS.update_one({"_id": event["_id"]}, {"$set": {"global_goal": nova_meta, "global_goal_max": updated.get("global_goal_max") or updated.get("global_goal")}}, session=s)
+                    EVENTS.update_one({"_id": event["_id"]}, {"$set": {"global_goal": nova_meta}}, session=s)
                     updated["global_goal"] = nova_meta
+            if usa_meta_justa(updated):
+                novas_faixas = [
+                    i for i in faixas_coletivas_alcancadas(updated.get("global_points", 0), updated["global_goal"])
+                    if i not in (updated.get("collective_tiers_reached") or [])
+                ]
+                if novas_faixas:
+                    EVENTS.update_one({"_id": event["_id"]}, {"$addToSet": {"collective_tiers_reached": {"$each": novas_faixas}}}, session=s)
             if updated.get("global_points", 0) >= updated["global_goal"] and not updated.get("global_completed_at"):
                 EVENTS.update_one({"_id": event["_id"], "global_completed_at": None}, {"$set": {"global_completed_at": now}}, session=s)
             awards.append({"awarded": amount, "event_id": str(event["_id"])})
@@ -570,7 +656,7 @@ def _apply_reward(player, reward):
         add_item_to_inventory(player, item["item_id"], int(item["quantity"]))
 
 
-def claim_reward(character_id, event_id, *, tier=None, collective=False):
+def claim_reward(character_id, event_id, *, tier=None, collective=False, collective_tier=None):
     ensure_indexes()
     event_oid = _event_id(event_id)
     session = EVENTS.database.client.start_session()
@@ -585,7 +671,33 @@ def claim_reward(character_id, event_id, *, tier=None, collective=False):
         participant = PARTICIPANTS.find_one(pkey, session=s)
         if not participant:
             raise EventError("Você ainda não contribuiu para este evento.")
-        if collective:
+        if collective and usa_meta_justa(event):
+            ultima = len(FAIXAS_COLETIVAS) - 1
+            try:
+                index = int(collective_tier) - 1 if collective_tier is not None else ultima
+            except (TypeError, ValueError):
+                raise EventError("Faixa coletiva inválida.")
+            if index < 0 or index > ultima:
+                raise EventError("Faixa coletiva inválida.")
+            if index not in faixas_coletivas_do_evento(event) or participant.get("points", 0) < event.get("collective_min_points", 1):
+                raise EventError("Essa faixa coletiva ainda não está disponível para você.")
+            if index in _faixas_coletivas_resgatadas(participant):
+                raise EventError("Recompensa coletiva já resgatada.")
+            player = users_collection.find_one({"_id": ObjectId(str(character_id))}, session=s)
+            if not player:
+                raise EventError("Personagem não encontrado.")
+            reward = _recompensa_faixa_para(event, player, character_id, index)
+            from modules.player.inventory import can_add_bundle
+            fits, bag_error, _ = can_add_bundle(player, reward.get("items", []))
+            if not fits:
+                raise EventError(f"{bag_error} Libere espaço na mochila e resgate novamente.")
+            filtro = {**pkey, "collective_claimed_tiers": {"$ne": index}, "points": {"$gte": event.get("collective_min_points", 1)}}
+            mudanca = {"$addToSet": {"collective_claimed_tiers": index}, "$set": {"updated_at": now}}
+            if index == ultima:
+                filtro["collective_claimed"] = {"$ne": True}
+                mudanca["$set"]["collective_claimed"] = True
+            updated = PARTICIPANTS.update_one(filtro, mudanca, session=s)
+        elif collective:
             if not event.get("global_completed_at") or participant.get("points", 0) < event.get("collective_min_points", 1):
                 raise EventError("A recompensa coletiva ainda não está disponível para você.")
             if participant.get("collective_claimed"):

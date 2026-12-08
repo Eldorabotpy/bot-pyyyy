@@ -6,25 +6,68 @@ from modules.events.dynamic_event_service import (
     DEFAULT_TIERS,
     EventError,
     ITEMS_DATA,
+    FAIXAS_COLETIVAS,
+    RECOMPENSAS_FAIXAS_COLETIVAS,
+    com_meta_atual,
+    faixas_coletivas_alcancadas,
+    faixas_coletivas_do_evento,
     meta_justa,
     monthly_invasion_windows,
     normalize_config,
     points_after_daily_cap,
+    pontos_da_acao,
+    recompensa_faixa_coletiva,
     usa_meta_justa,
 )
 
 
 class DynamicEventConfigTests(unittest.TestCase):
     def test_invasion_goal_scales_with_participants(self):
-        self.assertEqual(meta_justa(0, 5000), 150)
-        self.assertEqual(meta_justa(1, 5000), 150)
-        self.assertEqual(meta_justa(3, 5000), 300)
-        self.assertEqual(meta_justa(9, 5000), 900)
-        self.assertEqual(meta_justa(80, 5000), 5000)
+        self.assertEqual(meta_justa(0), 500)
+        self.assertEqual(meta_justa(1), 500)
+        self.assertEqual(meta_justa(3), 1500)
+        self.assertEqual(meta_justa(9), 4500)
 
-    def test_invasion_goal_never_exceeds_configured_goal(self):
-        self.assertEqual(meta_justa(10, 400), 400)
-        self.assertEqual(meta_justa(1, 100), 100)
+    def test_old_invasion_shows_current_goal(self):
+        antigo = {"event_key": "invasao-sombria-mensal-202701", "global_goal": 150, "participant_count": 0}
+        self.assertEqual(com_meta_atual(antigo)["global_goal"], 500)
+        concluido = {"event_key": "invasao-sombria-x", "global_goal": 150, "participant_count": 3, "global_completed_at": 1}
+        self.assertEqual(com_meta_atual(concluido)["global_goal"], 150)
+
+    def test_invasion_goal_has_no_upper_limit(self):
+        self.assertEqual(meta_justa(80), 40000)
+
+    def test_invasion_ignores_daily_cap_but_other_events_keep_it(self):
+        invasao = {"event_key": "invasao-sombria-mensal-202701", "rules": {"elite": 5}, "daily_cap": 150}
+        outro = {"event_key": "evento-natal", "rules": {"elite": 5}, "daily_cap": 150}
+        self.assertEqual(pontos_da_acao(invasao, "elite", 150), 5)
+        self.assertEqual(pontos_da_acao(invasao, "elite", 5000), 5)
+        self.assertEqual(pontos_da_acao(outro, "elite", 148), 2)
+        self.assertEqual(pontos_da_acao(outro, "elite", 150), 0)
+
+    def test_collective_tiers_follow_goal_percentages(self):
+        self.assertEqual(FAIXAS_COLETIVAS, [25, 50, 75, 100])
+        self.assertEqual(faixas_coletivas_alcancadas(124, 500), [])
+        self.assertEqual(faixas_coletivas_alcancadas(125, 500), [0])
+        self.assertEqual(faixas_coletivas_alcancadas(374, 500), [0, 1])
+        self.assertEqual(faixas_coletivas_alcancadas(500, 500), [0, 1, 2, 3])
+
+    def test_reached_collective_tier_is_kept_when_goal_rises(self):
+        # 300/500 alcançou 25% e 50%; um jogador novo leva a meta a 1000.
+        evento = {"global_points": 300, "global_goal": 1000, "collective_tiers_reached": [0, 1]}
+        self.assertEqual(faixas_coletivas_do_evento(evento), [0, 1])
+        evento["global_completed_at"] = datetime(2027, 1, 2, tzinfo=timezone.utc)
+        self.assertEqual(faixas_coletivas_do_evento(evento), [0, 1, 3])
+
+    def test_collective_tier_rewards(self):
+        evento = {"collective_reward": {"gold": 750, "items": [{"item_id": "essencia_purificadora", "quantity": 2}]}}
+        self.assertEqual(recompensa_faixa_coletiva(evento, 0), {"gold": 100, "items": [{"item_id": "folha_sombria", "quantity": 2}]})
+        self.assertEqual(recompensa_faixa_coletiva(evento, 1), {"gold": 200, "items": [{"item_id": "essencia_purificadora", "quantity": 1}]})
+        self.assertEqual(recompensa_faixa_coletiva(evento, 2), {"gold": 350, "items": [{"item_id": "folha_sombria", "quantity": 4}]})
+        self.assertEqual(recompensa_faixa_coletiva(evento, 3), evento["collective_reward"])
+        for reward in RECOMPENSAS_FAIXAS_COLETIVAS:
+            for item in reward["items"]:
+                self.assertTrue(ITEMS_DATA[item["item_id"]].get("stackable"))
 
     def test_only_shadow_invasions_use_fair_goal(self):
         self.assertTrue(usa_meta_justa({"event_key": "invasao-sombria-mensal-202612"}))
