@@ -70,6 +70,16 @@ FRENTES_INVASAO = [
     },
 ]
 
+def fator_premio_final(parcial, eliminado):
+    """Prêmio final: metade na vitória parcial e metade para quem foi eliminado."""
+    fator = 1.0
+    if parcial:
+        fator *= 0.5
+    if eliminado:
+        fator *= 0.5
+    return fator
+
+
 class GerenciadorInvasao:
     def __init__(self, socket_instancia):
         self.socketio = socket_instancia
@@ -207,8 +217,11 @@ class GerenciadorInvasao:
 
 
     def _preparar_escalonamento_invasao(self, jogadores_online):
-        self.ids_jogadores_evento = self._extrair_ids_online(jogadores_online)
-
+        eliminados = set(map(str, getattr(self, "eliminados", []) or []))
+        self.ids_jogadores_evento = [
+            pid for pid in self._extrair_ids_online(jogadores_online)
+            if pid not in eliminados
+        ]
         qtd = len(self.ids_jogadores_evento)
         self.jogadores_ativos = max(1, min(MAX_JOGADORES_INVASAO, qtd))
 
@@ -314,10 +327,23 @@ class GerenciadorInvasao:
         if self.evento_ativo:
             return
 
+        # Sem nenhum herói na Capital, a invasão não acontece.
+        if not self._extrair_ids_online(jogadores_online):
+            self.preparacao_ativa = False
+            self.timer_preparacao = None
+            self.tempo_final_evento = 0
+            self.socketio.emit('alertaInvasao', {
+                "mensagem": "🛡️ Não havia heróis na Capital, mas os portões resistiram: a invasão não aconteceu desta vez.",
+                "resultado": "cancelada"
+            })
+            self.socketio.emit('eventoEncerrado', {"resultado": "cancelada"})
+            return
         self.evento_ativo = True
         self.preparacao_ativa = False
         self.timer_preparacao = None
         self.onda_atual = 1
+        # Frentes perdidas em qualquer onda contam para o resultado final.
+        self.frentes_perdidas_total = 0
         self.registro_dano = {}
         self.eliminados = []
         self.recompensas_raid_entregues = set()
@@ -326,8 +352,9 @@ class GerenciadorInvasao:
         self.contador_invocacoes = 0
         self.cooldowns_ataque.clear()
 
+        # Guarda a referência viva dos jogadores online para recontar a cada onda.
+        self.jogadores_online_ref = jogadores_online
         self._preparar_escalonamento_invasao(jogadores_online)
-
         duracao_segundos = 1800.0
         self.tempo_final_evento = time.time() + duracao_segundos
 
@@ -362,6 +389,15 @@ class GerenciadorInvasao:
         self.frentes_concluidas = set()
         self.frentes_perdidas = set()
 
+        # A partir da onda 2, conta de novo quem está na Capital (sem os
+        # eliminados) e ajusta frentes e força. Quem chegou no meio da onda
+        # anterior passa a contar agora.
+        if numero_onda > 1 and getattr(self, "jogadores_online_ref", None) is not None:
+            try:
+                self._preparar_escalonamento_invasao(self.jogadores_online_ref)
+            except Exception:
+                import traceback
+                traceback.print_exc()
         dados_onda = WAVE_DEFINITIONS.get(numero_onda)
 
         if not dados_onda:
@@ -967,8 +1003,8 @@ class GerenciadorInvasao:
         self.socketio.emit('monstroInvasaoMorreu', monstro_id)
 
         if monstro.get('is_boss'):
-            self.socketio.emit('alertaInvasao', {"mensagem": "👑 O BOSS FOI ESMAGADO!"})
-            self.distribuir_loot_boss(monstro.get('nome', 'Boss'), users_collection)
+            # O chefe é vencido na luta por turnos da frente; o prêmio vem de lá.
+            pass
         else:
             onda_ref = int(getattr(self, 'onda_atual', 1) or 1)
             xp_ganho = 15 * onda_ref
@@ -1020,67 +1056,19 @@ class GerenciadorInvasao:
             except ImportError:
                 from modules.game_data.data import WAVE_DEFINITIONS
 
+            ids_ativas = {f.get("id") for f in (getattr(self, "frentes_ativas", []) or []) if f.get("id")}
+            resolvidas = set(getattr(self, "frentes_concluidas", set())) | set(getattr(self, "frentes_perdidas", set()))
+            if getattr(self, "frentes_em_raid", set()) or getattr(self, "onda_em_transicao", False) or not ids_ativas.issubset(resolvidas):
+                # Ainda há frentes em luta: quem fecha a onda é o resultado delas.
+                return
             if proxima in WAVE_DEFINITIONS:
+                self.onda_em_transicao = True
                 agora = time.time()
                 restante = int(max(0, getattr(self, 'tempo_final_evento', agora + 1800) - agora))
                 self.socketio.emit('alertaInvasao', {"mensagem": f"⚠️ ONDA {proxima} COMEÇA EM 10 SEGUNDOS!", "tempo_restante": restante, "onda": proxima})
                 threading.Timer(10.0, self.iniciar_onda, args=[proxima]).start()
             else:
-                self.finalizar_invasao_vitoria()
-
-    def distribuir_loot_boss(self, nome_boss, users_collection):
-        import random
-
-        for player_id, dano in list(self.registro_dano.items()):
-            if player_id in self.eliminados:
-                continue
-
-            ouro_ganho = max(1, int(dano * 0.1))
-            xp_ganho = max(1, int(dano * 0.5))
-            xp_do_passe = 50
-
-            itens_extra = {}
-            mensagem_drops = "<br>🏅 +10 Fragmentos de Bravura"
-
-            if random.randint(1, 100) <= 40:
-                itens_extra["pocao_cura_leve"] = 1
-                mensagem_drops += "<br>❤️ +1 Poção de Cura Leve"
-
-            ok, info_level = self._aplicar_recompensa_direta_invasao(
-                player_id=player_id,
-                users_collection=users_collection,
-                xp_ganho=xp_ganho,
-                ouro_ganho=ouro_ganho,
-                xp_passe=xp_do_passe,
-                fragmentos=10,
-                itens_extra=itens_extra
-            )
-
-            if not ok:
-                continue
-
-            msg_level = ""
-            if info_level and info_level.get("level_up"):
-                msg_level = f"<br>✨ Subiu para o nível {info_level.get('novo_level')}!"
-
-            self.socketio.emit('lootRecebido', {
-                "tipo": "invasao_boss_mapa",
-                "player_id": str(player_id),
-                "monstro": nome_boss,
-                "ouro": int(ouro_ganho),
-                "xp": int(xp_ganho),
-                "xp_passe": int(xp_do_passe),
-                "fragmentos": 10,
-                "mensagem": (
-                    f"✨ <b>Recompensa do {nome_boss}</b>:<br>"
-                    f"💰 +{ouro_ganho} Ouro<br>"
-                    f"🌟 +{xp_ganho} XP<br>"
-                    f"🎫 +{xp_do_passe} XP Passe"
-                    f"{mensagem_drops}{msg_level}"
-                )
-            })
-
-        self.registro_dano.clear()
+                self.finalizar_invasao_vitoria(parcial=int(getattr(self, "frentes_perdidas_total", 0) or 0) > 0)
 
     def jogador_levou_dano_minion(self, player_id, player_nome, db_collection):
         if not self.evento_ativo or player_id in self.eliminados:
@@ -1633,6 +1621,7 @@ class GerenciadorInvasao:
                         f"event-boss:{raid_id}",
                         "event_boss",
                         origin="invasion_raid",
+                        onda=int(metadata.get("onda") or getattr(self, "onda_atual", 1) or 1),
                     )
             except Exception:
                 import traceback
@@ -1660,9 +1649,9 @@ class GerenciadorInvasao:
             self.frentes_em_raid.discard(frente_id)
             if resultado == "vitoria":
                 self.frentes_concluidas.add(frente_id)
-            else:
+            elif frente_id not in self.frentes_perdidas:
                 self.frentes_perdidas.add(frente_id)
-
+                self.frentes_perdidas_total = int(getattr(self, "frentes_perdidas_total", 0) or 0) + 1
         # 3. Marca resultado da frente
         if resultado == "vitoria":
             self.socketio.emit("alertaInvasao", {
@@ -1739,6 +1728,10 @@ class GerenciadorInvasao:
         if not ids_frentes_ativas.issubset(resolvidas):
             return
 
+        # Se todas as frentes desta onda caíram, a Capital cai na hora.
+        if not (ids_frentes_ativas & set(getattr(self, "frentes_concluidas", set()))):
+            self.capital_caiu()
+            return
         if self.onda_em_transicao:
             return
 
@@ -1759,32 +1752,40 @@ class GerenciadorInvasao:
             threading.Timer(10.0, self.iniciar_onda, args=[proxima]).start()
 
         else:
-            frentes_perdidas_final = set(getattr(self, "frentes_perdidas", set()) or [])
+            # A Capital resistiu até o fim. Se alguma frente caiu em
+            # qualquer onda, a vitória é parcial.
+            self.finalizar_invasao_vitoria(
+                parcial=int(getattr(self, "frentes_perdidas_total", 0) or 0) > 0
+            )
 
-            if frentes_perdidas_final:
+    def capital_caiu(self):
+        """Todas as frentes de uma onda caíram: derrota imediata."""
+        if not self.evento_ativo:
+            return
+        self.evento_ativo = False
+        self.monstros_vivos.clear()
+        timer = getattr(self, "timer_evento", None)
+        if timer:
+            timer.cancel()
+        self.socketio.emit("alertaInvasao", {
+            "mensagem": "💀 TODAS AS FRENTES CAÍRAM! A CAPITAL CAIU... 💀",
+            "resultado": "derrota",
+            "onda": int(getattr(self, "onda_atual", 1) or 1)
+        })
+        self.socketio.emit("eventoEncerrado", {
+            "resultado": "derrota"
+        })
 
-                self.evento_ativo = False
-                self.monstros_vivos.clear()
-
-                self.socketio.emit("alertaInvasao", {
-                    "mensagem": "💀 A INVASÃO TERMINOU EM DERROTA! Uma ou mais frentes caíram...",
-                    "resultado": "derrota",
-                    "onda": int(getattr(self, "onda_atual", 1) or 1)
-                })
-
-                self.socketio.emit("eventoEncerrado", {
-                    "resultado": "derrota"
-                })
-
-            else:
-                self.finalizar_invasao_vitoria()
-
-    def finalizar_invasao_vitoria(self):
+    def finalizar_invasao_vitoria(self, parcial=False):
         from modules.player.core import users_collection
         import traceback
 
+        if not self.evento_ativo:
+            return
         self.evento_ativo = False
-
+        timer = getattr(self, "timer_evento", None)
+        if timer:
+            timer.cancel()
         if not hasattr(self, "participantes_invasao"):
             self.participantes_invasao = set()
 
@@ -1797,16 +1798,16 @@ class GerenciadorInvasao:
         xp_final = 400
         xp_passe_final = 80
         fragmentos_finais = 25
-
         for player_id in participantes:
+            fator = fator_premio_final(parcial, str(player_id) in set(map(str, getattr(self, "eliminados", []) or [])))
             try:
                 self._aplicar_recompensa_direta_invasao(
                     player_id=player_id,
                     users_collection=users_collection,
-                    xp_ganho=xp_final,
-                    ouro_ganho=ouro_final,
-                    xp_passe=xp_passe_final,
-                    fragmentos=fragmentos_finais
+                    xp_ganho=int(xp_final * fator),
+                    ouro_ganho=int(ouro_final * fator),
+                    xp_passe=int(xp_passe_final * fator),
+                    fragmentos=int(fragmentos_finais * fator)
                 )
             except Exception:
                 traceback.print_exc()
@@ -1819,8 +1820,12 @@ class GerenciadorInvasao:
         # ==========================================
         dados_encerramento = {
             "resultado": "vitoria",
-            "titulo": "VITÓRIA!\nO Reino foi Salvo",
+            "parcial": bool(parcial),
+            "titulo": "VITÓRIA PARCIAL!\nA Capital resistiu" if parcial else "VITÓRIA!\nO Reino foi Salvo",
             "fala_npc": (
+            "A Capital resistiu, mas perdemos frentes.\n"
+            "Metade das recompensas está no baú."
+            ) if parcial else (
             "Glória aos Heróis!\n"
             "As recompensas estão no baú!"
             ),
@@ -1832,7 +1837,10 @@ class GerenciadorInvasao:
         self.socketio.emit(
             'alertaInvasao',
             {
-                "mensagem": "🏆 A INVASÃO FOI REPELIDA COM SUCESSO! 🏆",
+                "mensagem": (
+                    "🏆 A CAPITAL RESISTIU! VITÓRIA PARCIAL: METADE DO PRÊMIO FINAL. 🏆"
+                    if parcial else "🏆 A INVASÃO FOI REPELIDA COM SUCESSO! 🏆"
+                ),
                 "resultado": "vitoria"
             }
         )

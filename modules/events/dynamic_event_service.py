@@ -86,6 +86,14 @@ def com_meta_atual(event):
     return event
 
 
+# Chefe vencido na invasão dos portões: 10 pontos vezes o número da onda.
+PONTOS_CHEFE_INVASAO_POR_ONDA = 10
+
+
+def pontos_chefe_invasao(onda):
+    return PONTOS_CHEFE_INVASAO_POR_ONDA * max(1, int(onda or 1))
+
+
 def pontos_da_acao(event, kind, ja_hoje):
     """Pontos de uma ação; a Invasão Sombria não tem teto diário."""
     base = max(0, int((event.get("rules") or {}).get(kind, 0)))
@@ -566,7 +574,7 @@ def ranking(event_id, page=1, page_size=20):
     return {"page": page, "page_size": page_size, "total": PARTICIPANTS.count_documents({"event_id": doc["_id"], "points": {"$gt": 0}}), "entries": [{"rank": (page - 1) * page_size + i + 1, "name": row.get("character_name", "Aventureiro"), "points": int(row.get("points", 0))} for i, row in enumerate(rows)]}
 
 
-def contribute(character_id, action_key, kind, *, character_name="Aventureiro", origin="manual", battle_id=None, corruption_event_id=None):
+def contribute(character_id, action_key, kind, *, character_name="Aventureiro", origin="manual", battle_id=None, corruption_event_id=None, onda=None):
     """Award points once; all writes for an action are committed atomically."""
     ensure_indexes()
     now = utcnow()
@@ -585,13 +593,16 @@ def contribute(character_id, action_key, kind, *, character_name="Aventureiro", 
         awards = []
         daily_key = now.strftime("%Y-%m-%d")
         for event in active_events:
-            if kind not in event.get("rules", {}) or int(event.get("rules", {}).get(kind, 0)) <= 0:
+            # Chefe da invasão dos portões conta no Portal Sombrio pela onda,
+            # sem depender da regra salva no evento nem de monstro corrompido.
+            chefe_invasao = kind == "event_boss" and origin == "invasion_raid" and onda is not None and usa_meta_justa(event)
+            if not chefe_invasao and (kind not in event.get("rules", {}) or int(event.get("rules", {}).get(kind, 0)) <= 0):
                 continue
             corruption = event.get("corruption")
             if not isinstance(corruption, dict) and str(event.get("event_key", "")).startswith("invasao-sombria-"):
                 corruption = {"enabled": True, "chance": DEFAULT_CORRUPTION["chance"]}
             is_invasion = isinstance(corruption, dict) and corruption.get("enabled")
-            if is_invasion:
+            if is_invasion and not chefe_invasao:
                 # A invasão só progride com monstros que o servidor marcou
                 # como corrompidos para este evento específico.
                 if str(event["_id"]) != str(corruption_event_id or ""):
@@ -605,7 +616,7 @@ def contribute(character_id, action_key, kind, *, character_name="Aventureiro", 
             pkey = {"event_id": event["_id"], "character_id": str(character_id)}
             participant = PARTICIPANTS.find_one(pkey, session=s)
             current_today = int((participant or {}).get("points_today", 0)) if (participant or {}).get("day_key") == daily_key else 0
-            amount = pontos_da_acao(event, kind, current_today)
+            amount = pontos_chefe_invasao(onda) if chefe_invasao else pontos_da_acao(event, kind, current_today)
             CONTRIBUTIONS.insert_one({"_id": contribution_id, "event_id": event["_id"], "character_id": str(character_id), "action_key": action_key, "kind": kind, "points_awarded": amount, "origin": origin, "battle_id": str(battle_id) if battle_id else None, "created_at": now}, session=s)
             if not participant:
                 PARTICIPANTS.insert_one({**pkey, "character_name": str(player.get("character_name") or character_name)[:80], "points": 0, "points_today": 0, "day_key": daily_key, "claimed_tiers": [], "collective_claimed": False, "created_at": now}, session=s)

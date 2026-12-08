@@ -59,6 +59,10 @@ class DynamicEventConfigTests(unittest.TestCase):
         evento["global_completed_at"] = datetime(2027, 1, 2, tzinfo=timezone.utc)
         self.assertEqual(faixas_coletivas_do_evento(evento), [0, 1, 3])
 
+    def test_invasion_boss_points_by_wave(self):
+        from modules.events.dynamic_event_service import pontos_chefe_invasao
+        self.assertEqual([pontos_chefe_invasao(n) for n in (1, 2, 3, 4)], [10, 20, 30, 40])
+
     def test_collective_tier_rewards(self):
         evento = {"collective_reward": {"gold": 750, "items": [{"item_id": "essencia_purificadora", "quantity": 2}]}}
         self.assertEqual(recompensa_faixa_coletiva(evento, 0), {"gold": 100, "items": [{"item_id": "folha_sombria", "quantity": 2}]})
