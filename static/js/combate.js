@@ -111,6 +111,149 @@ function aplicarImagemLeveCombate(elemento, url) {
     return carregarImagemLeveCombate(url).catch(() => '');
 }
 
+// ==========================================
+// MONSTRO ANIMADO NA ARENA: usa a folha do mapa (quadros de 256 px em linha).
+// Se a folha não existir ou falhar, fica a imagem de combate de sempre.
+// ==========================================
+const PASTAS_MAPA_DO_COMBATE = { pradaria: 'pradaria_inicial', pedreira: 'pedreira_granito' };
+const PASTAS_SEM_FOLHA_MAPA = ['invasao', 'fenda', 'fenda_dimencional'];
+// Folhas desenhadas olhando para o outro lado (usado só se a comparação automática falhar).
+const MOBS_FOLHA_ESPELHADA = ['slime_verde', 'morcego_mana', 'cogumelo_gigante', 'ent_jovem', 'espectro_do_bosque',
+    'goblin_batedor', 'javali_com_presas', 'lobo_alfa', 'lobo_magro', 'xama_goblin', 'basilisco_jovem',
+    'gargula_de_vigia', 'golem_de_pedra_pequeno', 'kobold_escavador'];
+const quadrosMobCache = new Map();
+
+function urlFolhaMapaDoMob(urlCombate) {
+    const m = String(urlCombate || '').match(/\/assets\/mob\/combate\/([^/]+)\/([^/?#]+)\.(?:png|webp)/i);
+    if (!m || PASTAS_SEM_FOLHA_MAPA.includes(m[1])) return null;
+    const pasta = PASTAS_MAPA_DO_COMBATE[m[1]] || m[1];
+    return { id: m[2], url: `https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/mob/${pasta}/${m[2]}.png` };
+}
+
+function carregarImagemCors(src) {
+    return new Promise((resolve, reject) => {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = () => (im.naturalWidth > 0 ? resolve(im) : reject(new Error('Imagem vazia.')));
+        im.onerror = () => reject(new Error('Falha ao carregar ' + src));
+        im.src = src;
+    });
+}
+
+// Compara o 1º quadro com a arte de combate (normal e espelhado) em 32x32 para saber o lado.
+function folhaOlhaParaOutroLado(quadro, combate) {
+    const tam = 32;
+    const amostra = (fonte, sx, sy, sw, sh, espelhar) => {
+        const c = document.createElement('canvas'); c.width = tam; c.height = tam;
+        const ctx = c.getContext('2d');
+        if (espelhar) { ctx.translate(tam, 0); ctx.scale(-1, 1); }
+        ctx.drawImage(fonte, sx, sy, sw, sh, 0, 0, tam, tam);
+        const d = ctx.getImageData(0, 0, tam, tam).data;
+        const v = new Float32Array(tam * tam);
+        for (let i = 0; i < v.length; i++) v[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3 * (d[i * 4 + 3] / 255);
+        return v;
+    };
+    const caixaCombate = caixaOpaca(combate, 0, 0, combate.naturalWidth, combate.naturalHeight);
+    if (!caixaCombate) return null;
+    const a = amostra(quadro.canvas, quadro.x, quadro.y, quadro.w, quadro.h, false);
+    const b = amostra(combate, caixaCombate.x, caixaCombate.y, caixaCombate.w, caixaCombate.h, false);
+    const bf = amostra(combate, caixaCombate.x, caixaCombate.y, caixaCombate.w, caixaCombate.h, true);
+    let d0 = 0, d1 = 0;
+    for (let i = 0; i < a.length; i++) { d0 += (a[i] - b[i]) ** 2; d1 += (a[i] - bf[i]) ** 2; }
+    if (Math.abs(d0 - d1) / Math.max(d0, d1, 1) < 0.08) return false; // quase simétrico: não vira
+    return d1 < d0;
+}
+
+function caixaOpaca(fonte, sx, sy, sw, sh) {
+    const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(fonte, sx, sy, sw, sh, 0, 0, sw, sh);
+    const d = ctx.getImageData(0, 0, sw, sh).data;
+    let x0 = sw, y0 = sh, x1 = -1, y1 = -1;
+    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+        if (d[(y * sw + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    return x1 < 0 ? null : { x: sx + x0, y: sy + y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
+// Recorta os quadros pela caixa que cabe em todos (o monstro não "pula"), vira se preciso e
+// devolve URLs de blob já decodificadas.
+async function prepararQuadrosMob(urlCombate, srcCombateCarregado) {
+    const folha = urlFolhaMapaDoMob(urlCombate);
+    if (!folha) return null;
+    if (quadrosMobCache.has(folha.url)) return quadrosMobCache.get(folha.url);
+    const promessa = (async () => {
+        const img = await carregarImagemCors(folha.url);
+        const lado = img.naturalHeight;
+        const total = Math.floor(img.naturalWidth / lado);
+        if (!lado || total < 4 || img.naturalWidth % lado !== 0) return null;
+        const base = document.createElement('canvas');
+        base.width = img.naturalWidth; base.height = lado;
+        base.getContext('2d').drawImage(img, 0, 0);
+        let caixa = null;
+        for (let i = 0; i < total; i++) {
+            const c = caixaOpaca(base, i * lado, 0, lado, lado);
+            if (!c) continue;
+            const rel = { x0: c.x - i * lado, y0: c.y, x1: c.x - i * lado + c.w, y1: c.y + c.h };
+            caixa = caixa ? { x0: Math.min(caixa.x0, rel.x0), y0: Math.min(caixa.y0, rel.y0), x1: Math.max(caixa.x1, rel.x1), y1: Math.max(caixa.y1, rel.y1) } : rel;
+        }
+        if (!caixa) return null;
+        let espelhar = MOBS_FOLHA_ESPELHADA.includes(folha.id);
+        try {
+            const combate = await carregarImagemCors(srcCombateCarregado || urlCombate);
+            const r = folhaOlhaParaOutroLado({ canvas: base, x: caixa.x0, y: caixa.y0, w: caixa.x1 - caixa.x0, h: caixa.y1 - caixa.y0 }, combate);
+            if (r !== null) espelhar = r;
+        } catch (e) { /* sem comparação: usa a lista */ }
+        const w = caixa.x1 - caixa.x0, h = caixa.y1 - caixa.y0;
+        const urls = [];
+        for (let i = 0; i < total; i++) {
+            const c = document.createElement('canvas'); c.width = w; c.height = h;
+            const ctx = c.getContext('2d');
+            if (espelhar) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+            ctx.drawImage(base, i * lado + caixa.x0, caixa.y0, w, h, 0, 0, w, h);
+            const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+            if (!blob) return null;
+            urls.push(URL.createObjectURL(blob));
+        }
+        // Decodifica antes de animar para não piscar.
+        await Promise.all(urls.map(u => { const im = new Image(); im.src = u; return im.decode ? im.decode().catch(() => {}) : Promise.resolve(); }));
+        return urls;
+    })().catch(() => null);
+    quadrosMobCache.set(folha.url, promessa);
+    promessa.then(r => { if (!r) quadrosMobCache.delete(folha.url); });
+    return promessa;
+}
+
+function pararAnimacaoMobCombate() {
+    const anim = window.__eldoraAnimMobQuadros;
+    if (anim) { clearInterval(anim.timer); window.__eldoraAnimMobQuadros = null; }
+    const el = document.getElementById('sprite-mob');
+    if (el) { el.__eldoraQuadroAnim = false; el.classList.remove('mob-animado-folha'); }
+}
+
+async function animarMobCombate(el, urlCombate, srcCombateCarregado) {
+    if (!el || combateReduzMovimento()) return;
+    const pedido = (window.__eldoraPedidoAnimMob = (window.__eldoraPedidoAnimMob || 0) + 1);
+    const urls = await prepararQuadrosMob(urlCombate, srcCombateCarregado);
+    if (!urls || pedido !== window.__eldoraPedidoAnimMob) return;
+    // Se outra luta trocou a imagem enquanto preparava, não mexe.
+    const srcAtual = el.getAttribute('src') || '';
+    if (srcCombateCarregado && srcAtual !== srcCombateCarregado && srcAtual !== urlImagemLeveCombate(urlCombate)) return;
+    pararAnimacaoMobCombate();
+    el.__eldoraQuadroAnim = false;
+    el.classList.add('mob-animado-folha');
+    el.src = urls[0]; // o 1º quadro realinha a base pelos pés
+    let i = 0;
+    const timer = setInterval(() => {
+        if (!urls.includes(el.getAttribute('src'))) { pararAnimacaoMobCombate(); return; }
+        if (document.hidden || !el.offsetParent) return;
+        i = (i + 1) % urls.length;
+        el.__eldoraQuadroAnim = true; // troca de quadro não realinha a base
+        el.src = urls[i];
+    }, 170);
+    window.__eldoraAnimMobQuadros = { timer, urls };
+}
+
 function aplicarFundoLeveCombate(elemento, url) {
     if (!elemento || !url) return Promise.resolve('');
     const leve = urlImagemLeveCombate(url);
@@ -514,7 +657,7 @@ function eldoraAlinharPlataformas() {
             const img = document.getElementById(id);
             if (img && !img.__eldoraPlataforma) {
                 img.__eldoraPlataforma = true;
-                img.addEventListener('load', eldoraAlinharPlataformas);
+                img.addEventListener('load', () => { if (!img.__eldoraQuadroAnim) eldoraAlinharPlataformas(); });
             }
         });
         const arena = document.getElementById('arena-box');
@@ -1077,7 +1220,9 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         document.getElementById('hud-lvl-player').innerText = `LV.${est.player_level || '??'}`;
         
         const promessaHeroiArena = aplicarImagemLeveCombate(document.getElementById('sprite-player'), urlSpritePlayer);
+        pararAnimacaoMobCombate();
         const promessaMobArena = aplicarImagemLeveCombate(document.getElementById('sprite-mob'), est.mob_img);
+        promessaMobArena.then(src => animarMobCombate(document.getElementById('sprite-mob'), est.mob_img, src)).catch(() => {});
         travarComandosAteArteCarregar([promessaFundoArena, promessaHeroiArena, promessaMobArena]);
         document.getElementById('sprite-mob').classList.toggle('mob-corrompido', est.is_corrupted === true);
         
