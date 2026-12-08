@@ -2719,9 +2719,9 @@ class MapaScene extends Phaser.Scene {
             // antes da primeira consulta e depois atualizamos periodicamente.
             this.portalRefreshTimer?.remove(false);
             this.portalRefreshTimer = this.time.addEvent({
-                delay: 15000,
+                delay: 60000,
                 loop: true,
-                callback: () => this.atualizarPortalSombrio(),
+                callback: () => { if (!document.hidden) this.atualizarPortalSombrio(); },
             });
             this.time.delayedCall(500, () => this.atualizarPortalSombrio());
             this.events.once('shutdown', () => {
@@ -5595,17 +5595,42 @@ class MapaScene extends Phaser.Scene {
             });
         }
 
+        this.salvarPosicaoServidor();
+    }
+
+    // Salva a posição no servidor no máximo a cada 20 s (o socket já avisa os outros
+    // jogadores na hora). A última posição sempre é salva: com atraso, ou na hora em
+    // que o jogo vai para segundo plano. Cada envio conta no limite do worker.
+    salvarPosicaoServidor(agora = false) {
         const uid = localStorage.getItem("jogadorEldoraID");
-        if (uid) {
+        if (!uid || !this.player) return;
+        this.posicaoPendente = { x: Math.round(this.player.x), y: Math.round(this.player.y), regiao: this.regiaoAtual };
+        const enviar = () => {
+            clearTimeout(this.timerSalvarPosicao);
+            this.timerSalvarPosicao = null;
+            const pos = this.posicaoPendente;
+            if (!pos) return;
+            this.posicaoPendente = null;
+            this.ultimoSalvarPosicao = Date.now();
             fetch('/api/save_position', {
                 method: 'POST',
+                keepalive: true,
                 headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({
-                    user_id: uid,
-                    position: { x: Math.round(this.player.x), y: Math.round(this.player.y), regiao: this.regiaoAtual }
-                })
-            }).catch(()=>{}); 
+                body: JSON.stringify({ user_id: uid, position: pos })
+            }).catch(()=>{});
+        };
+        if (!this.ouvinteSalvarPosicao) {
+            this.ouvinteSalvarPosicao = () => { if (document.hidden && this.posicaoPendente) enviar(); };
+            document.addEventListener('visibilitychange', this.ouvinteSalvarPosicao);
+            this.events.once('shutdown', () => {
+                if (this.posicaoPendente) enviar();
+                document.removeEventListener('visibilitychange', this.ouvinteSalvarPosicao);
+                this.ouvinteSalvarPosicao = null;
+            });
         }
+        const espera = 20000 - (Date.now() - (this.ultimoSalvarPosicao || 0));
+        if (agora || espera <= 0) { enviar(); return; }
+        if (!this.timerSalvarPosicao) this.timerSalvarPosicao = setTimeout(enviar, espera);
     }
 
     gerarAnimacoes(skin) {
