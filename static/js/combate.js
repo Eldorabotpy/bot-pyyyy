@@ -1222,6 +1222,7 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         const promessaHeroiArena = aplicarImagemLeveCombate(document.getElementById('sprite-player'), urlSpritePlayer);
         // Cada luta começa sem legião; a do Necromante já baixa a arte dos esqueletos.
         if (window.LegiaoNecro) {
+            if (window.LegiaoNecro.usarPalco) window.LegiaoNecro.usarPalco(null);
             window.LegiaoNecro.limpar();
             if (String(est.classe_player || '').toLowerCase() === 'necromante') window.LegiaoNecro.preparar();
         }
@@ -4801,6 +4802,10 @@ function raidAtualizarSprites() {
 
     const jogadorVisual = raidJogadorVisualAtual();
 
+    if (window.LegiaoNecro && window.LegiaoNecro.mostrar) {
+        window.LegiaoNecro.mostrar(!!jogadorVisual && String(jogadorVisual.id || "") === raidMeuId());
+    }
+
     if (spriteHeroi && jogadorVisual) {
         const novaSrcHeroi = raidUrlHeroi(jogadorVisual);
 
@@ -4995,17 +5000,33 @@ function raidAnimarInvestida(atacanteId) {
     }
 }
 
+// Palco da raid para a legião do Necromante: os esqueletos ficam entre o herói e o "VS".
+const LEGIAO_PALCO_RAID = {
+    arena: "raid-palco", heroi: "raid-sprite-heroi", mob: "raid-sprite-mob", maxX: 0.5,
+    lugares: [
+        { x: 0.36, sobe: 0.00, tam: 0.50 }, { x: 0.45, sobe: 0.00, tam: 0.50 },
+        { x: 0.33, sobe: 0.16, tam: 0.43 }, { x: 0.40, sobe: 0.16, tam: 0.43 },
+        { x: 0.47, sobe: 0.16, tam: 0.43 }, { x: 0.37, sobe: 0.30, tam: 0.36 },
+        { x: 0.44, sobe: 0.30, tam: 0.36 }, { x: 0.50, sobe: 0.30, tam: 0.36 }
+    ]
+};
+
 function raidAnimarLogVisual(log, pacoteTurno) {
-    // 💀 Legião do Necromante: invocação no herói e ataque roxo no monstro.
+    // 💀 Legião do Necromante. A minha aparece no palco (sobe da terra e ataca);
+    // a de outro jogador só faz o monstro tremer e mostra o dano.
     if (log?.tipo === "invocacao") {
-        if (log.legiao === "invocar" && typeof window.animarMagiaSpriteGrid === "function") {
+        const minha = String(log.autor_id || "") === raidMeuId() && window.LegiaoNecro && window.LegiaoNecro.usarPalco;
+        const qtd = Number(log.esqueletos || 0);
+        if (minha) {
+            window.LegiaoNecro.usarPalco(LEGIAO_PALCO_RAID);
+            window.LegiaoNecro.mostrar(true);
+            if (log.legiao === "invocar") window.LegiaoNecro.invocar(qtd, true);
+            else if (log.legiao === "ataque") window.LegiaoNecro.atacar(qtd, raidDanoDoLog(log));
+        } else if (log.legiao === "invocar" && typeof window.animarMagiaSpriteGrid === "function") {
             window.animarMagiaSpriteGrid("raid-sprite-heroi", "invocacao_sombria");
         } else if (log.legiao === "ataque") {
-            if (typeof window.animarMagiaSpriteGrid === "function") window.animarMagiaSpriteGrid("raid-sprite-mob", "invocacao_sombria");
-            setTimeout(() => {
-                raidTremerSprite("raid-sprite-mob");
-                raidAnimarNumero("raid-sprite-mob", `💀 -${raidDanoDoLog(log)}`, false);
-            }, 300);
+            raidTremerSprite("raid-sprite-mob");
+            raidAnimarNumero("raid-sprite-mob", `💀 -${raidDanoDoLog(log)}`, false);
         }
         return;
     }
@@ -5803,6 +5824,9 @@ window.processarAnimacaoTurnoRaid = function(pacoteTurno) {
         window.raidInvasaoAtacanteVisualId = null;
 
         if (pacoteTurno.raid_encerrada) {
+            if (window.LegiaoNecro && window.LegiaoNecro.usarPalco && document.getElementById("legiao-necromante")?.parentElement?.id === "raid-palco") {
+                window.LegiaoNecro.desmoronar();
+            }
             const venceu =
                 pacoteTurno.resultado === "vitoria" ||
                 logs.some(l => String(l.texto || "").includes("DEFENDIDA"));
@@ -5888,6 +5912,7 @@ window.processarAnimacaoTurnoRaid = function(pacoteTurno) {
 window.sairDaRaidInvasao = function() {
     const tela = document.getElementById("tela-raid-invasao");
     if (tela) tela.style.display = "none";
+    if (window.LegiaoNecro && window.LegiaoNecro.usarPalco) window.LegiaoNecro.usarPalco(null);
 
     window.raidInvasaoAtual = null;
     window.raidInvasaoAlvoSelecionado = null;

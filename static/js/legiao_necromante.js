@@ -21,29 +21,35 @@
     // Lugares da legião em volta do herói, sem cobrir o corpo dele: x é a fração da largura
     // da arena, sobe é quanto o pé fica acima do pé do herói (fração da altura do herói)
     // e tam é a altura do esqueleto (fração da altura do herói). Mais alto = mais longe.
+    // A legião fica entre o herói e o monstro, em fileiras; só um espia atrás do herói.
+    // Nenhum lugar deixa o esqueleto ou o círculo da invocação sair da arena.
     const LUGARES = [
-        { x: 0.075, sobe: 0.00, tam: 0.50 }, { x: 0.475, sobe: 0.00, tam: 0.50 },
-        { x: 0.565, sobe: 0.15, tam: 0.43 }, { x: 0.050, sobe: 0.17, tam: 0.43 },
-        { x: 0.455, sobe: 0.26, tam: 0.38 }, { x: 0.105, sobe: 0.30, tam: 0.36 },
-        { x: 0.545, sobe: 0.36, tam: 0.34 }, { x: 0.035, sobe: 0.40, tam: 0.33 }
+        { x: 0.460, sobe: 0.00, tam: 0.50 }, { x: 0.140, sobe: 0.20, tam: 0.42 },
+        { x: 0.565, sobe: 0.00, tam: 0.50 }, { x: 0.410, sobe: 0.16, tam: 0.43 },
+        { x: 0.490, sobe: 0.16, tam: 0.43 }, { x: 0.570, sobe: 0.16, tam: 0.43 },
+        { x: 0.450, sobe: 0.30, tam: 0.36 }, { x: 0.550, sobe: 0.30, tam: 0.36 }
     ];
 
     let quadrosPromessa = null;
     let surgePromessa = null;
+    // Palco atual: null = arena da caçada; a raid da invasão passa os ids do palco dela.
+    let palco = null;
     let esqueletos = [];
     let timerQuadros = null;
 
     const reduz = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const esperar = ms => new Promise(r => setTimeout(r, ms));
 
-    function arena() { return document.getElementById('arena-box'); }
-    function heroi() { return document.getElementById('sprite-player'); }
-    function mob() { return document.getElementById('sprite-mob'); }
+    function arena() { return document.getElementById(palco ? palco.arena : 'arena-box'); }
+    function heroi() { return document.getElementById(palco ? palco.heroi : 'sprite-player'); }
+    function mob() { return document.getElementById(palco ? palco.mob : 'sprite-mob'); }
+    function lugares() { return (palco && palco.lugares) || LUGARES; }
 
     function camada() {
         const a = arena();
         if (!a) return null;
         let c = document.getElementById('legiao-necromante');
+        if (c && c.parentElement !== a) a.appendChild(c); // trocou de palco
         if (!c) {
             c = document.createElement('div');
             c.id = 'legiao-necromante';
@@ -143,11 +149,14 @@
     }
 
     function posicionar(esq, m, proporcao) {
-        const lugar = LUGARES[esq.indice];
+        const lugar = lugares()[esq.indice];
         const alt = m.altHeroi * lugar.tam;
         const larg = alt * proporcao;
         let cx = lugar.x * m.largArena;
-        cx = Math.max(larg * 0.42, Math.min(m.largArena * 0.64 - larg / 2, cx));
+        // o círculo da invocação (1,9x a largura) também precisa caber na arena
+        const folga = larg * 0.95 + 4;
+        const limite = (palco && palco.maxX) || 0.64;
+        cx = Math.max(folga, Math.min(m.largArena * limite - larg / 2, cx));
         const pes = m.pes - lugar.sobe * m.altHeroi;
         Object.assign(esq.el.style, {
             width: larg + 'px', height: alt + 'px',
@@ -433,7 +442,7 @@
         if (timerQuadros) { clearInterval(timerQuadros); timerQuadros = null; }
         esqueletos = [];
         const c = document.getElementById('legiao-necromante');
-        if (c) c.innerHTML = '';
+        if (c) { c.innerHTML = ''; c.style.visibility = 'visible'; }
     }
 
     // Fim da luta: desmoronam em pó de osso.
@@ -466,6 +475,29 @@
         })));
     }
 
+    // Troca o palco (null volta para a arena da caçada); a legião antiga some.
+    function usarPalco(novo) {
+        const chave = novo ? novo.arena : '';
+        const atual = palco ? palco.arena : '';
+        if (chave !== atual) limpar();
+        palco = novo || null;
+    }
+
+    // Esconde a legião sem desfazê-la (na raid, quando o palco mostra outro herói).
+    function mostrar(visivel) {
+        const c = document.getElementById('legiao-necromante');
+        if (c) c.style.visibility = visivel ? 'visible' : 'hidden';
+    }
+
+    // Uma animação da legião por vez: na raid os registros chegam juntos, e o ataque
+    // não pode começar antes de o esqueleto terminar de sair da terra.
+    let fila = Promise.resolve();
+    const emFila = fn => (...args) => {
+        const vez = fila.then(() => fn(...args)).catch(() => {});
+        fila = vez;
+        return vez;
+    };
+
     window.addEventListener('resize', reposicionarTodos);
-    window.LegiaoNecro = { invocar, atacar, desmoronar, limpar, quantidade: () => esqueletos.length, preparar: () => { surgimento().catch(() => null); return quadros().catch(() => null); } };
+    window.LegiaoNecro = { usarPalco, mostrar, invocar: emFila(invocar), atacar: emFila(atacar), desmoronar: emFila(desmoronar), limpar, quantidade: () => esqueletos.length, preparar: () => { surgimento().catch(() => null); return quadros().catch(() => null); } };
 })();
