@@ -1220,6 +1220,11 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         document.getElementById('hud-lvl-player').innerText = `LV.${est.player_level || '??'}`;
         
         const promessaHeroiArena = aplicarImagemLeveCombate(document.getElementById('sprite-player'), urlSpritePlayer);
+        // Cada luta começa sem legião; a do Necromante já baixa a arte dos esqueletos.
+        if (window.LegiaoNecro) {
+            window.LegiaoNecro.limpar();
+            if (String(est.classe_player || '').toLowerCase() === 'necromante') window.LegiaoNecro.preparar();
+        }
         pararAnimacaoMobCombate();
         const promessaMobArena = aplicarImagemLeveCombate(document.getElementById('sprite-mob'), est.mob_img);
         promessaMobArena.then(src => animarMobCombate(document.getElementById('sprite-mob'), est.mob_img, src)).catch(() => {});
@@ -2034,6 +2039,7 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
             }
 
             if (turnoInfo.vitoria || turnoInfo.derrota) {
+                if (window.LegiaoNecro) window.LegiaoNecro.desmoronar();
                 if (turnoInfo.vitoria) {
                     if (musicaDeFundoAtual) musicaDeFundoAtual.pause(); 
                     db.morteMonstroAnimada = true;
@@ -2078,6 +2084,35 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
         const acao = logsDaRodada[indexAcao];
 
         const souAutorDestaAcao = combateLogPertenceAMim(turnoInfo, acao);
+
+        // 💀 Legião do Necromante: invocação e ataque dos esqueletos na arena.
+        if (acao.tipo === "invocacao" && acao.autor === "player" && souAutorDestaAcao && window.LegiaoNecro) {
+            const danoLegiao = Math.max(0, Number(acao.dano) || 0);
+            const qtdLegiao = Number.isFinite(Number(acao.esqueletos)) && acao.esqueletos !== undefined ? Number(acao.esqueletos) : null;
+            const ehAtaqueLegiao = acao.legiao === "ataque" || danoLegiao > 0;
+            registrarEventoLogCombate({
+                actor: "Você",
+                title: ehAtaqueLegiao ? "Ataque da legião" : "Invocação",
+                detail: acao.texto || (ehAtaqueLegiao ? `A legião causou ${danoLegiao} de dano.` : "Um esqueleto se ergueu."),
+                value: ehAtaqueLegiao ? danoLegiao : null,
+                unit: "DANO",
+                tone: "player",
+                flag: qtdLegiao ? `💀 ${qtdLegiao}` : ""
+            });
+            if (ehAtaqueLegiao) {
+                await window.LegiaoNecro.atacar(qtdLegiao, danoLegiao);
+                if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
+                db.mobHpAtual = Math.max(0, db.mobHpAtual - danoLegiao);
+                atualizarVisualBarra('bar-hp-mob', db.mobHpAtual, db.mobHpMax);
+                if (danoLegiao > 0) window.animarDanoSprite('sprite-mob');
+            } else {
+                await window.LegiaoNecro.invocar(qtdLegiao);
+                if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
+            }
+            indexAcao++;
+            setTimeout(lerProximoLog, 220);
+            return;
+        }
 
         // ✅ Combate em grupo:
         // Se outro jogador atacou, NÃO anima o meu personagem e NÃO altera meus cooldowns.
@@ -2614,7 +2649,8 @@ function finalizarAnimacaoCombate(dados) {
     } else {
         const ouro = dados.ouro_perdido || 0; 
         const xp = dados.xp_perdido || 0;
-        registrarEventoLogCombate({ actor: "Sistema", title: "Derrota", detail: `Você desmaiou. Penalidade: -${ouro} Ouro e -${xp} XP.`, tone: "enemy", flag: "Combate encerrado" });
+        registrarEventoLogCombate({ actor: "Sistema", title: "Derrota", detail: `Você desmaiou. Penalidade: -${ouro} Ouro e -${xp} XP.`, tone: "enemy", flag: "Combate encerrado" });
+
         definirFaseLogCombate("Derrota");
         if (!autoCombateEstavaAtivo) {
             setTimeout(() => {

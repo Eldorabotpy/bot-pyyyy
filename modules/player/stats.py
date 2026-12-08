@@ -1698,6 +1698,9 @@ async def processar_turno_combate(
                     "dano": 0,
                     "tipo": "invocacao",
                     "anim_effect": "invocacao_sombria",
+                    "legiao": "invocar",
+                    "esqueletos": necromante_combate["esqueletos"],
+                    "esqueletos_max": maximo,
                 })
             elif antes >= maximo:
                 log_turno.append({"autor": "sistema", "texto": f"💀 Sua legião já atingiu o limite de {maximo} esqueletos.", "dano": 0, "tipo": "invocacao"})
@@ -1718,6 +1721,8 @@ async def processar_turno_combate(
                 "dano": dano_legiao,
                 "tipo": "invocacao",
                 "anim_effect": "invocacao_sombria",
+                "legiao": "ataque",
+                "esqueletos": quantidade_esqueletos,
             })
     else:
         necromante_combate = {}

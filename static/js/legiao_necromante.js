@@ -1,0 +1,332 @@
+// =====================================================================
+// LEGIÃO DO NECROMANTE NA ARENA
+// Mostra os esqueletos invocados por "Levantar Esqueletos": a invocação
+// (círculo rúnico, chão rachando, esqueleto subindo), a fila atrás do
+// herói (até 8), o ataque em sequência e o desmoronar no fim da luta.
+// Só desenha: quantos esqueletos existem e quanto dano causam vem do
+// servidor, pelos registros do turno (tipo "invocacao").
+// =====================================================================
+(function () {
+    'use strict';
+
+    const BASE = 'https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/';
+    const URL_FOLHA_ESQUELETO = BASE + 'mob/dungeon_01/esqueleto_catacumbas.png';
+    const URL_FX = () => window.LEGIAO_URL_FX || (BASE + 'efeitos/invocacao_sombria.png');
+    const MAX = 8;
+    // Lugares da legião em volta do herói, sem cobrir o corpo dele: x é a fração da largura
+    // da arena, sobe é quanto o pé fica acima do pé do herói (fração da altura do herói)
+    // e tam é a altura do esqueleto (fração da altura do herói). Mais alto = mais longe.
+    const LUGARES = [
+        { x: 0.075, sobe: 0.00, tam: 0.50 }, { x: 0.475, sobe: 0.00, tam: 0.50 },
+        { x: 0.565, sobe: 0.15, tam: 0.43 }, { x: 0.050, sobe: 0.17, tam: 0.43 },
+        { x: 0.455, sobe: 0.26, tam: 0.38 }, { x: 0.105, sobe: 0.30, tam: 0.36 },
+        { x: 0.545, sobe: 0.36, tam: 0.34 }, { x: 0.035, sobe: 0.40, tam: 0.33 }
+    ];
+
+    let quadrosPromessa = null;
+    let esqueletos = [];
+    let timerQuadros = null;
+
+    const reduz = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const esperar = ms => new Promise(r => setTimeout(r, ms));
+
+    function arena() { return document.getElementById('arena-box'); }
+    function heroi() { return document.getElementById('sprite-player'); }
+    function mob() { return document.getElementById('sprite-mob'); }
+
+    function camada() {
+        const a = arena();
+        if (!a) return null;
+        let c = document.getElementById('legiao-necromante');
+        if (!c) {
+            c = document.createElement('div');
+            c.id = 'legiao-necromante';
+            c.setAttribute('aria-hidden', 'true');
+            c.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:4;overflow:visible;';
+            a.appendChild(c);
+        }
+        if (!document.getElementById('estilo-legiao-necromante')) {
+            const s = document.createElement('style');
+            s.id = 'estilo-legiao-necromante';
+            s.textContent = `
+#legiao-necromante .legiao-esq{position:absolute;transform-origin:50% 100%;will-change:transform,opacity;}
+#legiao-necromante .legiao-esq img{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%;
+  filter:saturate(.7) brightness(.92) drop-shadow(0 0 6px rgba(168,85,247,.55));}
+#legiao-necromante .legiao-fx{position:absolute;background-repeat:no-repeat;transform:translate(-50%,-50%);}
+#legiao-necromante .legiao-po{position:absolute;width:4px;height:4px;border-radius:50%;background:#e7e1d6;box-shadow:0 0 4px #c4b5fd;}
+.legiao-corte{position:absolute;height:4px;border-radius:3px;pointer-events:none;z-index:7;
+  background:linear-gradient(90deg,rgba(168,85,247,0),#e9d5ff 45%,#a855f7 70%,rgba(168,85,247,0));
+  box-shadow:0 0 10px #a855f7,0 0 18px rgba(168,85,247,.7);}
+.legiao-numero{position:absolute;z-index:999;pointer-events:none;white-space:nowrap;text-align:center;
+  font-family:'Cinzel','Impact',sans-serif;font-weight:900;font-size:30px;color:#d8b4fe;
+  -webkit-text-stroke:1.5px #2e1065;text-shadow:0 0 10px #a855f7,0 2px 0 #1e0b3a;}
+.legiao-numero small{display:block;font-size:.42em;letter-spacing:1px;color:#f3e8ff;-webkit-text-stroke:0;}`;
+            document.head.appendChild(s);
+        }
+        return c;
+    }
+
+    // Recorta os 6 quadros da folha do Esqueleto das Catacumbas, virados para o monstro.
+    function quadros() {
+        if (quadrosPromessa) return quadrosPromessa;
+        quadrosPromessa = new Promise((resolve, reject) => {
+            const im = new Image();
+            im.crossOrigin = 'anonymous';
+            im.onload = () => resolve(im);
+            im.onerror = () => reject(new Error('folha do esqueleto'));
+            im.src = URL_FOLHA_ESQUELETO;
+        }).then(async im => {
+            const lado = im.naturalHeight, total = Math.floor(im.naturalWidth / lado);
+            const base = document.createElement('canvas');
+            base.width = im.naturalWidth; base.height = lado;
+            const bctx = base.getContext('2d', { willReadFrequently: true });
+            bctx.drawImage(im, 0, 0);
+            // Caixa que cabe em todos os quadros, para o esqueleto não "pular".
+            let x0 = lado, y0 = lado, x1 = 0, y1 = 0;
+            for (let i = 0; i < total; i++) {
+                const d = bctx.getImageData(i * lado, 0, lado, lado).data;
+                for (let y = 0; y < lado; y += 2) for (let x = 0; x < lado; x += 2) {
+                    if (d[(y * lado + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+                }
+            }
+            const w = x1 - x0 + 2, h = y1 - y0 + 2;
+            const urls = [];
+            for (let i = 0; i < total; i++) {
+                const c = document.createElement('canvas'); c.width = w; c.height = h;
+                const ctx = c.getContext('2d');
+                ctx.translate(w, 0); ctx.scale(-1, 1); // a folha olha para a esquerda
+                ctx.drawImage(base, i * lado + x0, y0, w, h, 0, 0, w, h);
+                const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+                urls.push(URL.createObjectURL(blob));
+            }
+            await Promise.all(urls.map(u => { const t = new Image(); t.src = u; return t.decode ? t.decode().catch(() => {}) : null; }));
+            return { urls, proporcao: w / h };
+        }).catch(e => { quadrosPromessa = null; throw e; });
+        return quadrosPromessa;
+    }
+
+    // Medidas do herói dentro da arena (ignora transform das animações).
+    function medidas() {
+        const a = arena(), h = heroi();
+        if (!a || !h || !h.offsetHeight) return null;
+        return {
+            largArena: a.clientWidth, altArena: a.clientHeight,
+            cx: h.offsetLeft + h.offsetWidth / 2,
+            pes: h.offsetTop + h.offsetHeight * 0.97,
+            altHeroi: h.offsetHeight, largHeroi: h.offsetWidth
+        };
+    }
+
+    function posicionar(esq, m, proporcao) {
+        const lugar = LUGARES[esq.indice];
+        const alt = m.altHeroi * lugar.tam;
+        const larg = alt * proporcao;
+        let cx = lugar.x * m.largArena;
+        cx = Math.max(larg * 0.42, Math.min(m.largArena * 0.64 - larg / 2, cx));
+        const pes = m.pes - lugar.sobe * m.altHeroi;
+        Object.assign(esq.el.style, {
+            width: larg + 'px', height: alt + 'px',
+            left: (cx - larg / 2) + 'px', top: (pes - alt) + 'px',
+            zIndex: String(10 - Math.round(lugar.sobe * 20)),
+            opacity: String(Math.max(0.68, 0.9 - lugar.sobe * 0.5))
+        });
+        esq.cx = cx; esq.pes = pes; esq.alt = alt; esq.larg = larg;
+    }
+
+    function reposicionarTodos() {
+        const m = medidas();
+        if (!m || !esqueletos.length) return;
+        quadros().then(q => esqueletos.forEach(e => posicionar(e, m, q.proporcao))).catch(() => {});
+    }
+
+    function ligarQuadros(urls) {
+        if (timerQuadros || reduz()) return;
+        timerQuadros = setInterval(() => {
+            if (!esqueletos.length) { clearInterval(timerQuadros); timerQuadros = null; return; }
+            if (document.hidden) return;
+            esqueletos.forEach(e => { e.q = (e.q + 1) % urls.length; e.img.src = urls[e.q]; });
+        }, 190);
+    }
+
+    function criarEsqueleto(q, m) {
+        const c = camada();
+        const indice = esqueletos.length;
+        const el = document.createElement('div');
+        el.className = 'legiao-esq';
+        const img = document.createElement('img');
+        img.alt = '';
+        const fase = (indice * 2) % q.urls.length;
+        img.src = q.urls[fase];
+        el.appendChild(img);
+        c.appendChild(el);
+        const esq = { el, img, indice, q: fase };
+        posicionar(esq, m, q.proporcao);
+        esqueletos.push(esq);
+        ligarQuadros(q.urls);
+        return esq;
+    }
+
+    // Círculo rúnico animado pela folha invocacao_sombria (3x4 quadros de 128 px).
+    function tocarCirculo(cx, pes, tamanho) {
+        const c = camada();
+        const fx = document.createElement('div');
+        fx.className = 'legiao-fx';
+        const t = tamanho;
+        Object.assign(fx.style, {
+            width: t + 'px', height: t + 'px', left: cx + 'px', top: (pes - t * 0.22) + 'px',
+            backgroundImage: `url('${URL_FX()}')`, backgroundSize: `${t * 3}px ${t * 4}px`, zIndex: '0'
+        });
+        c.appendChild(fx);
+        let i = 0;
+        return new Promise(resolve => {
+            const passo = () => {
+                if (i >= 12) { fx.remove(); resolve(); return; }
+                fx.style.backgroundPosition = `${-(i % 3) * t}px ${-Math.floor(i / 3) * t}px`;
+                i++;
+                setTimeout(passo, 85);
+            };
+            passo();
+        });
+    }
+
+    async function animarSubida(esq) {
+        const h = heroi();
+        const brilho = h && h.animate([
+            { filter: 'drop-shadow(0 0 0 rgba(168,85,247,0)) brightness(1)' },
+            { filter: 'drop-shadow(0 0 14px rgba(168,85,247,.95)) brightness(1.25) saturate(1.2)', offset: 0.4 },
+            { filter: 'drop-shadow(0 0 0 rgba(168,85,247,0)) brightness(1)' }
+        ], { duration: 1100, easing: 'ease-out' });
+        const circulo = tocarCirculo(esq.cx, esq.pes, esq.larg * 1.9);
+        const alvoOpacidade = esq.el.style.opacity;
+        esq.el.style.opacity = '0';
+        await esperar(260);
+        esq.el.style.opacity = alvoOpacidade;
+        await esq.el.animate([
+            { transform: 'translateY(38%)', clipPath: 'inset(0 0 62% 0)', filter: 'blur(3px) brightness(2.2)' },
+            { transform: 'translateY(8%)', clipPath: 'inset(0 0 8% 0)', filter: 'blur(1.5px) brightness(1.5)', offset: 0.65 },
+            { transform: 'translateY(0)', clipPath: 'inset(0 0 0 0)', filter: 'blur(0) brightness(1)' }
+        ], { duration: 560, easing: 'cubic-bezier(.2,.8,.3,1)' }).finished.catch(() => {});
+        // firma com uma sacudida
+        await esq.el.animate([
+            { transform: 'rotate(0deg) scale(1)' }, { transform: 'rotate(-4deg) scale(1.04,.96)' },
+            { transform: 'rotate(3deg) scale(.98,1.02)' }, { transform: 'rotate(0deg) scale(1)' }
+        ], { duration: 260 }).finished.catch(() => {});
+        await circulo;
+        if (brilho) brilho.cancel();
+    }
+
+    // Ajusta a fila ao número informado pelo servidor; com animar, os novos sobem do chão.
+    async function invocar(total, animar = true) {
+        const m = medidas();
+        if (!m) return;
+        let q;
+        try { q = await quadros(); } catch (e) { return; }
+        const alvo = Math.max(0, Math.min(MAX, Number.isFinite(total) && total !== null ? total : esqueletos.length + 1));
+        const novos = [];
+        while (esqueletos.length < alvo) novos.push(criarEsqueleto(q, m));
+        if (!animar || reduz()) return;
+        for (const e of novos) await animarSubida(e);
+    }
+
+    function mostrarNumero(valor, qtd) {
+        const a = arena(), alvo = mob();
+        if (!a || !alvo) return;
+        const n = document.createElement('div');
+        n.className = 'legiao-numero';
+        n.innerHTML = `<small>LEGIÃO ×${qtd}</small>-${valor}`;
+        const x = alvo.offsetLeft + alvo.offsetWidth / 2;
+        const y = alvo.offsetTop - alvo.offsetHeight * 0.02;
+        n.style.left = x + 'px'; n.style.top = y + 'px';
+        n.style.transform = 'translate(-50%,-50%)';
+        a.appendChild(n);
+        if (reduz()) { setTimeout(() => n.remove(), 1100); return; }
+        n.animate([
+            { opacity: 0, transform: 'translate(-50%,-30%) scale(.6)' },
+            { opacity: 1, transform: 'translate(-50%,-60%) scale(1.15)', offset: 0.2 },
+            { opacity: 1, transform: 'translate(-50%,-80%) scale(1)', offset: 0.7 },
+            { opacity: 0, transform: 'translate(-50%,-110%) scale(1)' }
+        ], { duration: 1150, easing: 'ease-out' }).finished.then(() => n.remove(), () => n.remove());
+    }
+
+    function corteNoMob(i) {
+        const a = arena(), alvo = mob();
+        if (!a || !alvo) return;
+        const c = document.createElement('div');
+        c.className = 'legiao-corte';
+        const larg = alvo.offsetWidth * 0.7;
+        const x = alvo.offsetLeft + alvo.offsetWidth / 2 + (i % 3 - 1) * alvo.offsetWidth * 0.08;
+        const y = alvo.offsetTop + alvo.offsetHeight * (0.35 + (i % 4) * 0.09);
+        const ang = (i % 2 ? 1 : -1) * (25 + (i * 13) % 25);
+        Object.assign(c.style, { width: larg + 'px', left: (x - larg / 2) + 'px', top: y + 'px', transform: `rotate(${ang}deg)` });
+        a.appendChild(c);
+        c.animate([
+            { opacity: 0, transform: `rotate(${ang}deg) scaleX(.1)` },
+            { opacity: 1, transform: `rotate(${ang}deg) scaleX(1)`, offset: 0.35 },
+            { opacity: 0, transform: `rotate(${ang}deg) scaleX(1.1)` }
+        ], { duration: 360, easing: 'ease-out' }).finished.then(() => c.remove(), () => c.remove());
+    }
+
+    // Os esqueletos avançam em sequência; o dano total sai como um número só, em roxo.
+    async function atacar(total, dano) {
+        await invocar(total, false);
+        if (!esqueletos.length) { if (dano > 0) mostrarNumero(dano, total || 1); return; }
+        if (reduz()) { mostrarNumero(dano, esqueletos.length); return; }
+        const alvo = mob();
+        const destinoX = alvo ? alvo.offsetLeft + alvo.offsetWidth * 0.3 : (medidas()?.largArena || 400) * 0.7;
+        const golpes = esqueletos.map((e, i) => esperar(i * 110).then(async () => {
+            const dx = (destinoX - e.cx) * 0.55;
+            const ida = e.el.animate([
+                { transform: 'translate(0,0)' },
+                { transform: `translate(${dx}px,-6%)`, offset: 0.45 },
+                { transform: 'translate(0,0)' }
+            ], { duration: 420, easing: 'cubic-bezier(.3,.9,.4,1)' });
+            await esperar(190);
+            corteNoMob(i);
+            if (alvo) alvo.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(4px,0)' }, { transform: 'translate(0,0)' }], { duration: 120 });
+            await ida.finished.catch(() => {});
+        }));
+        await Promise.all(golpes);
+        mostrarNumero(dano, esqueletos.length);
+        if (window.AudioManager) { try { window.AudioManager.tocarSFX('som_espada'); } catch (e) {} }
+    }
+
+    function limpar() {
+        if (timerQuadros) { clearInterval(timerQuadros); timerQuadros = null; }
+        esqueletos = [];
+        const c = document.getElementById('legiao-necromante');
+        if (c) c.innerHTML = '';
+    }
+
+    // Fim da luta: desmoronam em pó de osso.
+    async function desmoronar() {
+        if (!esqueletos.length) return;
+        const lista = esqueletos.slice();
+        esqueletos = [];
+        if (timerQuadros) { clearInterval(timerQuadros); timerQuadros = null; }
+        if (reduz()) { limpar(); return; }
+        const c = camada();
+        await Promise.all(lista.map((e, i) => esperar(i * 70).then(async () => {
+            for (let k = 0; k < 9; k++) {
+                const p = document.createElement('div');
+                p.className = 'legiao-po';
+                const px = e.cx + (Math.random() - 0.5) * e.larg * 0.8;
+                const py = e.pes - e.alt * (0.2 + Math.random() * 0.6);
+                p.style.left = px + 'px'; p.style.top = py + 'px';
+                c.appendChild(p);
+                p.animate([
+                    { opacity: 1, transform: 'translate(0,0)' },
+                    { opacity: 0, transform: `translate(${(Math.random() - 0.5) * 24}px, ${e.pes - py + 4}px)` }
+                ], { duration: 650 + Math.random() * 250, easing: 'ease-in' }).finished.then(() => p.remove(), () => p.remove());
+            }
+            await e.el.animate([
+                { transform: 'scale(1,1)', opacity: e.el.style.opacity, filter: 'brightness(1)' },
+                { transform: 'scale(1.05,.75) translateY(6%)', opacity: 0.6, filter: 'brightness(1.6) grayscale(1)', offset: 0.4 },
+                { transform: 'scale(1.2,.08)', opacity: 0, filter: 'brightness(2) grayscale(1)' }
+            ], { duration: 620, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {});
+            e.el.remove();
+        })));
+    }
+
+    window.addEventListener('resize', reposicionarTodos);
+    window.LegiaoNecro = { invocar, atacar, desmoronar, limpar, quantidade: () => esqueletos.length, preparar: () => quadros().catch(() => null) };
+})();
