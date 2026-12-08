@@ -2,6 +2,8 @@
 import random
 import logging
 
+from modules.combat import legiao_necromante
+
 logger = logging.getLogger(__name__)
 
 RAIDS_ATIVAS = {}
@@ -38,6 +40,7 @@ def criar_sala_raid(raid_id, grupo_jogadores, monstros_gerados, socketio, metada
             "attack": int(jog.get("attack", 10) or 10),
             "defense": int(jog.get("defense", 3) or 3),
             "magic_attack": int(jog.get("magic_attack", 0) or 0),
+            "classe": str(jog.get("class_key") or jog.get("class") or jog.get("classe") or "").strip().lower(),
             "tipo": "player",
             "sid": jog.get("sid"),
         }
@@ -175,6 +178,7 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
         return None
 
     log_turno = []
+    log_invocacao = []
     jogador_id = str(jogador["id"])
     raid.setdefault("participacao", {}).setdefault(jogador_id, {"dano": 0, "turnos": 0, "vivo_inicio": True})
     raid["participacao"][jogador_id]["turnos"] += 1
@@ -278,6 +282,20 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
         if falha_bloqueio:
             return {"log": [{"autor_id": jogador["id"], "autor_nome": jogador["nome"], "texto": logs_skill[0] if logs_skill else f"{skill_nome} não pôde ser usada.", "is_inimigo": False, "acao": "falha_skill", "skill_id": skill_id, "skill_nome": skill_nome, "anim_effect": "", "tipo_skill": "erro", "dano": 0}], "raid_encerrada": False, "atacante_id": jogador_id, "novo_mp": jogador.get("mp"), "cooldowns": player_db.get("cooldowns", {})}
 
+        # 💀 Levantar Esqueletos: cada uso bem-sucedido ergue um esqueleto
+        # (gasta 1 Ectoplasma), com as mesmas regras do combate do mapa.
+        efeito_legiao = legiao_necromante.efeito_invocacao(skill_info)
+        if efeito_legiao and legiao_necromante.eh_necromante(player_db):
+            estado_legiao = raid.setdefault("legioes", {}).setdefault(jogador_id, legiao_necromante.novo_estado())
+            invocados, texto_legiao = legiao_necromante.invocar(estado_legiao, efeito_legiao, users_collection, jogador_id)
+            log_invocacao.append({
+                "autor_id": jogador["id"], "autor_nome": jogador["nome"], "texto": texto_legiao,
+                "is_inimigo": False, "acao": "invocacao", "tipo": "invocacao",
+                "legiao": "invocar" if invocados else "aviso", "esqueletos": estado_legiao["esqueletos"],
+                "esqueletos_max": estado_legiao.get("maximo"), "dano": 0, "is_attack_event": False,
+                "anim_effect": legiao_necromante.ANIM_LEGIAO if invocados else "",
+            })
+
         hp_antes = int(alvo.get("hp", 0) or 0)
         golpes = resultado.get("hits", []) or []
         golpes_por_log = {int(golpe.get("log_index", -1)): golpe for golpe in golpes}
@@ -343,6 +361,25 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
                 "dano": golpe["dano"], "acao": "atacar", "is_attack_event": True,
                 "golpe": golpe["numero"] if total_golpes > 1 else None,
                 "total_hits": total_golpes if total_golpes > 1 else None
+            })
+
+    # 💀 A legião do Necromante ataca junto em toda ação dele.
+    log_turno.extend(log_invocacao)
+    estado_legiao = (raid.get("legioes", {}) or {}).get(jogador_id)
+    if estado_legiao and int(alvo.get("hp", 0) or 0) > 0:
+        dano_legiao = legiao_necromante.dano_da_legiao(
+            estado_legiao, jogador.get("magic_attack", 0), int(alvo.get("hp", 0) or 0)
+        )
+        if dano_legiao > 0:
+            alvo["hp"] = int(alvo["hp"]) - dano_legiao
+            raid["participacao"][jogador_id]["dano"] += dano_legiao
+            log_turno.append({
+                "autor_id": jogador["id"], "autor_nome": jogador["nome"],
+                "texto": f"💀 A legião ataca em conjunto: -{dano_legiao} HP ({estado_legiao['esqueletos']} esqueletos).",
+                "is_inimigo": False, "alvo_id": alvo["id"], "novo_hp": alvo["hp"], "dano": dano_legiao,
+                "acao": "legiao", "tipo": "invocacao", "legiao": "ataque",
+                "esqueletos": estado_legiao["esqueletos"], "is_attack_event": True,
+                "anim_effect": legiao_necromante.ANIM_LEGIAO,
             })
 
     if alvo["hp"] <= 0:

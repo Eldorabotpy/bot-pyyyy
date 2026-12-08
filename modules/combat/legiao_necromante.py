@@ -1,0 +1,82 @@
+"""Legião do Necromante fora do combate do mapa.
+
+As regras são as mesmas do combate do mapa (modules/player/stats.py):
+cada uso de "Levantar Esqueletos" gasta 1 Ectoplasma e ergue 1 esqueleto,
+até o limite da raridade da habilidade (no máximo 8); a cada ação do
+Necromante a legião causa 18% do Ataque Mágico por esqueleto. A legião
+pertence a uma luta só e some quando ela acaba.
+"""
+
+from __future__ import annotations
+
+LIMITE_ABSOLUTO = 8
+ESCALA_PADRAO = 0.18
+ANIM_LEGIAO = "invocacao_sombria"
+
+
+def classe_do_jogador(pdata: dict | None) -> str:
+    pdata = pdata or {}
+    return str(pdata.get("class_key") or pdata.get("class") or pdata.get("classe") or "").strip().lower()
+
+
+def eh_necromante(pdata: dict | None) -> bool:
+    return classe_do_jogador(pdata) == "necromante"
+
+
+def efeito_invocacao(skill_info: dict | None) -> dict:
+    efeitos = (skill_info or {}).get("effects", {}) or {}
+    efeito = efeitos.get("summon_skeletons") or {}
+    return efeito if isinstance(efeito, dict) else {}
+
+
+def novo_estado() -> dict:
+    return {"esqueletos": 0, "escala": ESCALA_PADRAO}
+
+
+def consumir_ectoplasma(users_collection, player_id) -> bool:
+    """Gasta 1 Ectoplasma do banco de forma atômica. Devolve False se não houver."""
+    from bson import ObjectId
+
+    oid = ObjectId(str(player_id))
+    for campo in ("inventory.ectoplasma.quantity", "inventory.ectoplasma.qtd", "inventory.ectoplasma"):
+        resultado = users_collection.update_one(
+            {"_id": oid, campo: {"$gte": 1}},
+            {"$inc": {campo: -1}},
+        )
+        if resultado.modified_count:
+            # Pilha vazia sai da mochila, como no combate do mapa.
+            users_collection.update_one({"_id": oid, campo: {"$lte": 0}}, {"$unset": {"inventory.ectoplasma": ""}})
+            return True
+    return False
+
+
+def invocar(estado: dict, efeito: dict, users_collection, player_id) -> tuple[int, str]:
+    """Tenta erguer esqueletos depois de um uso bem-sucedido da habilidade."""
+    maximo = max(1, min(LIMITE_ABSOLUTO, int(efeito.get("cap", 4) or 4)))
+    por_conjuracao = max(1, int(efeito.get("per_cast", 1) or 1))
+    estado["escala"] = float(efeito.get("attack_scale", ESCALA_PADRAO) or ESCALA_PADRAO)
+    estado["maximo"] = maximo
+    antes = int(estado.get("esqueletos", 0) or 0)
+    if antes >= maximo:
+        return 0, f"💀 Sua legião já atingiu o limite de {maximo} esqueletos."
+    invocados = 0
+    for _ in range(min(por_conjuracao, maximo - antes)):
+        if not consumir_ectoplasma(users_collection, player_id):
+            break
+        invocados += 1
+    if not invocados:
+        return 0, "👻 Falta 1 Ectoplasma para erguer outro esqueleto."
+    estado["esqueletos"] = antes + invocados
+    return invocados, (
+        f"💀 Consumiu {invocados} Ectoplasma(s) e ergueu {invocados} esqueleto(s). "
+        f"Legião: {estado['esqueletos']}/{maximo}."
+    )
+
+
+def dano_da_legiao(estado: dict, ataque_magico: int, hp_alvo: int) -> int:
+    quantidade = max(0, min(LIMITE_ABSOLUTO, int(estado.get("esqueletos", 0) or 0)))
+    if not quantidade or hp_alvo <= 0:
+        return 0
+    escala = float(estado.get("escala", ESCALA_PADRAO) or ESCALA_PADRAO)
+    dano = max(1, int(int(ataque_magico or 0) * escala * quantidade))
+    return min(dano, int(hp_alvo))

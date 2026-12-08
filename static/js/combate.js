@@ -4996,6 +4996,19 @@ function raidAnimarInvestida(atacanteId) {
 }
 
 function raidAnimarLogVisual(log, pacoteTurno) {
+    // 💀 Legião do Necromante: invocação no herói e ataque roxo no monstro.
+    if (log?.tipo === "invocacao") {
+        if (log.legiao === "invocar" && typeof window.animarMagiaSpriteGrid === "function") {
+            window.animarMagiaSpriteGrid("raid-sprite-heroi", "invocacao_sombria");
+        } else if (log.legiao === "ataque") {
+            if (typeof window.animarMagiaSpriteGrid === "function") window.animarMagiaSpriteGrid("raid-sprite-mob", "invocacao_sombria");
+            setTimeout(() => {
+                raidTremerSprite("raid-sprite-mob");
+                raidAnimarNumero("raid-sprite-mob", `💀 -${raidDanoDoLog(log)}`, false);
+            }, 300);
+        }
+        return;
+    }
     if (log?.is_attack_event === false || (!log?.is_inimigo && !log?.alvo_id)) return;
     const inimigo = !!log.is_inimigo;
     const dano = raidDanoDoLog(log);
