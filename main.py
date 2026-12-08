@@ -146,6 +146,25 @@ app.register_blueprint(dungeon_events_bp)
 app.register_blueprint(dynamic_events_bp)
 
 
+@app.after_request
+def cache_arquivos_estaticos(resposta):
+    """Deixa o navegador guardar os arquivos fixos do jogo.
+
+    Cada pedido passa pelo worker da Cloudflare, que tem limite diário. Com
+    "no-cache" o navegador baixava os ~116 arquivos de /static/ toda vez que o
+    jogo abria. Arquivos com versão (?v=...) ficam 1 dia; sem versão, 1 hora.
+    """
+    if (
+        request.method == 'GET'
+        and request.path.startswith('/static/')
+        and not request.path.endswith('.html')
+        and resposta.status_code in (200, 304)
+    ):
+        idade = 86400 if request.query_string else 3600
+        resposta.headers['Cache-Control'] = f'public, max-age={idade}'
+    return resposta
+
+
 @app.before_request
 def enforce_selected_character_for_player_apis():
     """Bind legacy player-ID API calls to the character selected in this account session."""
