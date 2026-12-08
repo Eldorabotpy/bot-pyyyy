@@ -3299,12 +3299,30 @@
 
         buscarStatusDimensional();
 
+        // O servidor avisa pelo socket quando a Fenda surge, muda ou acaba. A consulta
+        // fica só de reserva: 60 s com socket, 15 s sem socket, 5 s com a tela da Fenda aberta.
+        // (Cada consulta conta no limite diário do worker da Cloudflare.)
+        let ultimaBuscaDimensional = Date.now();
+        const intervaloBuscaDimensional = () => {
+            if (telaDimensionalEstaAberta()) return 5000;
+            const s = dimensionalSocketAtual();
+            return (s && s.connected && window.__socketDimensionalInstalado) ? 60000 : 15000;
+        };
         setInterval(() => {
             if (document.hidden) return;
-            buscarStatusDimensional();
+            if (Date.now() - ultimaBuscaDimensional >= intervaloBuscaDimensional() - 250) {
+                ultimaBuscaDimensional = Date.now();
+                buscarStatusDimensional();
+            }
             atualizarBotaoDimensional();
             sincronizarDimensionalNoMapa();
         }, 5000);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && Date.now() - ultimaBuscaDimensional > 15000) {
+                ultimaBuscaDimensional = Date.now();
+                buscarStatusDimensional();
+            }
+        });
 
         setInterval(() => {
             atualizarBotaoDimensional();

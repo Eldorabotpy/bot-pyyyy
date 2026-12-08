@@ -2317,7 +2317,8 @@ window.carregarDadosDoHUD = async function() {
 
 // Inicia o loop de atualização a cada 2 segundos
 // HUD: atualiza a cada 10 s e so com a aba visivel (antes 2 s, mesmo em segundo plano).
-setInterval(() => { if (!document.hidden) window.atualizarHudCircular(); }, 10000);
+// 30 s: cada consulta conta no limite diário do worker; combate e menus já atualizam o HUD na hora.
+setInterval(() => { if (!document.hidden) window.atualizarHudCircular(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) window.atualizarHudCircular(); });
 
 // ==========================================

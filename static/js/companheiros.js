@@ -248,7 +248,7 @@ window.CompanionMapHUD = class {
         this.badge.on('pointerdown',async(pointer,x,y,event)=>{event?.stopPropagation();await window.abrirCompanheiros();});
         this.listener=event=>this.apply(event.detail);
         window.addEventListener('eldora:companheiros',this.listener);
-        this.timer=scene.time.addEvent({delay:5000,loop:true,callback:()=>this.refresh()});
+        this.timer=scene.time.addEvent({delay:30000,loop:true,callback:()=>{if(!document.hidden)this.refresh();}});
         this.follow=scene.time.addEvent({delay:50,loop:true,callback:()=>this.position()});
         this.cleanup=()=>{if(this.closed)return;this.closed=true;this.abort?.abort();window.removeEventListener('eldora:companheiros',this.listener);this.timer.remove();this.follow.remove();this.scene.load.off('complete',this.artReady);this.pet.destroy();this.fallback.destroy();this.badge.destroy();scene.events.off('shutdown',this.cleanup);scene.events.off('destroy',this.cleanup);};
         scene.events.once('shutdown',this.cleanup);scene.events.once('destroy',this.cleanup);
