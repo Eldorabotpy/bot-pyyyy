@@ -18,6 +18,17 @@ MAX_JOGADORES_INVASAO = 20
 MAX_GRUPOS_INVASAO = 4
 MAX_MEMBROS_POR_FRENTE = 5
 
+# Luta contra o chefe de uma frente: sem nenhuma ação por este tempo, ou com
+# todo o grupo fora do jogo por SEGUNDOS_TODOS_FORA, a luta termina como
+# derrota da frente e a invasão continua.
+SEGUNDOS_LUTA_PARADA = 120
+SEGUNDOS_TODOS_FORA = 15
+INTERVALO_VIGIA_LUTAS = 10
+# Quem está perto do chefe quando a luta abre entra junto (até 5 no total).
+RAIO_ENTRAR_NA_LUTA = 160
+
+AVISO_FORMAR_GRUPO = "👥 Formem grupos de até 5! Quem clicar no chefe leva o próprio grupo para a luta."
+AVISO_FRENTE_EM_COMBATE = "Essa frente já está em combate. Vá para outra frente ou entre no grupo de quem está lutando."
 BALANCE_INVASAO = {
     "minions_min": 3,
     "minions_max": 6,
@@ -361,7 +372,8 @@ class GerenciadorInvasao:
         self.socketio.emit('alertaInvasao', {
             "mensagem": (
                 f"🚨 O CÉU ESCURECEU! A INVASÃO COMEÇOU! 🚨\n"
-                f"⚔️ {self.jogadores_ativos}/20 heróis defenderão {len(self.frentes_ativas)} frente(s)!"
+                f"⚔️ {self.jogadores_ativos}/20 heróis defenderão {len(self.frentes_ativas)} frente(s)!\n"
+                f"{AVISO_FORMAR_GRUPO}"
             ),
             "tempo_restante": int(duracao_segundos),
             "onda": self.onda_atual,
@@ -378,6 +390,88 @@ class GerenciadorInvasao:
         self.timer_evento = threading.Timer(duracao_segundos, self.finalizar_invasao_derrota)
         self.timer_evento.start()
 
+        self.raids_invasao = {}
+        self.geracao_invasao = int(getattr(self, "geracao_invasao", 0) or 0) + 1
+        threading.Thread(
+            target=self._vigiar_lutas,
+            args=[self.geracao_invasao],
+            daemon=True
+        ).start()
+
+    def _vigiar_lutas(self, geracao):
+        """Roda enquanto esta invasão estiver ativa, conferindo as lutas."""
+        while self.evento_ativo and getattr(self, "geracao_invasao", 0) == geracao:
+            time.sleep(INTERVALO_VIGIA_LUTAS)
+            if not self.evento_ativo or getattr(self, "geracao_invasao", 0) != geracao:
+                return
+            try:
+                self.verificar_lutas_abandonadas()
+            except Exception:
+                import traceback
+                traceback.print_exc()
+
+    @staticmethod
+    def _assinatura_luta(raid):
+        """Muda sempre que alguém age: turno, vida ou mana de qualquer lado."""
+        partes = [int(raid.get("turno_index", 0) or 0)]
+        for grupo in ("jogadores", "monstros"):
+            for cid, c in sorted((raid.get(grupo) or {}).items()):
+                partes.append((cid, int(c.get("hp", 0) or 0), int(c.get("mp", 0) or 0)))
+        return tuple(partes)
+
+    def verificar_lutas_abandonadas(self, agora=None):
+        from modules.combat.combat_raid_engine import RAIDS_ATIVAS
+
+        agora = time.time() if agora is None else agora
+        online = getattr(self, "jogadores_online_ref", None) or {}
+
+        for raid_id, info in list((getattr(self, "raids_invasao", {}) or {}).items()):
+            raid = RAIDS_ATIVAS.get(raid_id)
+            if not raid or raid.get("ativa") is False:
+                self.raids_invasao.pop(raid_id, None)
+                continue
+
+            assinatura = self._assinatura_luta(raid)
+            if assinatura != info.get("assinatura"):
+                info["assinatura"] = assinatura
+                info["ultima_acao"] = agora
+
+            sids = [j.get("sid") for j in (raid.get("jogadores") or {}).values() if j.get("sid")]
+            if any(sid in online for sid in sids):
+                info["todos_fora_desde"] = None
+            elif info.get("todos_fora_desde") is None:
+                info["todos_fora_desde"] = agora
+
+            if info.get("todos_fora_desde") is not None and agora - info["todos_fora_desde"] >= SEGUNDOS_TODOS_FORA:
+                self._encerrar_luta_abandonada(raid_id, raid, "🚪 Todo o grupo saiu do jogo: a luta foi abandonada e a frente caiu.")
+            elif agora - info.get("ultima_acao", agora) >= SEGUNDOS_LUTA_PARADA:
+                self._encerrar_luta_abandonada(raid_id, raid, "⌛ Ninguém agiu por 2 minutos: a luta foi abandonada e a frente caiu.")
+
+    def _encerrar_luta_abandonada(self, raid_id, raid, texto):
+        from modules.combat.combat_raid_engine import RAIDS_ATIVAS
+
+        # Tira a luta da lista antes de tudo, para nenhuma ação chegar depois.
+        if RAIDS_ATIVAS.pop(raid_id, None) is None:
+            return
+        self.raids_invasao.pop(raid_id, None)
+        raid["ativa"] = False
+
+        pacote = {
+            "log": [{"autor_id": "Sistema", "autor_nome": "⚠️", "texto": texto, "is_inimigo": True}],
+            "raid_encerrada": True,
+            "resultado": "derrota",
+        }
+        online = getattr(self, "jogadores_online_ref", None) or {}
+        for jogador in (raid.get("jogadores") or {}).values():
+            sid = jogador.get("sid")
+            if not sid:
+                continue
+            self.socketio.emit("animarTurnoRaid", pacote, to=sid)
+            if sid in online and isinstance(online[sid], dict):
+                online[sid]["em_combate"] = False
+
+        print(f"⚠️ [INVASÃO] {raid_id}: {texto}")
+        self.registrar_resultado_raid(raid, pacote)
     def iniciar_onda(self, numero_onda):
         import threading
         import time
@@ -831,9 +925,20 @@ class GerenciadorInvasao:
                 or frente_id in self.frentes_concluidas
                 or frente_id in self.frentes_perdidas
             ):
-                return
+                ocupada = frente_id in self.frentes_em_raid
+                frente_ocupada = True
+            else:
+                ocupada = False
+                frente_ocupada = False
+                self.frentes_em_raid.add(frente_id)
 
-            self.frentes_em_raid.add(frente_id)
+        if frente_ocupada:
+            if ocupada and dicionario_sids_online:
+                for sid, info in list(dicionario_sids_online.items()):
+                    if isinstance(info, dict) and str(info.get("char_id")) == lider_id:
+                        self.socketio.emit("erroGeral", {"mensagem": AVISO_FRENTE_EM_COMBATE}, to=sid)
+                        break
+            return
         self._emitir_status_frentes()
         try:
             grupo_do_jogador = obter_grupo_do_jogador(lider_id)
@@ -847,6 +952,13 @@ class GerenciadorInvasao:
             membros_ids.insert(0, lider_id)
         membros_ids = membros_ids[:5]
 
+        # Vagas que sobram vão para quem está perto do chefe, mesmo sem grupo.
+        # O grupo de quem clicou tem prioridade.
+        if len(membros_ids) < MAX_MEMBROS_POR_FRENTE and dicionario_sids_online:
+            membros_ids.extend(self._jogadores_perto_do_chefe(
+                boss_ref, dicionario_sids_online, membros_ids,
+                MAX_MEMBROS_POR_FRENTE - len(membros_ids)
+            ))
         jogadores_na_raid = []
 
         for membro_id in membros_ids:
@@ -982,14 +1094,53 @@ class GerenciadorInvasao:
                 if sid_jogador in dicionario_sids_online:
                     dicionario_sids_online[sid_jogador]['em_combate'] = True
 
+        if not hasattr(self, "raids_invasao"):
+            self.raids_invasao = {}
+        self.raids_invasao[raid_id] = {
+            "frente_id": frente_id,
+            "assinatura": self._assinatura_luta(raid_state),
+            "ultima_acao": time.time(),
+            "todos_fora_desde": None,
+        }
+
         for mid in ids_para_remover:
             self.monstros_vivos.pop(mid, None)
-
         self.socketio.emit("removerMonstrosInvasao", ids_para_remover)
         for mid in ids_para_remover:
             self.socketio.emit("monstroInvasaoMorreu", mid)
     
         return raid_state
+
+    def _jogadores_perto_do_chefe(self, boss_ref, dicionario_sids_online, ja_dentro, vagas):
+        import math
+
+        try:
+            bx, by = float(boss_ref.get("x")), float(boss_ref.get("y"))
+        except (TypeError, ValueError):
+            return []
+        eliminados = set(map(str, getattr(self, "eliminados", []) or []))
+        ja_dentro = set(map(str, ja_dentro))
+        candidatos = []
+        for info in list(dicionario_sids_online.values()):
+            if not isinstance(info, dict) or info.get("regiao") != "capital_eldora" or info.get("em_combate"):
+                continue
+            cid = str(info.get("char_id") or "")
+            if not cid or cid in ja_dentro or cid in eliminados:
+                continue
+            try:
+                distancia = math.hypot(float(info.get("x")) - bx, float(info.get("y")) - by)
+            except (TypeError, ValueError):
+                continue
+            if distancia <= RAIO_ENTRAR_NA_LUTA:
+                candidatos.append((distancia, cid))
+        candidatos.sort()
+        escolhidos = []
+        for _, cid in candidatos:
+            if cid not in escolhidos:
+                escolhidos.append(cid)
+            if len(escolhidos) >= vagas:
+                break
+        return escolhidos
 
     def _monstro_morreu(self, monstro_id, player_id, assassino_nome, users_collection):
         import random
