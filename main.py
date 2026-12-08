@@ -647,17 +647,50 @@ def escolher_classe():
                 habilidades.setdefault("necromante_levantar_esqueletos", habilidade_necromante)
                 atualizacao_classe[campo_skill] = habilidades
 
-        users_collection.update_one(
-            {"_id": ObjectId(user_id)},
-            {
-                "$set": atualizacao_classe,
-                # 👇 3. DESBLOQUEIA PARA SEMPRE NO GUARDA-ROUPA 👇
-                "$addToSet": {
-                    "unlocked_skins": nova_skin_id,
-                    "unlocked_avatars": novo_avatar_id
-                }
+        filtro_classe = {"_id": ObjectId(user_id)}
+        operacao_classe = {
+            "$set": atualizacao_classe,
+            # 👇 3. DESBLOQUEIA PARA SEMPRE NO GUARDA-ROUPA 👇
+            "$addToSet": {
+                "unlocked_skins": nova_skin_id,
+                "unlocked_avatars": novo_avatar_id
             }
-        )
+        }
+
+        # O prêmio do despertar (q4) é pago uma única vez, junto com a troca
+        # de classe. Quem desperta pelo ritual tardio já concluiu a q4 antes,
+        # então não recebe de novo. O filtro impede pagamento duplo quando
+        # dois pedidos chegam ao mesmo tempo.
+        premio_q4 = {}
+        if ((jornada.get("q4_selene_classe", {}) or {}).get("status")) != "resgatada":
+            from modules.missoes import QUESTS_DATA, inventario_com_itens
+            premio_q4 = (QUESTS_DATA.get("q4_selene_classe", {}) or {}).get("recompensas", {}) or {}
+            filtro_classe["quests.q4_selene_classe.status"] = {"$ne": "resgatada"}
+            if premio_q4.get("itens"):
+                atualizacao_classe["inventory"] = inventario_com_itens(
+                    player.get("inventory") or {}, premio_q4.get("itens", {})
+                )
+            ouro_q4 = int(premio_q4.get("gold", 0) or 0)
+            if ouro_q4 > 0:
+                operacao_classe["$inc"] = {"gold": ouro_q4}
+
+        resultado_classe = users_collection.update_one(filtro_classe, operacao_classe)
+        if not resultado_classe.matched_count:
+            return jsonify({"sucesso": False, "erro": "Seu despertar de classe já foi concluído."}), 409
+
+        if premio_q4:
+            from modules.game_data.items import ITEMS_DATA as _itens_premio
+            partes = []
+            if int(premio_q4.get("gold", 0) or 0) > 0:
+                partes.append(f"{int(premio_q4['gold'])} de ouro")
+            for item_id, qtd in (premio_q4.get("itens", {}) or {}).items():
+                nome_item = ((_itens_premio.get(item_id) or {}).get("display_name") or item_id).strip()
+                partes.append(f"{int(qtd)}× {nome_item}")
+            return jsonify({
+                "sucesso": True,
+                "recompensas_entregues": premio_q4,
+                "mensagem_premio": "Selene entrega para o seu caminho: " + ", ".join(partes) + ".",
+            })
 
         return jsonify({"sucesso": True})
         

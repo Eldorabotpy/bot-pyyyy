@@ -945,13 +945,20 @@ window.executarEscolhaClasse = async function(classeId, nomeDaClasse) {
 
                 window.animarDespertarClasse(
                     nomeDaClasse,
-                    () => {
+                    async () => {
+                        // Mostra o prêmio do despertar antes de recarregar.
+                        if (dados.mensagem_premio && typeof window.alertaEldora === 'function') {
+                            await window.alertaEldora('Arquimaga Selene', dados.mensagem_premio, 'sucesso');
+                        }
                         window.location.reload();
                     }
                 );
 
             } else {
 
+                if (dados.mensagem_premio && typeof window.alertaEldora === 'function') {
+                    await window.alertaEldora('Arquimaga Selene', dados.mensagem_premio, 'sucesso');
+                }
                 window.location.reload();
             }
 
