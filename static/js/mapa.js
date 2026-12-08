@@ -6213,30 +6213,124 @@ function iniciarMapa(reg, skin, x, y) {
 
 
 window.animarLevelUpNoMapa = function(novoNivel) {
-    const cena = window.jogoEldora.scene.getScene('MapaScene');
-    if (!cena || !cena.player) return;
+    const cena = window.jogoEldora?.scene?.getScene('MapaScene');
+    const nivelTexto = String(novoNivel || '').trim();
+    const reduz = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-    const texto = cena.add.text(cena.player.x, cena.player.y - 50, `LEVEL UP! ${novoNivel}`, {
-        fontFamily: 'Cinzel, serif',
-        fontSize: '24px',
-        fontWeight: '900',
-        color: '#FFD700',
-        stroke: '#000',
-        strokeThickness: 4,
-        align: 'center'
-    }).setOrigin(0.5).setDepth(100).setScrollFactor(1); 
+    // Faixa na tela: aparece mesmo se a cena ainda estiver voltando do combate.
+    if (!document.getElementById('eldora-levelup-estilo')) {
+        const estilo = document.createElement('style');
+        estilo.id = 'eldora-levelup-estilo';
+        estilo.textContent = `
+#eldora-levelup-faixa{position:fixed;left:50%;top:57%;z-index:9000;pointer-events:none;transform:translateX(-50%);
+  min-width:250px;max-width:88vw;padding:14px 26px 12px;text-align:center;border-radius:14px;
+  background:linear-gradient(180deg,rgba(43,28,8,.94),rgba(20,13,4,.94));border:2px solid #e8c25a;
+  box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 28px rgba(255,200,80,.55),inset 0 0 18px rgba(255,210,110,.18);
+  color:#fff3cf;font-family:Cinzel,Georgia,serif;opacity:0;animation:eldoraLvEntra 3.4s ease-out forwards}
+#eldora-levelup-faixa .lv-titulo{font-size:22px;font-weight:900;letter-spacing:2px;color:#ffd75e;
+  text-shadow:0 0 10px rgba(255,190,60,.85),0 2px 0 #5a3a00}
+#eldora-levelup-faixa .lv-nivel{margin-top:2px;font-size:34px;font-weight:900;color:#fff;
+  text-shadow:0 0 14px rgba(255,220,120,.95),0 3px 0 #6b4500}
+#eldora-levelup-faixa .lv-sub{margin-top:4px;font-family:system-ui,sans-serif;font-size:13px;color:#cfe9c0}
+@keyframes eldoraLvEntra{
+  0%{opacity:0;transform:translateX(-50%) scale(.6)}
+  12%{opacity:1;transform:translateX(-50%) scale(1.08)}
+  20%{transform:translateX(-50%) scale(1)}
+  82%{opacity:1;transform:translateX(-50%) scale(1)}
+  100%{opacity:0;transform:translateX(-50%) translateY(-16px) scale(.96)}}
+@media (prefers-reduced-motion: reduce){
+  #eldora-levelup-faixa{animation:eldoraLvSuave 3.4s linear forwards}
+  @keyframes eldoraLvSuave{0%{opacity:0}10%{opacity:1}85%{opacity:1}100%{opacity:0}}}`;
+        document.head.appendChild(estilo);
+    }
+    document.getElementById('eldora-levelup-faixa')?.remove();
+    const faixa = document.createElement('div');
+    faixa.id = 'eldora-levelup-faixa';
+    faixa.setAttribute('role', 'status');
+    faixa.setAttribute('aria-live', 'polite');
+    const titulo = document.createElement('div');
+    titulo.className = 'lv-titulo';
+    titulo.textContent = 'SUBIU DE NÍVEL!';
+    faixa.appendChild(titulo);
+    if (nivelTexto) {
+        const nivel = document.createElement('div');
+        nivel.className = 'lv-nivel';
+        nivel.textContent = `Nível ${nivelTexto}`;
+        faixa.appendChild(nivel);
+    }
+    const sub = document.createElement('div');
+    sub.className = 'lv-sub';
+    sub.textContent = 'Vida e mana restauradas';
+    faixa.appendChild(sub);
+    document.body.appendChild(faixa);
+    setTimeout(() => faixa.remove(), 3600);
 
-    cena.tweens.add({
-        targets: texto,
-        y: texto.y - 100, 
-        alpha: 0,         
-        scale: 1.5,       
-        duration: 2000,
-        ease: 'Power2',
-        onComplete: () => texto.destroy() 
-    });
+    if (!cena || !cena.player || !cena.add) return;
+    const player = cena.player;
+    const altura = Number(player.displayHeight) || 48;
+    const pesY = () => player.y + altura / 2;
+    const profundidade = (Number(player.depth) || 0) + 20;
+    const objetos = [];
+    const seguir = [];
 
-}; 
+    // Com movimento reduzido fica só a faixa na tela.
+    if (reduz) return;
+
+    // Coluna de luz dourada que sobe dos pés do herói.
+    const larguraColuna = 34, alturaColuna = 150;
+    // Atrás do herói, para ele continuar visível dentro da luz.
+    const coluna = cena.add.graphics().setDepth((Number(player.depth) || 0) - 0.015).setBlendMode(Phaser.BlendModes.ADD);
+    coluna.fillGradientStyle(0xffe9a0, 0xffe9a0, 0xffc93c, 0xffc93c, 0, 0, 0.85, 0.85);
+    coluna.fillRect(-larguraColuna / 2, -alturaColuna, larguraColuna, alturaColuna);
+    coluna.fillGradientStyle(0xffffff, 0xffffff, 0xfff4c8, 0xfff4c8, 0, 0, 0.9, 0.9);
+    coluna.fillRect(-larguraColuna / 6, -alturaColuna, larguraColuna / 3, alturaColuna);
+    coluna.setPosition(player.x, pesY()).setScale(0.2, 0).setAlpha(0);
+    objetos.push(coluna);
+    seguir.push([coluna, 0, 0]);
+    cena.tweens.add({ targets: coluna, scaleX: 1, scaleY: 1, alpha: 0.75, duration: 320, ease: 'Cubic.Out' });
+    cena.tweens.add({ targets: coluna, scaleX: 0.1, alpha: 0, delay: 1100, duration: 700, ease: 'Sine.In' });
+
+    // Anel que se abre no chão.
+    const anel = cena.add.ellipse(player.x, pesY(), 70, 24).setStrokeStyle(3, 0xffd75e, 1)
+        .setDepth((Number(player.depth) || 0) - 0.02).setScale(0.2).setAlpha(1);
+    objetos.push(anel);
+    seguir.push([anel, 0, 0]);
+    cena.tweens.add({ targets: anel, scale: 1.6, alpha: 0, duration: 900, ease: 'Cubic.Out' });
+
+    // Faíscas que sobem ao redor do herói.
+    for (let i = 0; i < 16; i++) {
+        const dx = (Math.random() - 0.5) * 50;
+        const faisca = cena.add.star(player.x + dx, pesY() - Math.random() * 10, 4, 1.5, 4, i % 3 ? 0xffe27a : 0xffffff)
+            .setDepth(profundidade + 1).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+        objetos.push(faisca);
+        cena.tweens.add({
+            targets: faisca,
+            alpha: { from: 1, to: 0 },
+            y: faisca.y - 60 - Math.random() * 70,
+            x: faisca.x + (Math.random() - 0.5) * 24,
+            angle: 180,
+            delay: 120 + Math.random() * 600,
+            duration: 900 + Math.random() * 500,
+            ease: 'Sine.Out'
+        });
+    }
+
+    cena.cameras?.main?.flash(220, 255, 220, 140);
+
+    // A coluna e o anel acompanham o herói se ele andar durante o efeito.
+    const acompanhar = () => {
+        if (!player.active) return;
+        for (const [obj] of seguir) obj.setPosition(player.x, pesY());
+    };
+    cena.events.on('update', acompanhar);
+    const limpar = () => {
+        cena.events.off('update', acompanhar);
+        cena.events.off('shutdown', limpar);
+        objetos.forEach(o => { try { o.destroy(); } catch (e) {} });
+    };
+    cena.events.once('shutdown', limpar);
+    cena.time.delayedCall(2600, limpar);
+};
 
 // ==========================================
 // ✨ EFEITO ÉPICO DE DESPERTAR DE CLASSE (COM SPRITE SHEET)
