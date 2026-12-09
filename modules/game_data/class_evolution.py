@@ -357,7 +357,7 @@ EVOLUTIONS: Dict[str, List[Dict[str, Any]]] = {
             ],
             
             "unlocks_skills": ["evo_spectral_ricochet_shot"],
-            "trial_monster_id": "spectral_marksman",
+            "trial_monster_id": "spectral_ranger",
         },
         # T5 (Lvl 80)
         {
@@ -382,7 +382,7 @@ EVOLUTIONS: Dict[str, List[Dict[str, Any]]] = {
             ],
             
             "unlocks_skills": ["evo_horizon_endless_shot"],
-            "trial_monster_id": "horizon_walker",
+            "trial_monster_id": "guardian_of_the_horizon",
         },
         # T6 (Lvl 100)
         {
@@ -407,7 +407,7 @@ EVOLUTIONS: Dict[str, List[Dict[str, Any]]] = {
             ],
             
             "unlocks_skills": ["evo_legend_phantom_wind"],
-            "trial_monster_id": "legend_of_the_bow",
+            "trial_monster_id": "avatar_of_the_hunt",
         },
     ],
     
@@ -1091,7 +1091,7 @@ EVOLUTIONS: Dict[str, List[Dict[str, Any]]] = {
             ],
             
             "unlocks_skills": ["evo_shogun_banner_of_war"], 
-            "trial_monster_id": "heavy_armored_general",
+            "trial_monster_id": "undead_shogun",
         },
         # T5 (Lvl 80)
         {
@@ -1116,7 +1116,7 @@ EVOLUTIONS: Dict[str, List[Dict[str, Any]]] = {
             ],
             
             "unlocks_skills": ["evo_bushido_final_cut"], 
-            "trial_monster_id": "spirit_of_honor",
+            "trial_monster_id": "spirit_of_bushido",
         },
         # T6 (Lvl 100)
         {
@@ -1141,7 +1141,7 @@ EVOLUTIONS: Dict[str, List[Dict[str, Any]]] = {
             ],
             
             "unlocks_skills": ["evo_blade_aspect_presence"], 
-            "trial_monster_id": "divine_blade_incarnate",
+            "trial_monster_id": "aspect_of_steel",
         },
     ],
     

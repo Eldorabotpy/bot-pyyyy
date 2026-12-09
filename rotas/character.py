@@ -512,6 +512,7 @@ def api_status_evolucao_classe(personagem_id):
             "etapas": status.get("path_nodes", []),
             "todas_etapas_concluidas": bool(status.get("all_nodes_complete")),
             "prova": status.get("trial"),
+            "painel": _painel_evolucao(jogador),
         })
     except PlayerSessionError as exc:
         return jsonify({"sucesso": False, "erro": str(exc)}), exc.status_code
@@ -545,7 +546,41 @@ def api_concluir_etapa_evolucao():
         return jsonify({"sucesso": False, "erro": "Não foi possível registrar essa etapa."}), 500
 
 
-# A prova será iniciada pela região própria quando ela for implementada.
+def _painel_evolucao(jogador):
+    try:
+        from modules.prova_evolucao import painel
+        return painel(jogador)
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        return None
+
+
+@character_bp.route('/api/personagem/evolucao/prova', methods=['POST'])
+def api_iniciar_prova_evolucao():
+    """Abre o encontro com o guardião da ascensão (sem cobrar de novo)."""
+    from modules.portal_auth import PlayerSessionError, require_csrf, require_player_identity
+    from modules.player.core import users_collection
+    from modules.prova_evolucao import iniciar_prova
+    from flask import current_app
+
+    try:
+        require_csrf()
+        data = request.get_json(silent=True) or {}
+        jogador = require_player_identity(str(data.get("user_id") or ""))
+        sistema = current_app.config.get("SISTEMA_CACADA")
+        if sistema is None:
+            return jsonify({"sucesso": False, "erro": "A arena da prova não está disponível agora."}), 503
+        resultado = iniciar_prova(users_collection, jogador, sistema)
+        if resultado.get("erro"):
+            return jsonify({"sucesso": False, "erro": resultado["erro"]}), 400
+        return jsonify(resultado)
+    except PlayerSessionError as exc:
+        return jsonify({"sucesso": False, "erro": str(exc)}), exc.status_code
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"sucesso": False, "erro": "Não foi possível abrir a prova."}), 500
 
 
 @character_bp.route('/api/personagem/evolucao/finalizar', methods=['POST'])

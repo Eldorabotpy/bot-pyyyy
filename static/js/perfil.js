@@ -1117,6 +1117,7 @@ async function carregarMeuPerfil() {
                     <img class="perfil-v2-emblema-classe" src="${emblemaClasseUrl}" alt="${p.classe || infoClasse.nome}" onerror="this.hidden=true;this.nextElementSibling.style.display='inline-flex';">
                     <span class="perfil-v2-classe-fallback" style="display:none">${infoClasse.emoji} ${p.classe || infoClasse.nome}</span>
                     <span class="perfil-v2-nivel">NÍVEL ${p.level}</span>
+                    <button type="button" class="perfil-v2-evoluir" onclick="window.Evolucao && window.Evolucao.abrir()" aria-label="Abrir evolução de classe">⬆ EVOLUÇÃO</button>
                 </div>
                 <button class="eldora-profile-edit perfil-v2-editar" type="button" onclick="window.perfilVisual.renderizarEdicao()">
                     <span aria-hidden="true">⚙</span> EDITAR VISUAL

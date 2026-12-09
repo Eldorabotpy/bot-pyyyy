@@ -923,6 +923,11 @@ def iniciar_combate():
         monster_id_real = "slime_verde"
         mob_vivo = None 
         
+        # Prova de evolução: o guardião fica numa arena própria, fora dos mapas.
+        from modules.prova_evolucao import REGIAO_PROVA, eh_spawn_de_prova
+        if eh_spawn_de_prova(spawn_id):
+            regiao_atual = REGIAO_PROVA
+
         if regiao_atual in sistema_cacada.mobs_vivos and spawn_id in sistema_cacada.mobs_vivos[regiao_atual]:
             mob_vivo = sistema_cacada.mobs_vivos[regiao_atual][spawn_id]
             monster_id_real = mob_vivo.get("monster_id", "slime_verde")
@@ -1134,6 +1139,7 @@ def iniciar_combate():
             eh_evento_dungeon
             or eh_boss_dungeon
             or eh_evento_caravana
+            or eh_prova_evolucao
         ):
             nivel_conhecimento = 3
 
@@ -1161,6 +1167,8 @@ def iniciar_combate():
         nome_da_pasta = (
             "floresta"
             if eh_evento_caravana
+            else "_evolution_trials"
+            if eh_prova_evolucao
             else pastas_github.get(regiao_atual, regiao_atual)
         )
         link_imagem_monstro = f"https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/mob/combate/{nome_da_pasta}/{mob_data.get('id')}.png"

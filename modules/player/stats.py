@@ -1959,7 +1959,8 @@ async def processar_turno_combate(
 
         if player_hp <= 0:
             is_derrota = True
-            log_perda = _legiao_perde_metade(player, classe_combate)
+            # Na prova de evolução a derrota não custa nada: a legião fica inteira.
+            log_perda = None if eh_prova_evolucao else _legiao_perde_metade(player, classe_combate)
             if log_perda:
                 log_turno.append(log_perda)
 

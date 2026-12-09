@@ -44,7 +44,9 @@ const FUNDOS_ARENAS = {
     "pantano_maldito":  `${LINK_FUNDOS}pantano.png`,
     "picos_gelados":    `${LINK_FUNDOS}gelados.png`,
     "deserto_ancestral":`${LINK_FUNDOS}deserto.png`,
-    "dungeon_01":       `${LINK_FUNDOS}fundo_combate_dungeon_01.png`
+    "dungeon_01":       `${LINK_FUNDOS}fundo_combate_dungeon_01.png`,
+    // Arena da prova de evolução (guardião da ascensão de classe).
+    "_prova_evolucao":  `${LINK_FUNDOS}pvp_combate.png`
 };
 
 // ==========================================

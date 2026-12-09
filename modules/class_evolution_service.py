@@ -143,6 +143,10 @@ async def attempt_ascension_node(user_id: PlayerId, node_id: str) -> Tuple[bool,
     except ValueError:
         return False, "ID do jogador inválido."
 
+    try:
+        await player_manager.clear_player_cache(oid)  # dados frescos: ouro, itens e prova
+    except Exception:
+        pass
     pdata = await player_manager.get_player_data(oid)
     if not pdata:
         return False, "Jogador não encontrado."
@@ -163,6 +167,18 @@ async def attempt_ascension_node(user_id: PlayerId, node_id: str) -> Tuple[bool,
         return False, f"Falta Ouro ({req_gold})."
     if not _inventory_has(pdata, req_items):
         return False, "Faltam itens."
+
+    if int(pdata.get("level") or 1) < int((status.get("option") or {}).get("min_level") or 999):
+        return False, "Você ainda não tem o nível desta ascensão."
+
+    # Reserva a etapa antes de cobrar: dois pedidos juntos não pagam duas vezes.
+    from modules.player.core import users_collection
+    reserva = users_collection.update_one(
+        {"_id": oid, f"evolution_progress.{node_id}": {"$ne": True}},
+        {"$set": {f"evolution_progress.{node_id}": True}},
+    )
+    if reserva.modified_count != 1:
+        return False, "Esta etapa já foi concluída."
 
     _consume_gold(pdata, req_gold)
     _consume_items(pdata, req_items)
@@ -226,6 +242,10 @@ async def finalize_evolution(user_id: PlayerId, target_class: str) -> Tuple[bool
     except ValueError:
         return False, "ID do jogador inválido."
 
+    try:
+        await player_manager.clear_player_cache(oid)  # dados frescos: ouro, itens e prova
+    except Exception:
+        pass
     pdata = await player_manager.get_player_data(oid)
     opt = evo_data.find_evolution_by_target(target_class)
 
@@ -245,6 +265,15 @@ async def finalize_evolution(user_id: PlayerId, target_class: str) -> Tuple[bool
         return False, "Derrote o guardião da evolução para concluir."
     if (status.get("all_nodes_complete") is not True) and opt.get("ascension_path"):
         return False, "Complete todas as etapas da evolução primeiro."
+
+    # A prova vencida vale uma ascensão só, mesmo com dois pedidos ao mesmo tempo.
+    from modules.player.core import users_collection
+    trava = users_collection.update_one(
+        {"_id": oid, "evolution_trial.status": "won", "evolution_trial.target_class": target_class},
+        {"$set": {"evolution_trial": None}},
+    )
+    if trava.modified_count != 1:
+        return False, "Esta ascensão já foi concluída."
 
     pdata["class"] = target_class
     pdata["class_key"] = target_class
@@ -269,7 +298,12 @@ async def finalize_evolution(user_id: PlayerId, target_class: str) -> Tuple[bool
     pdata["evolution_trial"] = None
 
     await player_manager.save_player_data(oid, pdata)
-    return True, f"Você evoluiu para {target_class.title()} e aprendeu {learned} skills!"
+    nome_nova = opt.get("display_name") or target_class.replace("_", " ").title()
+    if learned == 1:
+        return True, f"Você evoluiu para {nome_nova} e aprendeu 1 habilidade nova!"
+    if learned > 1:
+        return True, f"Você evoluiu para {nome_nova} e aprendeu {learned} habilidades novas!"
+    return True, f"Você evoluiu para {nome_nova}!"
 
 
 SKILL_UPGRADE_MAX_LEVEL = SKILL_MAX_LEVEL
