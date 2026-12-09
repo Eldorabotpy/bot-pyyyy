@@ -137,6 +137,32 @@ MONSTERS_DATA = {
          "hp": 6500, "attack": 600, "defense": 220, "initiative": 190, "luck": 80, 
          "xp_reward": 0, "gold_drop": 0, "loot_table": [], 
          "media_key": "trial_arcane_aspect_media"}, # T6
+
+        # ==================== GUARDÕES DO NECROMANTE ====================
+        {"id": "ceifador_espectral", "name": "Ceifador Espectral",
+         "hp": 600, "attack": 90, "defense": 30, "initiative": 45, "luck": 15,
+         "xp_reward": 0, "gold_drop": 0, "loot_table": [],
+         "media_key": "trial_ceifador_espectral_media", "is_boss": True}, # T2 (Ceifador de Almas)
+
+        {"id": "rei_dos_mortos", "name": "Rei dos Mortos",
+         "hp": 2000, "attack": 280, "defense": 90, "initiative": 100, "luck": 35,
+         "xp_reward": 0, "gold_drop": 0, "loot_table": [],
+         "media_key": "trial_rei_dos_mortos_media", "is_boss": True}, # T3 (Senhor dos Mortos)
+
+        {"id": "lich_ancestral", "name": "Lich Ancestral",
+         "hp": 3000, "attack": 350, "defense": 150, "initiative": 130, "luck": 50,
+         "xp_reward": 0, "gold_drop": 0, "loot_table": [],
+         "media_key": "trial_lich_ancestral_media", "is_boss": True}, # T4 (Lich)
+
+        {"id": "arauto_da_praga_prova", "name": "Arauto da Praga",
+         "hp": 4200, "attack": 450, "defense": 180, "initiative": 160, "luck": 65,
+         "xp_reward": 0, "gold_drop": 0, "loot_table": [],
+         "media_key": "trial_arauto_da_praga_media", "is_boss": True}, # T5 (Arauto da Praga)
+
+        {"id": "avatar_da_morte_prova", "name": "Avatar da Morte",
+         "hp": 6500, "attack": 600, "defense": 220, "initiative": 190, "luck": 80,
+         "xp_reward": 0, "gold_drop": 0, "loot_table": [],
+         "media_key": "trial_avatar_da_morte_media", "is_boss": True}, # T6 (Avatar da Morte)
         
         # ==================== GUARDÕES DO BARDO ====================
         {"id": "silencing_critics", "name": "Críticos Silenciadores", 

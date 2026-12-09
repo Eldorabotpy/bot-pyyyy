@@ -151,6 +151,46 @@ CLASSES_DATA = {
         'tier': 1,
         'is_special': True,
     },
+    'ceifador_de_almas': {
+        'display_name': 'Ceifador de Almas', 'emoji': '🌒',
+        'description': 'Colhe as almas dos inimigos caídos para alimentar a própria magia.',
+        'stat_modifiers': {'hp': 2.8, 'max_mana': 3.0, 'attack': 1.88, 'defense': 1.03, 'initiative': 1.1, 'luck': 1.1},
+        'file_id_name': 'classe_mago_media',
+        'tier': 2,
+        'is_special': True,
+    },
+    'senhor_dos_mortos': {
+        'display_name': 'Senhor dos Mortos', 'emoji': '🦇',
+        'description': 'Comanda os mortos e bebe a vida dos vivos.',
+        'stat_modifiers': {'hp': 2.71, 'max_mana': 3.13, 'attack': 2.26, 'defense': 1.03, 'initiative': 1.2, 'luck': 1.59},
+        'file_id_name': 'classe_mago_media',
+        'tier': 3,
+        'is_special': True,
+    },
+    'lich': {
+        'display_name': 'Lich', 'emoji': '☠️',
+        'description': 'Guardou a própria alma numa filactéria e não morre como os outros.',
+        'stat_modifiers': {'hp': 2.71, 'max_mana': 3.13, 'attack': 2.26, 'defense': 1.03, 'initiative': 1.2, 'luck': 1.59},
+        'file_id_name': 'classe_mago_media',
+        'tier': 4,
+        'is_special': True,
+    },
+    'arauto_da_praga': {
+        'display_name': 'Arauto da Praga', 'emoji': '🦠',
+        'description': 'Espalha uma praga que apodrece exércitos inteiros.',
+        'stat_modifiers': {'hp': 2.71, 'max_mana': 3.13, 'attack': 2.26, 'defense': 1.03, 'initiative': 1.2, 'luck': 1.59},
+        'file_id_name': 'classe_mago_media',
+        'tier': 5,
+        'is_special': True,
+    },
+    'avatar_da_morte': {
+        'display_name': 'Avatar da Morte', 'emoji': '⚰️',
+        'description': 'A própria morte caminha entre os vivos, com uma legião que nunca cai.',
+        'stat_modifiers': {'hp': 2.71, 'max_mana': 3.13, 'attack': 2.26, 'defense': 1.03, 'initiative': 1.2, 'luck': 1.59},
+        'file_id_name': 'classe_mago_media',
+        'tier': 6,
+        'is_special': True,
+    },
     
     # ========================= BARDO =========================
     'bardo': {
@@ -278,6 +318,11 @@ CLASS_PRIMARY_DAMAGE = {
     "monge":     {"stat_key": "foco",        "type": "impacto",    "scales_with": "foco"},
     "mago":      {"stat_key": "inteligencia","type": "arcano",     "scales_with": "inteligencia"},
     "necromante":{"stat_key": "inteligencia","type": "arcano",     "scales_with": "inteligencia"},
+    "ceifador_de_almas": {"stat_key": "inteligencia","type": "arcano",     "scales_with": "inteligencia"},
+    "senhor_dos_mortos": {"stat_key": "inteligencia","type": "arcano",     "scales_with": "inteligencia"},
+    "lich": {"stat_key": "inteligencia","type": "arcano",     "scales_with": "inteligencia"},
+    "arauto_da_praga": {"stat_key": "inteligencia","type": "arcano",     "scales_with": "inteligencia"},
+    "avatar_da_morte": {"stat_key": "inteligencia","type": "arcano",     "scales_with": "inteligencia"},
     "bardo":     {"stat_key": "carisma",     "type": "sonoro",     "scales_with": "carisma"},
     "berserker": {"stat_key": "furia",       "type": "impacto",    "scales_with": "furia"},
     "cacador":   {"stat_key": "precisao",    "type": "perfuracao", "scales_with": "precisao"},
@@ -308,6 +353,26 @@ CLASS_AVATARS_BOT = {
         "feminino": "https://github.com/user-attachments/assets/43cf1251-7902-4a0b-a4e2-b34a1b95ed7a"
     },
     "necromante": {
+        "masculino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_m.png",
+        "feminino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_f.png"
+    },
+    "ceifador_de_almas": {
+        "masculino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_m.png",
+        "feminino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_f.png"
+    },
+    "senhor_dos_mortos": {
+        "masculino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_m.png",
+        "feminino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_f.png"
+    },
+    "lich": {
+        "masculino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_m.png",
+        "feminino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_f.png"
+    },
+    "arauto_da_praga": {
+        "masculino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_m.png",
+        "feminino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_f.png"
+    },
+    "avatar_da_morte": {
         "masculino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_m.png",
         "feminino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_f.png"
     },
@@ -400,6 +465,26 @@ CLASS_AVATARS_WEB = {
         "feminino": "https://github.com/user-attachments/assets/9ca00492-0551-45af-b4fd-0b40e963b695"
     },
     "necromante": {
+        "masculino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_m.png",
+        "feminino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_f.png"
+    },
+    "ceifador_de_almas": {
+        "masculino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_m.png",
+        "feminino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_f.png"
+    },
+    "senhor_dos_mortos": {
+        "masculino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_m.png",
+        "feminino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_f.png"
+    },
+    "lich": {
+        "masculino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_m.png",
+        "feminino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_f.png"
+    },
+    "arauto_da_praga": {
+        "masculino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_m.png",
+        "feminino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_f.png"
+    },
+    "avatar_da_morte": {
         "masculino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_m.png",
         "feminino": "https://raw.githubusercontent.com/Eldorabotpy/static-img/main/assets/avatares/avatar_necromante_f.png"
     },

@@ -1498,6 +1498,9 @@ async def processar_turno_combate(
         if necro_hab.efeitos_da_skill(skill_data_mesclada).get("necro_maldicao"):
             texto_necro = necro_hab.aplicar_maldicao(skill_data_mesclada, estado_necro, sala_grupo, user_id)
             efeito_necro = "maldicao"
+        elif necro_hab.efeitos_da_skill(skill_data_mesclada).get("necro_praga"):
+            texto_necro = necro_hab.aplicar_praga(skill_data_mesclada, estado_necro)
+            efeito_necro = "praga"
         else:
             texto_necro = necro_hab.aplicar_armadura(
                 skill_data_mesclada, estado_necro,
@@ -1707,6 +1710,7 @@ async def processar_turno_combate(
 
     else:
         detonados, bonus_explosao = (0, 0.0)
+        mob_hp_antes_golpe = mob_hp
         if acao == "magia":
             detonados, bonus_explosao = necro_hab.preparar_explosao(skill_data_mesclada, estado_necro)
         resultado = await processar_acao_combate(
@@ -1740,6 +1744,18 @@ async def processar_turno_combate(
         log_turno.extend(logs_golpes)
         mob_vivo["hp_atual"] = mob_hp
 
+        if acao == "magia":
+            cura_vamp = necro_hab.cura_vampirica(skill_data_mesclada, max(0, mob_hp_antes_golpe - mob_hp))
+            if cura_vamp:
+                hp_max_vamp = int(player_stats.get("max_hp", player_hp) or player_hp)
+                cura_vamp = max(0, min(cura_vamp, hp_max_vamp - player_hp))
+                player_hp += cura_vamp
+                log_turno.append({
+                    "autor": "player", "texto": f"🦇 Toque Vampírico: você recuperou {cura_vamp} HP.",
+                    "dano": 0, "tipo": "necro_efeito", "necro": "vampirico", "cura": cura_vamp,
+                    "is_attack_event": False,
+                })
+
     marcar_fase_combate("resolver ação e dano")
 
     # A legião é estado privado deste herói e deste encontro. Os esqueletos
@@ -1749,19 +1765,33 @@ async def processar_turno_combate(
         necromante_combate = {"spawn_id": str(spawn_id), "esqueletos": 0}
 
     classe_combate = str(player.get("class_key") or player.get("class") or player.get("classe") or "").strip().lower()
-    if classe_combate == "necromante" and mob_hp > 0:
+    if necro_hab.eh_linha_necromante(classe_combate) and mob_hp > 0:
+        dano_praga, texto_praga = necro_hab.tique_praga(
+            necromante_combate, int(player_stats.get("magic_attack", player_stats.get("attack", 0)) or 0), mob_hp
+        )
+        if dano_praga:
+            mob_hp -= dano_praga
+            mob_vivo["hp_atual"] = mob_hp
+            log_turno.append({
+                "autor": "player", "texto": texto_praga, "dano": dano_praga,
+                "tipo": "necro_dano", "necro": "praga", "is_attack_event": False,
+            })
+        bonus_exercito, invocacao_gratis = necro_hab.regra_exercito(player)
         efeito_invocacao = (
             (skill_data_mesclada or {}).get("effects", {}) or {}
         ).get("summon_skeletons", {}) if acao == "magia" else {}
 
         if efeito_invocacao and player_mp < player_mp_antes_acao:
-            maximo = max(1, min(8, int(efeito_invocacao.get("cap", 4) or 4)))
+            maximo = necro_hab.limite_legiao(int(efeito_invocacao.get("cap", 4) or 4), player)
             por_conjuracao = max(1, int(efeito_invocacao.get("per_cast", 1) or 1))
             antes = int(necromante_combate.get("esqueletos", 0) or 0)
             ecto = inventory.get("ectoplasma", 0) if isinstance(inventory, dict) else 0
             qtd_ecto = int(ecto.get("quantity", ecto.get("qtd", 0)) or 0) if isinstance(ecto, dict) else int(ecto or 0)
+            if invocacao_gratis:
+                # Exército Eterno: os mortos se erguem sem Ectoplasma.
+                qtd_ecto = max(qtd_ecto, maximo)
             invocados = min(por_conjuracao, maximo - antes, qtd_ecto)
-            if invocados > 0:
+            if invocados > 0 and not invocacao_gratis:
                 inventario_alterado = True
                 if isinstance(ecto, dict):
                     campo_qtd = "quantity" if "quantity" in ecto else "qtd"
@@ -1772,10 +1802,16 @@ async def processar_turno_combate(
                     inventory["ectoplasma"] = qtd_ecto - invocados
                     if inventory["ectoplasma"] <= 0:
                         inventory.pop("ectoplasma", None)
+            if invocados > 0:
                 necromante_combate["esqueletos"] = antes + invocados
+                texto_invocacao = (
+                    f"💀 O Exército Eterno ergueu {invocados} esqueleto(s) sem Ectoplasma. Legião: {necromante_combate['esqueletos']}/{maximo}."
+                    if invocacao_gratis else
+                    f"💀 Você consumiu {invocados} Ectoplasma(s) e ergueu {invocados} esqueleto(s). Legião: {necromante_combate['esqueletos']}/{maximo}."
+                )
                 log_turno.append({
                     "autor": "player",
-                    "texto": f"💀 Você consumiu {invocados} Ectoplasma(s) e ergueu {invocados} esqueleto(s). Legião: {necromante_combate['esqueletos']}/{maximo}.",
+                    "texto": texto_invocacao,
                     "dano": 0,
                     "tipo": "invocacao",
                     "anim_effect": "invocacao_sombria",
@@ -1788,8 +1824,8 @@ async def processar_turno_combate(
             else:
                 log_turno.append({"autor": "sistema", "texto": "👻 Falta 1 Ectoplasma para erguer outro esqueleto.", "dano": 0, "tipo": "invocacao"})
 
-        quantidade_esqueletos = max(0, min(8, int(necromante_combate.get("esqueletos", 0) or 0)))
-        if quantidade_esqueletos:
+        quantidade_esqueletos = max(0, min(necro_hab.LIMITE_ESQUELETOS, int(necromante_combate.get("esqueletos", 0) or 0)))
+        if quantidade_esqueletos and mob_hp > 0:
             escala = float(efeito_invocacao.get("attack_scale", 0.18) or 0.18)
             ataque_magico = int(player_stats.get("magic_attack", player_stats.get("attack", 0)) or 0)
             dano_legiao = max(1, int(ataque_magico * escala * quantidade_esqueletos))
@@ -1807,6 +1843,17 @@ async def processar_turno_combate(
             })
     else:
         necromante_combate = {}
+
+    # Colheita de Almas: o inimigo que cai devolve mana.
+    if mob_hp <= 0 and necro_hab.eh_linha_necromante(classe_combate):
+        mana_colhida = necro_hab.mana_da_colheita(player, int(player_stats.get("max_mana", player_mp) or player_mp))
+        mana_colhida = max(0, min(mana_colhida, int(player_stats.get("max_mana", player_mp) or player_mp) - player_mp))
+        if mana_colhida:
+            player_mp += mana_colhida
+            log_turno.append({
+                "autor": "player", "texto": f"🌒 Colheita de Almas: a alma do inimigo devolveu {mana_colhida} MP.",
+                "dano": 0, "tipo": "necro_efeito", "necro": "colheita", "is_attack_event": False,
+            })
 
     recompensas = {
         "gold": 0,
@@ -1856,6 +1903,20 @@ async def processar_turno_combate(
             if dano_mob == 0:
                 log_mob['defendeu'] = True
         log_turno.append(log_mob)
+
+        if player_hp <= 0 and necro_hab.eh_linha_necromante(
+            str(player.get("class_key") or player.get("class") or player.get("classe") or "")
+        ):
+            hp_filacteria = necro_hab.tentar_filacteria(
+                player, estado_necro, int(player_stats.get("max_hp", 1) or 1)
+            )
+            if hp_filacteria:
+                player_hp = hp_filacteria
+                log_turno.append({
+                    "autor": "player", "texto": f"☠️ Filactéria: sua alma voltou ao corpo com {hp_filacteria} HP.",
+                    "dano": 0, "tipo": "necro_efeito", "necro": "filacteria", "cura": hp_filacteria,
+                    "is_attack_event": False,
+                })
 
         if player_hp <= 0:
             is_derrota = True

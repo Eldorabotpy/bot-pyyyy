@@ -9,7 +9,7 @@ pertence a uma luta só e some quando ela acaba.
 
 from __future__ import annotations
 
-LIMITE_ABSOLUTO = 8
+LIMITE_ABSOLUTO = 10  # 8 normalmente; o Exército Eterno libera +2.
 ESCALA_PADRAO = 0.18
 ANIM_LEGIAO = "invocacao_sombria"
 
@@ -20,7 +20,9 @@ def classe_do_jogador(pdata: dict | None) -> str:
 
 
 def eh_necromante(pdata: dict | None) -> bool:
-    return classe_do_jogador(pdata) == "necromante"
+    """Necromante ou uma das suas evoluções."""
+    from modules.combat.necromante_habilidades import eh_linha_necromante
+    return eh_linha_necromante(classe_do_jogador(pdata))
 
 
 def efeito_invocacao(skill_info: dict | None) -> dict:
@@ -50,9 +52,11 @@ def consumir_ectoplasma(users_collection, player_id) -> bool:
     return False
 
 
-def invocar(estado: dict, efeito: dict, users_collection, player_id) -> tuple[int, str]:
+def invocar(estado: dict, efeito: dict, users_collection, player_id, pdata: dict | None = None) -> tuple[int, str]:
     """Tenta erguer esqueletos depois de um uso bem-sucedido da habilidade."""
-    maximo = max(1, min(LIMITE_ABSOLUTO, int(efeito.get("cap", 4) or 4)))
+    from modules.combat.necromante_habilidades import limite_legiao, regra_exercito
+    maximo = limite_legiao(int(efeito.get("cap", 4) or 4), pdata)
+    _, gratis = regra_exercito(pdata)
     por_conjuracao = max(1, int(efeito.get("per_cast", 1) or 1))
     estado["escala"] = float(efeito.get("attack_scale", ESCALA_PADRAO) or ESCALA_PADRAO)
     estado["maximo"] = maximo
@@ -61,12 +65,14 @@ def invocar(estado: dict, efeito: dict, users_collection, player_id) -> tuple[in
         return 0, f"💀 Sua legião já atingiu o limite de {maximo} esqueletos."
     invocados = 0
     for _ in range(min(por_conjuracao, maximo - antes)):
-        if not consumir_ectoplasma(users_collection, player_id):
+        if not gratis and not consumir_ectoplasma(users_collection, player_id):
             break
         invocados += 1
     if not invocados:
         return 0, "👻 Falta 1 Ectoplasma para erguer outro esqueleto."
     estado["esqueletos"] = antes + invocados
+    if gratis:
+        return invocados, f"💀 O Exército Eterno ergueu {invocados} esqueleto(s). Legião: {estado['esqueletos']}/{maximo}."
     return invocados, (
         f"💀 Consumiu {invocados} Ectoplasma(s) e ergueu {invocados} esqueleto(s). "
         f"Legião: {estado['esqueletos']}/{maximo}."

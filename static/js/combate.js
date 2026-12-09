@@ -509,7 +509,9 @@ function animarEfeitoVisual(alvoId, tipoEfeito = 'corte', corExtra = '#fff') {
 
 // Evolução visível: tier da classe do herói (1 = classe base). Espelha tier_num de
 // modules/game_data/class_evolution.py; classes fora da lista usam tier 1 (sem aura).
-const TIERS_CLASSE_ELDORA = {"cavaleiro": 2, "templario": 3, "guardiao_divino": 4, "avatar_da_egide": 5, "lenda_divina": 6, "barbaro": 2, "selvagem": 3, "ira_primordial": 4, "avatar_da_calamidade": 5, "deus_da_ira": 6, "franco_atirador": 2, "olho_de_aguia": 3, "atirador_espectral": 4, "o_horizonte_longinquo": 5, "lenda_do_arco": 6, "punho_elemental": 2, "ascendente": 3, "punho_divino": 4, "o_dragao_interior": 5, "lenda_do_punho": 6, "elementalista": 2, "arquimago": 3, "mago_de_batalha": 4, "arcanista_supremo": 5, "aspecto_arcano": 6, "menestrel": 2, "trovador": 3, "mestre_de_concerto": 4, "harmonista": 5, "aspecto_musical": 6, "ladrao_de_sombras": 2, "ninja": 3, "mestre_das_laminas": 4, "ceifador": 5, "aspecto_da_noite": 6, "ronin": 2, "kenshi": 3, "shogunato": 4, "mestre_de_bushido": 5, "aspecto_da_lamina": 6, "clerigo": 2, "sacerdote": 3, "hierofante": 4, "oraculo_celestial": 5, "lenda_da_cura": 6};
+// Necromante e as suas evoluções: todas comandam a legião.
+const CLASSES_LINHA_NECROMANTE = ["necromante", "ceifador_de_almas", "senhor_dos_mortos", "lich", "arauto_da_praga", "avatar_da_morte"];
+const TIERS_CLASSE_ELDORA = {"ceifador_de_almas": 2, "senhor_dos_mortos": 3, "lich": 4, "arauto_da_praga": 5, "avatar_da_morte": 6, "cavaleiro": 2, "templario": 3, "guardiao_divino": 4, "avatar_da_egide": 5, "lenda_divina": 6, "barbaro": 2, "selvagem": 3, "ira_primordial": 4, "avatar_da_calamidade": 5, "deus_da_ira": 6, "franco_atirador": 2, "olho_de_aguia": 3, "atirador_espectral": 4, "o_horizonte_longinquo": 5, "lenda_do_arco": 6, "punho_elemental": 2, "ascendente": 3, "punho_divino": 4, "o_dragao_interior": 5, "lenda_do_punho": 6, "elementalista": 2, "arquimago": 3, "mago_de_batalha": 4, "arcanista_supremo": 5, "aspecto_arcano": 6, "menestrel": 2, "trovador": 3, "mestre_de_concerto": 4, "harmonista": 5, "aspecto_musical": 6, "ladrao_de_sombras": 2, "ninja": 3, "mestre_das_laminas": 4, "ceifador": 5, "aspecto_da_noite": 6, "ronin": 2, "kenshi": 3, "shogunato": 4, "mestre_de_bushido": 5, "aspecto_da_lamina": 6, "clerigo": 2, "sacerdote": 3, "hierofante": 4, "oraculo_celestial": 5, "lenda_da_cura": 6};
 
 function aplicarAuraTierCombate(classe) {
     const arena = document.getElementById('arena-box');
@@ -1224,7 +1226,7 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         if (window.LegiaoNecro) {
             if (window.LegiaoNecro.usarPalco) window.LegiaoNecro.usarPalco(null);
             window.LegiaoNecro.limpar();
-            if (String(est.classe_player || '').toLowerCase() === 'necromante') window.LegiaoNecro.preparar();
+            if (CLASSES_LINHA_NECROMANTE.includes(String(est.classe_player || '').toLowerCase())) window.LegiaoNecro.preparar();
         }
         pararAnimacaoMobCombate();
         const promessaMobArena = aplicarImagemLeveCombate(document.getElementById('sprite-mob'), est.mob_img);
@@ -2088,18 +2090,48 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
 
         // 💀 Maldição da Decadência e Armadura de Ossos (sem dano direto).
         if (acao.tipo === "necro_efeito") {
-            const ehMaldicao = acao.necro === "maldicao";
+            const TITULOS_NECRO = {
+                maldicao: "Maldição da Decadência", armadura: "Armadura de Ossos", praga: "Praga Necrótica",
+                vampirico: "Toque Vampírico", filacteria: "Filactéria", colheita: "Colheita de Almas"
+            };
+            const tipoNecro = TITULOS_NECRO[acao.necro] ? acao.necro : "armadura";
+            const valorNecro = tipoNecro === "armadura" ? acao.escudo : (acao.cura || null);
             registrarEventoLogCombate({
                 actor: souAutorDestaAcao ? "Você" : (acao.autor_nome || "Aliado"),
-                title: ehMaldicao ? "Maldição da Decadência" : "Armadura de Ossos",
+                title: TITULOS_NECRO[tipoNecro],
                 detail: acao.texto || "",
-                value: !ehMaldicao && acao.escudo ? acao.escudo : null,
-                unit: "ESCUDO",
+                value: valorNecro || null,
+                unit: tipoNecro === "armadura" ? "ESCUDO" : "HP",
                 tone: "player"
             });
             if (souAutorDestaAcao && window.LegiaoNecro && window.LegiaoNecro.efeito) {
-                await window.LegiaoNecro.efeito(ehMaldicao ? "maldicao" : "armadura", { escudo: acao.escudo });
+                await window.LegiaoNecro.efeito(tipoNecro, { escudo: acao.escudo, cura: acao.cura });
                 if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
+            }
+            indexAcao++;
+            setTimeout(lerProximoLog, 220);
+            return;
+        }
+
+        // 🦠 Dano da Praga Necrótica a cada turno.
+        if (acao.tipo === "necro_dano") {
+            const danoPraga = Math.max(0, Number(acao.dano) || 0);
+            registrarEventoLogCombate({
+                actor: souAutorDestaAcao ? "Você" : (acao.autor_nome || "Aliado"),
+                title: "Praga Necrótica",
+                detail: acao.texto || "",
+                value: danoPraga,
+                unit: "DANO",
+                tone: "player"
+            });
+            db.mobHpAtual = Math.max(0, db.mobHpAtual - danoPraga);
+            atualizarVisualBarra('bar-hp-mob', db.mobHpAtual, db.mobHpMax);
+            if (danoPraga > 0) {
+                mostrarNumeroDano('sprite-mob', `-${danoPraga}`, false, null, 'veneno');
+                if (souAutorDestaAcao && window.LegiaoNecro && window.LegiaoNecro.efeito) {
+                    await window.LegiaoNecro.efeito("praga", {});
+                    if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
+                }
             }
             indexAcao++;
             setTimeout(lerProximoLog, 220);
@@ -5050,7 +5082,8 @@ const LEGIAO_PALCO_RAID = {
         { x: 0.36, sobe: 0.00, tam: 0.50 }, { x: 0.45, sobe: 0.00, tam: 0.50 },
         { x: 0.33, sobe: 0.16, tam: 0.43 }, { x: 0.40, sobe: 0.16, tam: 0.43 },
         { x: 0.47, sobe: 0.16, tam: 0.43 }, { x: 0.37, sobe: 0.30, tam: 0.36 },
-        { x: 0.44, sobe: 0.30, tam: 0.36 }, { x: 0.50, sobe: 0.30, tam: 0.36 }
+        { x: 0.44, sobe: 0.30, tam: 0.36 }, { x: 0.50, sobe: 0.30, tam: 0.36 },
+        { x: 0.30, sobe: 0.30, tam: 0.36 }, { x: 0.41, sobe: 0.40, tam: 0.31 }
     ]
 };
 

@@ -2948,6 +2948,86 @@ SKILL_DATA = {
         }
     },
 
+    # ===================== EVOLUÇÕES DO NECROMANTE =====================
+    "evo_necro_colheita_almas": {
+        "display_name": "Colheita de Almas",
+        "type": "passive",
+        "description": "O Ceifador de Almas fica mais forte e recupera mana com cada inimigo que derruba.",
+        "icon": "evo_necro_colheita_almas",
+        "allowed_classes": ["necromante"],
+        "rarity_effects": {
+            "comum": {"description": "Passiva: Ataque Mágico +10%. Cada inimigo derrotado devolve 5% do MP máximo.",
+                      "effects": {"stat_add_mult": {"attack": 0.10}, "necro_colheita_mp": 0.05}},
+            "epica": {"description": "Passiva: Ataque Mágico +15%. Cada inimigo derrotado devolve 8% do MP máximo.",
+                      "effects": {"stat_add_mult": {"attack": 0.15}, "necro_colheita_mp": 0.08}},
+            "lendaria": {"description": "Passiva: Ataque Mágico +20%. Cada inimigo derrotado devolve 10% do MP máximo.",
+                         "effects": {"stat_add_mult": {"attack": 0.20}, "necro_colheita_mp": 0.10}}
+        }
+    },
+
+    "evo_necro_toque_vampirico": {
+        "display_name": "Toque Vampírico",
+        "type": "active",
+        "description": "Drena a vida do inimigo: causa dano mágico e cura você com parte dele.",
+        "anim_effect": "toque_vampirico",
+        "icon": "evo_necro_toque_vampirico",
+        "allowed_classes": ["necromante"],
+        "rarity_effects": {
+            "comum": {"description": "CD 6, Mana 30: dano mágico 1,4x e cura 25% do dano causado.", "mana_cost": 30,
+                      "effects": {"cooldown_turns": 6, "damage_multiplier": 1.4, "damage_type": "magic", "necro_vampirico": 0.25}},
+            "epica": {"description": "CD 5, Mana 30: dano mágico 1,9x e cura 30% do dano causado.", "mana_cost": 30,
+                      "effects": {"cooldown_turns": 5, "damage_multiplier": 1.9, "damage_type": "magic", "necro_vampirico": 0.30}},
+            "lendaria": {"description": "CD 4, Mana 25: dano mágico 2,3x e cura 35% do dano causado.", "mana_cost": 25,
+                         "effects": {"cooldown_turns": 4, "damage_multiplier": 2.3, "damage_type": "magic", "necro_vampirico": 0.35}}
+        }
+    },
+
+    "evo_necro_filacteria": {
+        "display_name": "Filactéria",
+        "type": "passive",
+        "description": "Sua alma está guardada fora do corpo. Uma vez por luta, você volta quando seria derrotado.",
+        "icon": "evo_necro_filacteria",
+        "allowed_classes": ["necromante"],
+        "rarity_effects": {
+            "comum": {"description": "Passiva: uma vez por luta, ao cair, volta com 20% do HP.", "effects": {"necro_filacteria": 0.20}},
+            "epica": {"description": "Passiva: uma vez por luta, ao cair, volta com 30% do HP.", "effects": {"necro_filacteria": 0.30}},
+            "lendaria": {"description": "Passiva: uma vez por luta, ao cair, volta com 40% do HP.", "effects": {"necro_filacteria": 0.40}}
+        }
+    },
+
+    "evo_necro_praga_necrotica": {
+        "display_name": "Praga Necrótica",
+        "type": "active",
+        "description": "Uma praga apodrece o inimigo: dano mágico a cada turno, por 4 turnos. Não causa dano direto.",
+        "anim_effect": "praga_necrotica",
+        "icon": "evo_necro_praga_necrotica",
+        "allowed_classes": ["necromante"],
+        "rarity_effects": {
+            "comum": {"description": "CD 9, Mana 40: 12% do Ataque Mágico por turno, por 4 turnos.", "mana_cost": 40,
+                      "effects": {"cooldown_turns": 9, "necro_praga": {"scale": 0.12, "turns": 4}}},
+            "epica": {"description": "CD 9, Mana 40: 15% do Ataque Mágico por turno, por 4 turnos.", "mana_cost": 40,
+                      "effects": {"cooldown_turns": 9, "necro_praga": {"scale": 0.15, "turns": 4}}},
+            "lendaria": {"description": "CD 9, Mana 40: 18% do Ataque Mágico por turno, por 4 turnos.", "mana_cost": 40,
+                         "effects": {"cooldown_turns": 9, "necro_praga": {"scale": 0.18, "turns": 4}}}
+        }
+    },
+
+    "evo_necro_exercito_eterno": {
+        "display_name": "Exército Eterno",
+        "type": "passive",
+        "description": "Os mortos atendem ao Avatar da Morte sem pedir nada em troca.",
+        "icon": "evo_necro_exercito_eterno",
+        "allowed_classes": ["necromante"],
+        "rarity_effects": {
+            "comum": {"description": "Passiva: erguer esqueletos não gasta Ectoplasma e a legião aceita +2 esqueletos (até 10).",
+                      "effects": {"necro_exercito": {"cap_bonus": 2, "free": True}}},
+            "epica": {"description": "Passiva: erguer esqueletos não gasta Ectoplasma e a legião aceita +2 esqueletos (até 10).",
+                      "effects": {"necro_exercito": {"cap_bonus": 2, "free": True}}},
+            "lendaria": {"description": "Passiva: erguer esqueletos não gasta Ectoplasma e a legião aceita +2 esqueletos (até 10).",
+                         "effects": {"necro_exercito": {"cap_bonus": 2, "free": True}}}
+        }
+    },
+
     "necromante_explosao_cadaver": {
         "display_name": "Explosão de Cadáver",
         "type": "active",

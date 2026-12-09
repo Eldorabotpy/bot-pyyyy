@@ -193,7 +193,12 @@ const ALIASES_CLASSES_FORJA = {
     ascendente: "monge",
     clerigo: "curandeiro",
     druida: "curandeiro",
-    sacerdote: "curandeiro"
+    sacerdote: "curandeiro",
+    ceifador_de_almas: "necromante",
+    senhor_dos_mortos: "necromante",
+    lich: "necromante",
+    arauto_da_praga: "necromante",
+    avatar_da_morte: "necromante"
 };
 
 function getClassesReceitaForja(receita) {

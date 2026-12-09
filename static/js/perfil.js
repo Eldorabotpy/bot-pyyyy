@@ -322,7 +322,13 @@ const CLASSES_INFO = {
     'curandeiro': { nome: 'Curandeiro', emoji: '🩹', base: 'curandeiro' },
     'clerigo': { nome: 'Clérigo', emoji: '✝️', base: 'curandeiro' },
     'druida': { nome: 'Druida', emoji: '🌳', base: 'curandeiro' },
-    'sacerdote': { nome: 'Sacerdote', emoji: '⛪', base: 'curandeiro' }
+    'sacerdote': { nome: 'Sacerdote', emoji: '⛪', base: 'curandeiro' },
+    'necromante': { nome: 'Necromante', emoji: '💀', base: 'necromante' },
+    'ceifador_de_almas': { nome: 'Ceifador de Almas', emoji: '🌒', base: 'necromante' },
+    'senhor_dos_mortos': { nome: 'Senhor dos Mortos', emoji: '🦇', base: 'necromante' },
+    'lich': { nome: 'Lich', emoji: '☠️', base: 'necromante' },
+    'arauto_da_praga': { nome: 'Arauto da Praga', emoji: '🦠', base: 'necromante' },
+    'avatar_da_morte': { nome: 'Avatar da Morte', emoji: '⚰️', base: 'necromante' }
 };
 
 function normalizarProfissaoPerfil(valor) {

@@ -17,7 +17,7 @@
     const URL_SURGE = () => window.LEGIAO_URL_SURGE || (BASE + 'efeitos/esqueleto_surgindo.png');
     const SURGE_QUADROS = 6;
     const CAIXA = { x: 0.2054, y: 0.0820, w: 0.5893, h: 0.8197 };
-    const MAX = 8;
+    const MAX = 10; // 8 normalmente; o Exército Eterno libera +2.
     // Lugares da legião em volta do herói, sem cobrir o corpo dele: x é a fração da largura
     // da arena, sobe é quanto o pé fica acima do pé do herói (fração da altura do herói)
     // e tam é a altura do esqueleto (fração da altura do herói). Mais alto = mais longe.
@@ -27,7 +27,8 @@
         { x: 0.460, sobe: 0.00, tam: 0.50 }, { x: 0.140, sobe: 0.20, tam: 0.42 },
         { x: 0.565, sobe: 0.00, tam: 0.50 }, { x: 0.410, sobe: 0.16, tam: 0.43 },
         { x: 0.490, sobe: 0.16, tam: 0.43 }, { x: 0.570, sobe: 0.16, tam: 0.43 },
-        { x: 0.450, sobe: 0.30, tam: 0.36 }, { x: 0.550, sobe: 0.30, tam: 0.36 }
+        { x: 0.450, sobe: 0.30, tam: 0.36 }, { x: 0.550, sobe: 0.30, tam: 0.36 },
+        { x: 0.350, sobe: 0.30, tam: 0.36 }, { x: 0.500, sobe: 0.40, tam: 0.31 }
     ];
 
     let quadrosPromessa = null;
@@ -80,6 +81,7 @@
   font-family:'Cinzel','Impact',sans-serif;font-weight:900;font-size:18px;color:#e9d5ff;-webkit-text-stroke:1px #2e1065;text-shadow:0 0 8px #a855f7;}
 .legiao-ossos{position:absolute;pointer-events:none;z-index:31;border-radius:50%;
   border:3px dashed rgba(237,228,211,.95);box-shadow:0 0 12px rgba(237,228,211,.8),inset 0 0 18px rgba(168,85,247,.55);}
+.legiao-miasma-praga{background:radial-gradient(circle,rgba(132,204,22,.6) 0,rgba(77,124,15,.35) 45%,rgba(20,40,5,0) 70%) !important;}
 .legiao-miasma{position:absolute;pointer-events:none;z-index:31;border-radius:50%;
   background:radial-gradient(circle,rgba(126,34,206,.55) 0,rgba(74,222,128,.25) 45%,rgba(30,8,60,0) 70%);}
 #legiao-necromante .legiao-po{position:absolute;width:4px;height:4px;border-radius:50%;background:#e7e1d6;box-shadow:0 0 4px #c4b5fd;}
@@ -535,6 +537,32 @@
                 { filter: 'hue-rotate(-50deg) saturate(1.5) brightness(.65) drop-shadow(0 0 10px #7e22ce)', offset: 0.4 },
                 { filter: 'none' }
             ], { duration: 1000 }).finished.catch(() => {});
+            return;
+        }
+        if (tipo === 'praga' && alvo) {
+            if (reduz()) return;
+            const x = alvo.offsetLeft + alvo.offsetWidth / 2, y = alvo.offsetTop + alvo.offsetHeight * 0.6;
+            const tam = alvo.offsetWidth * 0.9;
+            const m = document.createElement('div');
+            m.className = 'legiao-miasma legiao-miasma-praga';
+            Object.assign(m.style, { width: tam + 'px', height: tam + 'px', left: (x - tam / 2) + 'px', top: (y - tam / 2) + 'px' });
+            a.appendChild(m);
+            await m.animate([{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.4 }, { transform: 'scale(1.2)', opacity: 0 }],
+                { duration: 700, easing: 'ease-out' }).finished.catch(() => {});
+            m.remove();
+            return;
+        }
+        if ((tipo === 'vampirico' || tipo === 'filacteria' || tipo === 'colheita') && h) {
+            const x = h.offsetLeft + h.offsetWidth / 2;
+            const cores = { vampirico: '#f87171', filacteria: '#e9d5ff', colheita: '#93c5fd' };
+            const texto = tipo === 'colheita' ? '🌒 MP' : `+${Number(dados.cura) || 0}`;
+            rotulo(texto, x, h.offsetTop + h.offsetHeight * 0.05, cores[tipo]);
+            if (reduz()) return;
+            await h.animate([
+                { filter: 'none' },
+                { filter: `brightness(1.5) drop-shadow(0 0 14px ${cores[tipo]})`, offset: 0.4 },
+                { filter: 'none' }
+            ], { duration: tipo === 'filacteria' ? 1200 : 700 }).finished.catch(() => {});
             return;
         }
         if ((tipo === 'armadura' || tipo === 'absorver') && h) {

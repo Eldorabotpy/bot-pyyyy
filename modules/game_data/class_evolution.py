@@ -679,6 +679,67 @@ EVOLUTIONS: Dict[str, List[Dict[str, Any]]] = {
         },
     ],
     
+    # ========================= # CAMINHO DO NECROMANTE # =========================
+    # Mesmo custo de ascensão do Mago, com o emblema do Necromante.
+    "necromante": [
+        {
+            "tier_num": 2, "from": "necromante", "to": "ceifador_de_almas",
+            "display_name": "Ceifador de Almas", "min_level": 25,
+            "desc": "Colhe as almas dos inimigos caídos para alimentar a própria magia.",
+            "ascension_path": [
+                {"id": "ceifador_node_1", "desc": "Estudar os Ritos Fúnebres", "cost": {"emblema_necromante": 10, "gold": 5000}},
+                {"id": "ceifador_node_2", "desc": "Prender a Primeira Alma", "cost": {"essencia_elemental": 15, "gold": 10000}},
+                {"id": "ceifador_node_3", "desc": "Afiar a Foice Espectral", "cost": {"emblema_necromante": 15, "essencia_elemental": 10, "gold": 15000}},
+            ],
+            "unlocks_skills": ["evo_necro_colheita_almas"],
+            "trial_monster_id": "ceifador_espectral",
+        },
+        {
+            "tier_num": 3, "from": "ceifador_de_almas", "to": "senhor_dos_mortos",
+            "display_name": "Senhor dos Mortos", "min_level": 40,
+            "desc": "Comanda os mortos e bebe a vida dos vivos.",
+            "ascension_path": [
+                {"id": "senhor_mortos_node_1", "desc": "Decifrar o Grimório dos Mortos", "cost": {"grimorio_arcano": 20, "gold": 25000}},
+                {"id": "senhor_mortos_node_2", "desc": "Selar o Pacto da Cripta", "cost": {"essencia_elemental": 40, "gold": 50000}},
+            ],
+            "unlocks_skills": ["evo_necro_toque_vampirico"],
+            "trial_monster_id": "rei_dos_mortos",
+        },
+        {
+            "tier_num": 4, "from": "senhor_dos_mortos", "to": "lich",
+            "display_name": "Lich", "min_level": 60,
+            "desc": "Guardou a própria alma numa filactéria e não morre como os outros.",
+            "ascension_path": [
+                {"id": "lich_node_1", "desc": "Forjar a Filactéria", "cost": {"foco_cristalino": 30, "gold": 100000}},
+                {"id": "lich_node_2", "desc": "Abandonar a Carne", "cost": {"essencia_elemental": 60, "gold": 150000}},
+            ],
+            "unlocks_skills": ["evo_necro_filacteria"],
+            "trial_monster_id": "lich_ancestral",
+        },
+        {
+            "tier_num": 5, "from": "lich", "to": "arauto_da_praga",
+            "display_name": "Arauto da Praga", "min_level": 80,
+            "desc": "Espalha uma praga que apodrece exércitos inteiros.",
+            "ascension_path": [
+                {"id": "arauto_node_1", "desc": "Absorver a Alma da Pestilência", "cost": {"alma_elemental": 80, "gold": 250000}},
+                {"id": "arauto_node_2", "desc": "Destilar a Praga Pura", "cost": {"essencia_elemental_pura": 80, "gold": 300000}},
+            ],
+            "unlocks_skills": ["evo_necro_praga_necrotica"],
+            "trial_monster_id": "arauto_da_praga_prova",
+        },
+        {
+            "tier_num": 6, "from": "arauto_da_praga", "to": "avatar_da_morte",
+            "display_name": "Avatar da Morte", "min_level": 100,
+            "desc": "A própria morte caminha entre os vivos, com uma legião que nunca cai.",
+            "ascension_path": [
+                {"id": "avatar_morte_node_1", "desc": "A Provação Divina da Morte", "cost": {"essencia_divina_eldora": 100, "gold": 1000000}},
+                {"id": "avatar_morte_node_2", "desc": "Absorver o Fragmento do Fim", "cost": {"fragmento_arcano": 100, "gold": 1500000}},
+            ],
+            "unlocks_skills": ["evo_necro_exercito_eterno"],
+            "trial_monster_id": "avatar_da_morte_prova",
+        },
+    ],
+
     # ========================= # CAMINHO DO BARDO # (JÁ ESTÁ NO FORMATO) # =========================
     "bardo": [
         # T2 (Lvl 25)

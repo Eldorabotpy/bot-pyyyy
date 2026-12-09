@@ -591,8 +591,12 @@ async def equip_unique_item_for_user(user_id: str, unique_id: str, slot_from_ite
         p_class = str(pdata.get("class") or pdata.get("class_key") or "aventureiro").lower()
         if isinstance(req_class, (list, tuple, set)):
             permitidas = [str(x).lower() for x in req_class]
-            if "any" not in permitidas and p_class not in permitidas:
+            # As evoluções do Necromante continuam usando o equipamento dele.
+            linha_necro = "necromante" in permitidas and p_class not in permitidas and _eh_linha_necromante(p_class)
+            if "any" not in permitidas and p_class not in permitidas and not linha_necro:
                 return False, f"Classe requerida: {', '.join(permitidas)}"
+        elif str(req_class).lower() == "necromante" and _eh_linha_necromante(p_class):
+            pass
         elif str(req_class).lower() != "any" and str(req_class).lower() != p_class:
             return False, f"Classe requerida: {str(req_class).capitalize()}"
 
@@ -699,3 +703,8 @@ async def unequip_item_for_user(user_id: str, slot: str) -> Tuple[bool, str]:
     )
 
     return True, f"Item desequipado de {slot.capitalize()}."
+
+
+def _eh_linha_necromante(classe) -> bool:
+    from modules.combat.necromante_habilidades import eh_linha_necromante
+    return eh_linha_necromante(classe)

@@ -537,7 +537,7 @@ def obter_status_npc(player_data: dict, npc_id: str) -> dict:
         classe_atual = str(
             player_data.get("class_key") or player_data.get("class") or player_data.get("classe") or ""
         ).strip().lower()
-        if q_id == "q8_selene_eco_das_catacumbas" and classe_atual == "necromante":
+        if q_id == "q8_selene_eco_das_catacumbas" and _linha_necromante(classe_atual):
             # A rota épica existe para revelar o Necromante a quem escolheu
             # outra classe no despertar inicial, sem repetir o ritual para ele.
             continue
@@ -1069,7 +1069,7 @@ def aceitar_missao(
 
     if (
         quest_id == "q8_selene_eco_das_catacumbas"
-        and str(player.get("class_key") or player.get("class") or player.get("classe") or "").strip().lower() == "necromante"
+        and _linha_necromante(player.get("class_key") or player.get("class") or player.get("classe"))
     ):
         return {
             "success": False,
@@ -1244,7 +1244,7 @@ def entregar_missao(
 
     if (
         quest_id == "q8_selene_eco_das_catacumbas"
-        and str(player_data.get("class_key") or player_data.get("class") or player_data.get("classe") or "").strip().lower() == "necromante"
+        and _linha_necromante(player_data.get("class_key") or player_data.get("class") or player_data.get("classe"))
     ):
         return {
             "success": False,
@@ -1581,3 +1581,9 @@ def entregar_missao(
     }
 
     
+
+
+def _linha_necromante(classe) -> bool:
+    """Necromante ou uma das suas evoluções."""
+    from modules.combat.necromante_habilidades import eh_linha_necromante
+    return eh_linha_necromante(classe)

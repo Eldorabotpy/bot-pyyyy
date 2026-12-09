@@ -10,7 +10,8 @@ EVOLUTION_ITEMS_DATA = {}
 _EVOLUTION_EMBLEMS = {
     "emblema_guerreiro": "⚔️", "emblema_berserker": "🪓", "emblema_cacador": "🏹",
     "emblema_monge": "🧘", "emblema_mago": "🪄", "emblema_bardo": "🎶",
-    "emblema_assassino": "🔪", "emblema_samurai": "🥷", "emblema_cura": "⚕️"
+    "emblema_assassino": "🔪", "emblema_samurai": "🥷", "emblema_cura": "⚕️",
+    "emblema_necromante": "💀",
 }
 for cls, emo in _EVOLUTION_EMBLEMS.items():
     EVOLUTION_ITEMS_DATA[cls] = {

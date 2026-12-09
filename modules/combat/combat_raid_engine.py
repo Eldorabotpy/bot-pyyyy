@@ -304,7 +304,7 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
         efeito_legiao = legiao_necromante.efeito_invocacao(skill_info)
         if efeito_legiao and legiao_necromante.eh_necromante(player_db):
             estado_legiao = raid.setdefault("legioes", {}).setdefault(jogador_id, legiao_necromante.novo_estado())
-            invocados, texto_legiao = legiao_necromante.invocar(estado_legiao, efeito_legiao, users_collection, jogador_id)
+            invocados, texto_legiao = legiao_necromante.invocar(estado_legiao, efeito_legiao, users_collection, jogador_id, player_db)
             log_invocacao.append({
                 "autor_id": jogador["id"], "autor_nome": jogador["nome"], "texto": texto_legiao,
                 "is_inimigo": False, "acao": "invocacao", "tipo": "invocacao",
@@ -347,6 +347,18 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
             })
         alvo["hp"] = hp_restante
         raid["participacao"][jogador_id]["dano"] += max(0, dano_real)
+
+        # 🦇 Toque Vampírico: cura parte do dano causado.
+        cura_vamp = necro_hab.cura_vampirica(skill_info, dano_real)
+        if cura_vamp:
+            cura_vamp = max(0, min(cura_vamp, int(jogador.get("max_hp", 1) or 1) - int(jogador.get("hp", 0) or 0)))
+            if cura_vamp:
+                jogador["hp"] = int(jogador.get("hp", 0) or 0) + cura_vamp
+                log_turno.append({
+                    "autor_id": jogador["id"], "autor_nome": jogador["nome"],
+                    "texto": f"🦇 Toque Vampírico: recuperou {cura_vamp} HP.", "is_inimigo": False,
+                    "acao": "cura", "dano": 0, "is_attack_event": False,
+                })
 
     else:
         atk_heroi = int(jogador.get("attack", 10) or 10)
