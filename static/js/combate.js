@@ -3709,6 +3709,7 @@ window.abrirMenuMagias = function() {
     const cooldownsAtivos = p.cooldowns || {}; // 👈 LÊ A CONTAGEM DE TURNOS
 
     container.style.display = 'block';
+    if (window.ExplicaMagia) window.ExplicaMagia.estilos();
     container.innerHTML = `<h3 style="margin-top:0; margin-bottom:15px; color:#facc15; font-family:'Cinzel', serif; font-size:18px; text-shadow:0 0 10px rgba(250, 204, 21, 0.4); border-bottom:1px solid #334155; padding-bottom:10px;">Magias Preparadas</h3>`;
 
     const grid = document.createElement('div');
@@ -3734,7 +3735,12 @@ window.abrirMenuMagias = function() {
         let custoMana = infoMagia.mana_cost || infoMagia.mp_cost || 0;
         let turnosCD_Base = infoMagia.cooldown_turns || 0;
 
-        if (infoMagia.rarity_effects && infoMagia.rarity_effects.comum) {
+        if (window.ExplicaMagia) {
+            // Mana e recarga na raridade que o jogador tem.
+            const custo = window.ExplicaMagia.custos(infoMagia, window.ExplicaMagia.raridadeDe(skillId, p));
+            custoMana = custo.mana;
+            turnosCD_Base = custo.recarga;
+        } else if (infoMagia.rarity_effects && infoMagia.rarity_effects.comum) {
             custoMana = infoMagia.rarity_effects.comum.mana_cost || infoMagia.rarity_effects.comum.mp_cost || custoMana;
             if (infoMagia.rarity_effects.comum.effects && infoMagia.rarity_effects.comum.effects.cooldown_turns !== undefined) {
                 turnosCD_Base = infoMagia.rarity_effects.comum.effects.cooldown_turns;
@@ -3772,7 +3778,19 @@ window.abrirMenuMagias = function() {
             };
         }
 
-        btn.onclick = () => {
+        btn.onclick = (ev) => {
+            // ℹ abre a explicação da magia sem lançar.
+            if (ev && ev.target && ev.target.closest && ev.target.closest('.explica-magia-info')) {
+                ev.stopPropagation();
+                container.style.display = 'none';
+                window.ExplicaMagia.abrirNoCombate(skillId, infoMagia, {
+                    raridade: window.ExplicaMagia.raridadeDe(skillId, p),
+                    bloqueio: emCooldown ? `Recarga: ${cdRestante}` : (semMana ? 'Falta Mana' : ''),
+                    aoVoltar: () => window.abrirMenuMagias(),
+                    aoUsar: () => btn.onclick(),
+                });
+                return;
+            }
             if (estaBloqueado) {
                 btn.style.animation = "shake-hard 0.3s";
                 setTimeout(() => btn.style.animation = "", 300);
@@ -3809,6 +3827,7 @@ window.abrirMenuMagias = function() {
             <div style="position:relative; width:46px; height:46px;">
                 ${htmlImagemCentral}
                 <span style="position:absolute; top:-6px; right:-6px; background:#8b5cf6; border:1px solid #fff; padding:1px 5px; border-radius:6px; color:#fff; font-size:10px; font-weight:bold; box-shadow:0 0 5px #000; z-index:10;">S${slotNum}</span>
+                ${window.ExplicaMagia ? `<span class="explica-magia-info" role="button" aria-label="Explicação de ${nomeMagia}">i</span>` : ''}
                 ${etiquetaSkill ? `
                     <span style="
                         position:absolute;

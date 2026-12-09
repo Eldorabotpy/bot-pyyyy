@@ -1469,7 +1469,14 @@ window.abrirModalSkillDetalhes = function(skillId, infoDb, slotAtual) {
     let mana = 0;
     let cooldown = 0;
 
-    if (magiaExiste) {
+    if (magiaExiste && window.ExplicaMagia) {
+        // Números da raridade que o jogador tem, não só da comum.
+        const custo = window.ExplicaMagia.custos(infoDb, window.ExplicaMagia.raridadeDe(skillId));
+        mana = custo.mana;
+        cooldown = custo.recarga;
+        window.ExplicaMagia.estilos();
+        desc = window.ExplicaMagia.html(skillId, infoDb, { nivel: nivelSkill });
+    } else if (magiaExiste) {
         mana = infoDb.mana_cost || infoDb.mp_cost || 0;
         cooldown = infoDb.cooldown_turns || 0;
 
