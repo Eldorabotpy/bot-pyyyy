@@ -32,10 +32,18 @@ class HistoriaPrincipalTest(unittest.TestCase):
                 continue
             regiao = dados["regiao_objetivo"]
             monstros_da_regiao = {m["id"] for m in MONSTERS_DATA.get(regiao, [])}
-            no_mapa = {s["monster_id"] for s in MAP_SPAWNS.get(regiao, [])}
+            # Regiões com vários andares (ex.: mina_ferro, mina_ferro_2, mina_ferro_3)
+            # contam juntas. Regiões ainda sem mapa ficam "em breve" e não são cobradas.
+            no_mapa = {
+                s["monster_id"]
+                for chave, spawns in MAP_SPAWNS.items()
+                if chave == regiao or chave.startswith(regiao + "_")
+                for s in spawns
+            }
             for monstro_id in dados.get("req_abates", {}):
                 self.assertIn(monstro_id, monstros_da_regiao, f"{quest_id}: {monstro_id}")
-                self.assertIn(monstro_id, no_mapa, f"{quest_id}: {monstro_id} sem spawn")
+                if missoes.regiao_tem_monstros(regiao):
+                    self.assertIn(monstro_id, no_mapa, f"{quest_id}: {monstro_id} sem spawn")
 
     def test_ato_dois_nao_depende_do_ritual_opcional(self):
         cadeia = []
@@ -150,6 +158,37 @@ class HistoriaPrincipalTest(unittest.TestCase):
                 if item_id == "carta_recomendacao":
                     continue
                 self.assertIn(item_id, ITEMS_DATA, f"{quest_id}: {item_id}")
+
+
+    def test_ato_tres_comeca_na_mina_com_thorek(self):
+        jogador = {
+            "level": 45, "class": "guerreiro", "inventory": {},
+            "quests": _resgatadas(*ATE_Q7C, "q9_varek_palavras_do_rei", "q10_selene_linho_e_cinzas",
+                                  "q11_varek_registro_apagado", "q12_thorek_estrada_antiga",
+                                  "q13_varek_oferta_do_arauto", "q14_selene_o_que_ela_guardava"),
+        }
+        ids = [m["id"] for m in obter_status_npc(jogador, "thorek_mestre")["disponiveis"]]
+        self.assertEqual(ids[0], "q15_thorek_veio_do_cristal")
+
+    def test_forja_sem_mapa_fica_em_breve(self):
+        self.assertFalse(missoes.regiao_tem_monstros("forja_abandonada"))
+        jogador = {
+            "level": 56, "class": "guerreiro", "inventory": {},
+            "quests": _resgatadas("q17_varek_selo_mais_antigo"),
+        }
+        status = obter_status_npc(jogador, "thorek_mestre")
+        bloqueada = [m for m in status["bloqueadas"] if m["id"] == "q18_thorek_bigorna_das_correntes"]
+        self.assertEqual(bloqueada[0]["tipo"], "regiao")
+
+    def test_cadeia_principal_sem_buracos_ate_o_ato_tres(self):
+        cadeia = []
+        atual = "q20_selene_fogo_que_guarda"
+        while atual:
+            cadeia.append(atual)
+            atual = QUESTS_DATA[atual].get("pre_req")
+        for etapa in ("q17_varek_selo_mais_antigo", "q14_selene_o_que_ela_guardava",
+                      "q7c_varek_ultima_palavra", "q1_varek_recruta"):
+            self.assertIn(etapa, cadeia)
 
 
 if __name__ == "__main__":

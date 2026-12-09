@@ -78,7 +78,7 @@ contar também que "os últimos navios de Valdhar partiram para o oeste, além d
 | q13 A Oferta do Arauto | Varek | 39 | Pico | Malvoren oferece aliança |
 | q14 O Que a Arquimaga Guardava | Selene | 43 a 45 | Pico | Selene confessa que sempre soube |
 
-## Ato III: O Coração de Ferro (nv 45 a 65) — aguardando spawns
+## Ato III: O Coração de Ferro (nv 45 a 65) — Mina no ar; Forja pronta, "em breve" até ter mapa
 
 | Missão | NPC | Nível | Região | Enredo |
 |---|---|---|---|---|

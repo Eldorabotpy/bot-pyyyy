@@ -445,6 +445,144 @@ QUESTS_DATA = {
         "recompensas": {"xp": 14000, "gold": 4500},
         "fala_aceite": "Selene fecha a porta da torre. ‘Você merece a verdade, e vai ouvi-la. Mas primeiro feche o que a fenda está deformando no Pico. Se Malvoren usar aquele ninho, a Capital terá wyverns nos muros.’",
         "fala_conclusao": "Selene confessa: a ordem dela guarda o Cristal desde a fundação de Eldora, e ela sempre soube das almas presas. ‘Eu achava que era o preço da paz. Mas a ordem esconde mais alguma coisa, e nem eu sei o quê. As respostas estão onde o Cristal foi arrancado da terra: na Mina de Ferro.’ Ato II concluído."
+    },
+    # ==========================================================
+    # ATO III: O CORAÇÃO DE FERRO (nv 45 a 65)
+    # Mina de Ferro (3 andares, já com mapa) e Forja Abandonada
+    # (ainda sem mapa: fica "em breve" até ganhar spawns).
+    # ==========================================================
+    "q15_thorek_veio_do_cristal": {
+        "titulo": "O Veio do Cristal",
+        "npc": "thorek_mestre",
+        "level_req": 45,
+        "pre_req": "q14_selene_o_que_ela_guardava",
+        "objetivo": (
+            "Selene disse que o Cristal foi tirado da Mina de Ferro. Thorek quer ver o veio "
+            "com os próprios olhos, mas Kobolds Capatazes tomaram as galerias e os Morcegos das "
+            "Minas atacam quem leva tochas. Derrote 4 Kobolds Capatazes e 6 Morcegos das Minas."
+        ),
+        "regiao_objetivo": "mina_ferro",
+        "regiao_nome": "Mina de Ferro",
+        "requer_monstros_na_regiao": True,
+        "req_itens": {},
+        "req_abates": {"kobold_capataz": 4, "morcego_das_minas": 6},
+        "nomes_abates": {"kobold_capataz": "Kobold Capataz", "morcego_das_minas": "Morcego das Minas"},
+        "recompensas": {"xp": 15000, "gold": 5000},
+        "fala_aceite": "Thorek amarra o avental e pega a lanterna mais velha da forja. ‘Meu avô dizia que essa mina tinha um coração. Achei que era jeito de falar. Abra caminho e eu leio a rocha.’",
+        "fala_conclusao": "No fim da galeria há uma cavidade perfeita, com o formato do Cristal. Thorek passa a mão na pedra e franze a testa. ‘Isso não foi escavado. A rocha cresceu em volta dele. O Cristal não nasceu aqui, recruta. Alguém o enterrou aqui, muito antes de existir Eldora.’"
+    },
+    "q16_selene_mineiros_sem_descanso": {
+        "titulo": "Mineiros sem Descanso",
+        "npc": "selene_arquimaga",
+        "level_req": 48,
+        "pre_req": "q15_thorek_veio_do_cristal",
+        "objetivo": (
+            "No Coração da Mina, o terceiro andar, os Fantasmas de Mineiro repetem o mesmo trabalho "
+            "há trezentos anos. Nos andares de cima, os Slimes de Ferrugem corroem as escoras que "
+            "seguram o caminho até eles. Derrote 5 Slimes de Ferrugem e 5 Fantasmas de Mineiro."
+        ),
+        "regiao_objetivo": "mina_ferro",
+        "regiao_nome": "Mina de Ferro (andares 1 a 3)",
+        "requer_monstros_na_regiao": True,
+        "req_itens": {},
+        "req_abates": {"fantasma_de_mineiro": 5, "slime_de_ferrugem": 5},
+        "nomes_abates": {"fantasma_de_mineiro": "Fantasma de Mineiro", "slime_de_ferrugem": "Slime de Ferrugem"},
+        "recompensas": {"xp": 17000, "gold": 5500},
+        "escolhas": [
+            {"id": "libertar_mineiros", "titulo": "Libertar os mineiros", "descricao": "Eles já trabalharam tempo demais.", "sinais": {"compaixao": 1, "vinculo_espiritual": 1}},
+            {"id": "registrar_nomes", "titulo": "Registrar o nome de cada um", "descricao": "Ninguém mais será apagado da história.", "sinais": {"dever": 1, "curiosidade": 1}},
+            {"id": "selar_galeria", "titulo": "Selar a galeria", "descricao": "Proteger o resto da mina antes de tudo.", "sinais": {"protecao": 1, "prudencia": 1}},
+        ],
+        "fala_aceite": "Selene fala sem levantar os olhos dos papéis. ‘Os mineiros que acharam o Cristal nunca saíram da mina. A ordem diz que foi um desabamento. Desça até o Coração da Mina e veja se foi mesmo.’",
+        "fala_conclusao": "Quando os fantasmas se acalmam, um deles entrega a você um selo de cera com o símbolo da ordem de Selene: a ordem que trancou os mineiros lá dentro para guardar o segredo. Selene reconhece o selo e fica muito tempo calada. ‘Foi a assinatura da primeira Arquimaga. Minha mestra herdou essa culpa, e eu também.’"
+    },
+    "q17_varek_selo_mais_antigo": {
+        "titulo": "O Selo Mais Antigo",
+        "npc": "varek",
+        "level_req": 52,
+        "pre_req": "q16_selene_mineiros_sem_descanso",
+        "conclusao_nivel": 55,
+        "objetivo": (
+            "Atrás da cavidade do Cristal existe uma parede gravada numa língua que ninguém em Eldora "
+            "conhece. Caranguejos de Rocha fizeram ninho nas fendas e Trolls da Caverna guardam o "
+            "Coração da Mina. Derrote 6 Caranguejos de Rocha e 2 Trolls da Caverna, alcance o "
+            "Nível 55 e leve o que encontrar ao Capitão Varek."
+        ),
+        "regiao_objetivo": "mina_ferro",
+        "regiao_nome": "Mina de Ferro: Galerias Fundas e Coração da Mina",
+        "requer_monstros_na_regiao": True,
+        "req_itens": {},
+        "req_abates": {"caranguejo_de_rocha": 6, "troll_da_caverna": 2},
+        "nomes_abates": {"caranguejo_de_rocha": "Caranguejo de Rocha", "troll_da_caverna": "Troll da Caverna"},
+        "recompensas": {"xp": 20000, "gold": 6500},
+        "fala_aceite": "Varek desenrola um pergaminho em branco e um pedaço de carvão. ‘Copie cada risco daquela parede. Se o Cristal é mais velho que a coroa, quero saber quem o trouxe.’",
+        "fala_conclusao": "Os desenhos mostram navios chegando pelo mar, fugindo de uma escuridão que engole o horizonte. O povo dos navios enterrou o Cristal na montanha e escreveu: ‘Enquanto houver guardiões, a escuridão dormirá’. Abaixo, há uma porta de ferro com a marca do clã de Thorek, que leva à Forja Abandonada. Varek respira fundo. ‘O Cristal não é uma fonte de magia, é uma tranca. Então o que ele está trancando?’"
+    },
+    "q18_thorek_bigorna_das_correntes": {
+        "titulo": "A Bigorna das Correntes",
+        "npc": "thorek_mestre",
+        "level_req": 55,
+        "pre_req": "q17_varek_selo_mais_antigo",
+        "objetivo": (
+            "A porta de ferro da Mina leva à Forja Abandonada, onde os ancestrais de Thorek "
+            "trabalharam. Golens de Ferro Incompletos e Autômatos com Defeito ainda cumprem ordens "
+            "antigas. Derrote 6 Golens de Ferro Incompletos e 4 Autômatos com Defeito."
+        ),
+        "regiao_objetivo": "forja_abandonada",
+        "regiao_nome": "Forja Abandonada",
+        "requer_monstros_na_regiao": True,
+        "req_itens": {},
+        "req_abates": {"golem_de_ferro_incompleto": 6, "automato_com_defeito": 4},
+        "nomes_abates": {"golem_de_ferro_incompleto": "Golem de Ferro Incompleto", "automato_com_defeito": "Autômato com Defeito"},
+        "recompensas": {"xp": 24000, "gold": 7000},
+        "fala_aceite": "Thorek fica parado diante da porta com a marca do clã. ‘Prometi a mim mesmo que nunca entraria aí. Vamos juntos.’",
+        "fala_conclusao": "No centro da forja está a bigorna onde as correntes do Cristal foram batidas. Ainda há elos frios presos a ela, cada um gravado com um nome do povo de Valdhar. Thorek se ajoelha e lê os nomes em voz baixa, um por um."
+    },
+    "q19_thorek_ferreiros_fantasmas": {
+        "titulo": "Ferreiros Fantasmas",
+        "npc": "thorek_mestre",
+        "level_req": 59,
+        "pre_req": "q18_thorek_bigorna_das_correntes",
+        "objetivo": (
+            "Os Anões Ferreiros Fantasmas, ancestrais de Thorek, não deixam ninguém tocar na "
+            "bigorna, e as Salamandras de Fogo alimentam as fornalhas que eles nunca apagaram. "
+            "Derrote 5 Anões Ferreiros Fantasmas e 5 Salamandras de Fogo."
+        ),
+        "regiao_objetivo": "forja_abandonada",
+        "regiao_nome": "Forja Abandonada",
+        "requer_monstros_na_regiao": True,
+        "req_itens": {},
+        "req_abates": {"anao_ferreiro_fantasma": 5, "salamandra_de_fogo": 5},
+        "nomes_abates": {"anao_ferreiro_fantasma": "Anão Ferreiro Fantasma", "salamandra_de_fogo": "Salamandra de Fogo"},
+        "recompensas": {"xp": 28000, "gold": 7500},
+        "escolhas": [
+            {"id": "reforjar", "titulo": "Reforjar as correntes", "descricao": "Correntes mais fortes seguram o selo por mais tempo.", "sinais": {"dever": 1, "prudencia": 1}},
+            {"id": "quebrar", "titulo": "Quebrar as correntes", "descricao": "Nenhum selo justifica prender inocentes.", "sinais": {"compaixao": 1, "coragem": 1}},
+            {"id": "guardar_elos", "titulo": "Guardar os elos com os nomes", "descricao": "Decidir depois, sem apagar quem eles foram.", "sinais": {"vinculo_espiritual": 1, "determinacao": 1}},
+        ],
+        "fala_aceite": "Thorek aperta o martelo do avô. ‘Se meus ancestrais ainda estão lá, eles vão me ouvir. Ajude-me a chegar até eles.’",
+        "fala_conclusao": "Quando o último fantasma para de martelar, ele olha para Thorek e pede perdão. Ele conta que forjaram também uma chave capaz de abrir Valdhar, e que ela está guardada no fundo da forja. Thorek jura que, daqui em diante, sua forja vai libertar em vez de prender."
+    },
+    "q20_selene_fogo_que_guarda": {
+        "titulo": "O Fogo que Guarda",
+        "npc": "selene_arquimaga",
+        "level_req": 62,
+        "pre_req": "q19_thorek_ferreiros_fantasmas",
+        "conclusao_nivel": 65,
+        "objetivo": (
+            "Selene sentiu uma fenda se abrir na Forja Abandonada. Elementais de Fogo e Cães de Caça "
+            "de Metal protegem quem a abriu. Derrote 6 Elementais de Fogo e 4 Cães de Caça de Metal, "
+            "alcance o Nível 65 e volte à Arquimaga."
+        ),
+        "regiao_objetivo": "forja_abandonada",
+        "regiao_nome": "Forja Abandonada",
+        "requer_monstros_na_regiao": True,
+        "req_itens": {},
+        "req_abates": {"elemental_de_fogo": 6, "cao_de_caca_de_metal": 4},
+        "nomes_abates": {"elemental_de_fogo": "Elemental de Fogo", "cao_de_caca_de_metal": "Cão de Caça de Metal"},
+        "recompensas": {"xp": 32000, "gold": 8500},
+        "fala_aceite": "Selene já está com o cajado na mão. ‘Malvoren está na forja. Se ele pegar a chave de Valdhar, chega antes de nós à cidade do Rei. Vá agora.’",
+        "fala_conclusao": "Você chega tarde: Malvoren já levou a chave e deixou só uma frase marcada a fogo na bigorna, ‘Em Valdhar, o rei vai lembrar quem o traiu’. Selene recolhe as cinzas da fenda. ‘Valdhar fica no litoral, onde o mapa dos navios termina. É para lá que vamos.’ Ato III concluído."
     }
 }
 
