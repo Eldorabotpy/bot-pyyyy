@@ -1,3 +1,15 @@
+
+// Peças da classe antiga que voltaram para a mochila (troca de classe).
+// O servidor repete o aviso por alguns dias; cada aviso aparece uma vez.
+window.avisarEquipamentosRemovidos = window.avisarEquipamentosRemovidos || function (aviso) {
+    if (!aviso || !Array.isArray(aviso.nomes) || !aviso.nomes.length) return;
+    const chave = `eldora_aviso_equip_${aviso.em || ''}`;
+    try { if (localStorage.getItem(chave)) return; localStorage.setItem(chave, '1'); } catch (e) {}
+    const nomes = aviso.nomes.map(n => `• ${n}`).join(' ');
+    const texto = `Estas peças não servem para a sua classe atual e voltaram para a mochila: ${nomes}`;
+    if (typeof window.avisoEldora === 'function') window.avisoEldora(texto);
+    else console.warn(texto);
+};
 // ==========================================
 // MUNDO DE ELDORA - MOTOR CENTRAL DO HUD (hud_core.js)
 // ==========================================
@@ -1183,6 +1195,7 @@ window.atualizarHudCircular = async function() {
         const res = await fetch(`/perfil/${charId}?t=${new Date().getTime()}`);
         const p = await res.json();
         if (!p || p.erro) return;
+        if (p.equipamentos_removidos) window.avisarEquipamentosRemovidos(p.equipamentos_removidos);
         // Mantém o guia e os marcadores de missão dos NPCs (! e ?) em dia, sem consulta extra.
         if (p.marcadores_npc) {
             window.perfilDadosGlobais = { ...(window.perfilDadosGlobais || {}), marcadores_npc: p.marcadores_npc, quests: p.quests || (window.perfilDadosGlobais || {}).quests, level: p.level ?? (window.perfilDadosGlobais || {}).level };

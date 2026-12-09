@@ -614,6 +614,15 @@ def obter_perfil(user_id):
         if not pdata:
             return jsonify({"erro": "Personagem não encontrado."}), 404
 
+        # Peças da classe antiga voltam para a mochila depois de uma troca de classe.
+        try:
+            from modules.player.classe_equipamento import aviso_pendente, guardar_pecas_que_nao_servem
+            if guardar_pecas_que_nao_servem(users_collection, pdata):
+                pdata = users_collection.find_one({"_id": pdata["_id"]}) or pdata
+            equipamentos_removidos = aviso_pendente(pdata)
+        except Exception:
+            equipamentos_removidos = None
+
                 # =====================================================
         # 🧹 AUTO-CORREÇÃO LEGACY — MISSÃO DO GRIMÓRIO Q6
         # =====================================================
@@ -1371,6 +1380,7 @@ def obter_perfil(user_id):
         from modules.companions import profile_slot
         # Envia todas as listas de desbloqueio para o JavaScript[cite: 4, 5]
         return jsonify({
+            "equipamentos_removidos": equipamentos_removidos,
             "companion": profile_slot(pdata["_id"]),
             "is_vip": tem_passe,
             "xp_boost": pdata.get("xp_boost") or {},

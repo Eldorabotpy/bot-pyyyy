@@ -588,17 +588,11 @@ async def equip_unique_item_for_user(user_id: str, unique_id: str, slot_from_ite
     # Requisito de classe: aceita required_class, class_req e lista.
     req_class = item.get("required_class") or info.get("required_class") or item.get("class_req") or info.get("class_req")
     if req_class:
-        p_class = str(pdata.get("class") or pdata.get("class_key") or "aventureiro").lower()
-        if isinstance(req_class, (list, tuple, set)):
-            permitidas = [str(x).lower() for x in req_class]
-            # As evoluções do Necromante continuam usando o equipamento dele.
-            linha_necro = "necromante" in permitidas and p_class not in permitidas and _eh_linha_necromante(p_class)
-            if "any" not in permitidas and p_class not in permitidas and not linha_necro:
-                return False, f"Classe requerida: {', '.join(permitidas)}"
-        elif str(req_class).lower() == "necromante" and _eh_linha_necromante(p_class):
-            pass
-        elif str(req_class).lower() != "any" and str(req_class).lower() != p_class:
-            return False, f"Classe requerida: {str(req_class).capitalize()}"
+        # A peça serve para a classe dela e para as evoluções dessa classe.
+        from modules.player.classe_equipamento import classe_do_jogador, pode_usar, requisito_classe
+        permitidas = requisito_classe(item, info)
+        if not pode_usar(classe_do_jogador(pdata), permitidas):
+            return False, f"Classe requerida: {', '.join(p.capitalize() for p in permitidas)}"
 
     equipment = pdata.get("equipment", {})
     if not isinstance(equipment, dict):

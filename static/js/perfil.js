@@ -695,6 +695,7 @@ async function carregarMeuPerfil() {
         }
 
         window.perfilDadosGlobais = p;
+        if (p.equipamentos_removidos && window.avisarEquipamentosRemovidos) window.avisarEquipamentosRemovidos(p.equipamentos_removidos);
         window.dispatchEvent(new CustomEvent("eldora:xp-boost", { detail: p }));
 
         const classeKey = (p.classe || "aprendiz").toLowerCase();

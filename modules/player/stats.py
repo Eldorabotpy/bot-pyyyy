@@ -392,6 +392,10 @@ async def get_player_total_stats(player_data: dict, ally_user_ids: list = None) 
         inst = inventory.get(unique_id)
         if not isinstance(inst, dict) or is_item_broken(inst): 
             continue 
+
+        # Peça de outra classe (sobra de uma troca de classe) não conta.
+        if not _peca_serve(player_data, inst):
+            continue
         
         def add_item_stat(
             r_stat,
@@ -2802,3 +2806,11 @@ def _ensure_base_stats_block_inplace(pdata: dict) -> bool: return False
 def _current_invested_delta_over_baseline(pdata: dict, baseline: dict) -> dict: return {}
 async def _apply_class_progression_sync_inplace(pdata: dict) -> bool: return False
 def _sync_stat_points_to_level_cap_inplace(pdata: dict) -> bool: return False
+
+
+def _peca_serve(player_data: dict, item: dict) -> bool:
+    try:
+        from modules.player.classe_equipamento import item_serve
+        return item_serve(player_data, item)
+    except Exception:
+        return True
