@@ -1437,7 +1437,10 @@ async def processar_turno_combate(
     from modules.combat import necromante_habilidades as necro_hab
     estado_necro = player.get("necromante_combate") or {}
     if not isinstance(estado_necro, dict) or str(estado_necro.get("spawn_id")) != str(spawn_id):
-        estado_necro = {"spawn_id": str(spawn_id), "esqueletos": 0}
+        estado_necro = {"spawn_id": str(spawn_id), "esqueletos": _legiao_inicial(player)}
+    else:
+        # A lista salva manda: em campo estão exatamente os esqueletos vivos.
+        estado_necro["esqueletos"] = _legiao_inicial(player)
     player["necromante_combate"] = estado_necro
     eh_skill_necro_efeito = acao == "magia" and necro_hab.eh_habilidade_de_efeito(skill_data_mesclada)
 
@@ -1777,10 +1780,12 @@ async def processar_turno_combate(
     # não ganham turnos próprios: atacam em conjunto durante a ação do jogador.
     necromante_combate = player.get("necromante_combate", {}) or {}
     if not isinstance(necromante_combate, dict) or str(necromante_combate.get("spawn_id")) != str(spawn_id):
-        necromante_combate = {"spawn_id": str(spawn_id), "esqueletos": 0}
+        necromante_combate = {"spawn_id": str(spawn_id), "esqueletos": _legiao_inicial(player)}
 
     classe_combate = str(player.get("class_key") or player.get("class") or player.get("classe") or "").strip().lower()
-    if necro_hab.eh_linha_necromante(classe_combate) and mob_hp > 0:
+    if necro_hab.eh_linha_necromante(classe_combate):
+        # A invocação vale mesmo quando o golpe derruba o inimigo: com a
+        # legião permanente, o esqueleto fica com o herói para as próximas lutas.
         dano_praga, texto_praga = necro_hab.tique_praga(
             necromante_combate, int(player_stats.get("magic_attack", player_stats.get("attack", 0)) or 0), mob_hp
         )
@@ -1868,6 +1873,8 @@ async def processar_turno_combate(
                 "legiao": "ataque",
                 "esqueletos": quantidade_esqueletos,
             })
+        # Lista salva: os novos entram com vida cheia; os detonados saem.
+        player["legiao_necro"] = _legiao_sincronizada(player, necromante_combate, player_stats, player_hp)
     else:
         necromante_combate = {}
 
@@ -1917,6 +1924,9 @@ async def processar_turno_combate(
         )
         dano_mob, critico_mob, mega_mob = roll_damage(atacante_mob, defesa_alvo)
         dano_mob, absorvido_ossos = necro_hab.absorver_dano(dano_mob, estado_necro, sala_grupo, user_id)
+        log_aparo = _aparar_com_legiao(player, estado_necro, classe_combate, dano_mob)
+        if log_aparo:
+            dano_mob = log_aparo.pop("_dano_heroi")
         player_hp = max(0, player_hp - dano_mob)
         if absorvido_ossos and dano_mob == 0:
             texto_mob = f"🦴 A Armadura de Ossos absorveu todo o golpe ({absorvido_ossos})."
@@ -1930,6 +1940,8 @@ async def processar_turno_combate(
             if dano_mob == 0:
                 log_mob['defendeu'] = True
         log_turno.append(log_mob)
+        if log_aparo:
+            log_turno.append(log_aparo)
 
         if player_hp <= 0 and necro_hab.eh_linha_necromante(
             str(player.get("class_key") or player.get("class") or player.get("classe") or "")
@@ -1947,6 +1959,9 @@ async def processar_turno_combate(
 
         if player_hp <= 0:
             is_derrota = True
+            log_perda = _legiao_perde_metade(player, classe_combate)
+            if log_perda:
+                log_turno.append(log_perda)
 
             if eh_evento_dungeon:
                 # O Mímico pertence ao puzzle.
@@ -2566,6 +2581,8 @@ async def processar_turno_combate(
     }
     if luta_encerrada:
         campos_atualizados["rune_hunt_active"] = None
+    if isinstance(player.get("legiao_necro"), list):
+        campos_atualizados["legiao_necro"] = player["legiao_necro"]
     if inventario_alterado:
         campos_atualizados["inventory"] = inventory
     if mob_hp <= 0 or is_derrota:
@@ -2787,6 +2804,7 @@ async def processar_turno_combate(
         "player_mp": player_mp,
         "cooldowns": cooldowns_finais,
         "ectoplasma": _qtd_ectoplasma(inventory),
+        "legiao_necro": player.get("legiao_necro") if isinstance(player.get("legiao_necro"), list) else None,
         "recompensas": recompensas,
         "ouro_perdido": ouro_perdido,
         "xp_perdido": xp_perdido,
@@ -2814,3 +2832,64 @@ def _peca_serve(player_data: dict, item: dict) -> bool:
         return item_serve(player_data, item)
     except Exception:
         return True
+
+
+# ---------------------------------------------------------------------------
+# Legião permanente do Necromante (regras em modules/combat/legiao_necromante.py)
+# ---------------------------------------------------------------------------
+def _legiao_inicial(player: dict) -> int:
+    from modules.combat import legiao_necromante as legiao
+    if not legiao.eh_necromante(player):
+        return 0
+    return len(legiao.lista_persistente(player))
+
+
+def _legiao_sincronizada(player: dict, estado: dict, player_stats: dict, player_hp) -> list:
+    from modules.combat import legiao_necromante as legiao
+    quantidade = int((estado or {}).get("esqueletos", 0) or 0)
+    return legiao.sincronizar(legiao.lista_persistente(player), quantidade, player_stats.get("max_hp", player_hp))
+
+
+def _aparar_com_legiao(player: dict, estado: dict, classe: str, dano: int) -> dict | None:
+    """O esqueleto da frente apara metade do golpe; devolve o registro do turno."""
+    from modules.combat import legiao_necromante as legiao
+    from modules.combat.necromante_habilidades import eh_linha_necromante
+    if dano <= 0 or not eh_linha_necromante(classe):
+        return None
+    lista = legiao.lista_persistente(player)
+    if not lista:
+        return None
+    max_frente = int(lista[0].get("max", 1) or 1)
+    dano_heroi, aparado, caiu, resta = legiao.aparar_golpe(lista, dano)
+    player["legiao_necro"] = legiao.resumo(lista)
+    if isinstance(estado, dict):
+        estado["esqueletos"] = len(lista)
+    if caiu:
+        texto = f"💀 Um esqueleto aparou {aparado} de dano e se desfez. Legião: {len(lista)}."
+    else:
+        texto = f"🦴 Um esqueleto aparou {aparado} de dano ({resta} de vida restante)."
+    return {
+        "autor": "player", "texto": texto, "dano": 0, "tipo": "invocacao", "legiao": "aparar",
+        "aparado": aparado, "caiu": caiu, "esqueletos": len(lista), "is_attack_event": False,
+        "hp_frente": resta, "max_frente": max_frente,
+        "_dano_heroi": dano_heroi,
+    }
+
+
+def _legiao_perde_metade(player: dict, classe: str) -> dict | None:
+    from modules.combat import legiao_necromante as legiao
+    from modules.combat.necromante_habilidades import eh_linha_necromante
+    if not eh_linha_necromante(classe):
+        return None
+    lista = legiao.lista_persistente(player)
+    perdidos = legiao.perder_metade(lista)
+    player["legiao_necro"] = legiao.resumo(lista)
+    estado = player.get("necromante_combate")
+    if isinstance(estado, dict):
+        estado["esqueletos"] = len(lista)
+    if not perdidos:
+        return None
+    return {
+        "autor": "sistema", "texto": f"💀 Na derrota, {perdidos} esqueleto(s) se desfizeram. Legião: {len(lista)}.",
+        "dano": 0, "tipo": "invocacao", "legiao": "perda", "esqueletos": len(lista),
+    }

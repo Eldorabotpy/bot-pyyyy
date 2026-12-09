@@ -154,6 +154,10 @@
             const s = ef.summon_skeletons;
             out.push(['💀', 'Legião', `até ${s.cap || 4} esqueletos; cada um causa ${pct(s.attack_scale || 0.18)} do Ataque Mágico`]);
             out.push(['👻', 'Consome', `1 Ectoplasma por esqueleto (o 1º de cada luta é grátis). Você tem ${quantoEctoplasma()}.`]);
+            out.push(['🦴', 'Permanente', 'cada esqueleto tem vida própria (25% da sua) e fica com você entre as lutas, seguindo você no mapa']);
+            out.push(['🛡️', 'Proteção', 'o esqueleto da frente apara metade de cada golpe do inimigo; com a vida em zero, ele se desfaz']);
+            out.push(['⚰️', 'Derrota', 'se você cair, metade da legião se desfaz']);
+            out.push(['✨', 'Restaurar', 'fora da luta, toque num esqueleto no mapa: 1 Ectoplasma devolve a vida cheia a um ferido']);
         }
         if (ef.corpse_explosion) out.push(['💥', 'Consome', 'esqueletos da sua legião']);
         return out;

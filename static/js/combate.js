@@ -1226,7 +1226,17 @@ window.iniciarCacadaApp = async function(spawnId, opcoesGrupo = {}) {
         if (window.LegiaoNecro) {
             if (window.LegiaoNecro.usarPalco) window.LegiaoNecro.usarPalco(null);
             window.LegiaoNecro.limpar();
-            if (CLASSES_LINHA_NECROMANTE.includes(String(est.classe_player || '').toLowerCase())) window.LegiaoNecro.preparar();
+            if (CLASSES_LINHA_NECROMANTE.includes(String(est.classe_player || '').toLowerCase())) {
+                window.LegiaoNecro.preparar();
+                // Legião permanente: os esqueletos salvos entram na luta já de pé.
+                const legiaoSalva = Array.isArray(est.legiao_necro) ? est.legiao_necro : [];
+                if (legiaoSalva.length) {
+                    promessaHeroiArena.catch(() => null).then(async () => {
+                        await window.LegiaoNecro.invocar(legiaoSalva.length, false);
+                        if (window.LegiaoNecro.vidas) window.LegiaoNecro.vidas(legiaoSalva);
+                    });
+                }
+            }
         }
         pararAnimacaoMobCombate();
         const promessaMobArena = aplicarImagemLeveCombate(document.getElementById('sprite-mob'), est.mob_img);
@@ -2045,7 +2055,7 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
             }
 
             if (turnoInfo.vitoria || turnoInfo.derrota) {
-                if (window.LegiaoNecro) window.LegiaoNecro.desmoronar();
+                // A legião é permanente: os esqueletos não desmoronam no fim da luta.
                 if (turnoInfo.vitoria) {
                     if (musicaDeFundoAtual) musicaDeFundoAtual.pause(); 
                     db.morteMonstroAnimada = true;
@@ -2155,6 +2165,30 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
             if (souAutorDestaAcao && window.LegiaoNecro && window.LegiaoNecro.detonar) {
                 await window.LegiaoNecro.detonar(Number(acao.esqueletos) || 0, Number(acao.detonados) || 0);
                 if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
+            }
+            indexAcao++;
+            setTimeout(lerProximoLog, 220);
+            return;
+        }
+
+        // 🦴 Legião permanente: o esqueleto da frente aparou o golpe, ou a derrota levou metade.
+        if (acao.tipo === "invocacao" && (acao.legiao === "aparar" || acao.legiao === "perda")) {
+            const aparou = acao.legiao === "aparar";
+            if (souAutorDestaAcao || acao.autor === "sistema") {
+                registrarEventoLogCombate({
+                    actor: "Você",
+                    title: aparou ? (acao.caiu ? "Esqueleto caiu" : "Esqueleto aparou") : "Legião desfeita",
+                    detail: acao.texto || "",
+                    value: aparou ? (Number(acao.aparado) || 0) : null,
+                    unit: aparou ? "APARADO" : "",
+                    tone: "player",
+                    flag: `💀 ${Number(acao.esqueletos) || 0}`
+                });
+                if (window.LegiaoNecro) {
+                    if (aparou && window.LegiaoNecro.aparar) await window.LegiaoNecro.aparar(acao);
+                    else if (!aparou && window.LegiaoNecro.perder) await window.LegiaoNecro.perder(Number(acao.esqueletos) || 0);
+                    if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
+                }
             }
             indexAcao++;
             setTimeout(lerProximoLog, 220);
@@ -4946,6 +4980,14 @@ function raidAtualizarSprites() {
     const jogadorVisual = raidJogadorVisualAtual();
 
     if (window.LegiaoNecro && window.LegiaoNecro.mostrar) {
+        // Legião permanente: na primeira vez, os esqueletos salvos já aparecem no palco.
+        const minhaLegiao = ((raid.legioes || {})[raidMeuId()] || null);
+        if (minhaLegiao && window.__legiaoRaidDesenhada !== raid.raid_id && document.getElementById("raid-sprite-heroi")?.offsetHeight) {
+            window.__legiaoRaidDesenhada = raid.raid_id;
+            window.LegiaoNecro.usarPalco(LEGIAO_PALCO_RAID);
+            const listaRaid = Array.isArray(minhaLegiao.lista) ? minhaLegiao.lista : [];
+            window.LegiaoNecro.invocar(Number(minhaLegiao.esqueletos) || 0, false).then(() => window.LegiaoNecro.vidas && window.LegiaoNecro.vidas(listaRaid));
+        }
         window.LegiaoNecro.mostrar(!!jogadorVisual && String(jogadorVisual.id || "") === raidMeuId());
     }
 
@@ -5168,6 +5210,8 @@ function raidAnimarLogVisual(log, pacoteTurno) {
             else if (log.legiao === "ataque") window.LegiaoNecro.atacar(qtd, raidDanoDoLog(log));
             else if (log.legiao === "detonar" && window.LegiaoNecro.detonar) window.LegiaoNecro.detonar(qtd, Number(log.detonados) || 0);
             else if (log.legiao === "sem_ecto" && window.LegiaoNecro.efeito) window.LegiaoNecro.efeito('sem_ecto');
+            else if (log.legiao === "aparar" && window.LegiaoNecro.aparar) window.LegiaoNecro.aparar(log);
+            else if (log.legiao === "perda" && window.LegiaoNecro.perder) window.LegiaoNecro.perder(qtd);
         } else if (log.legiao === "invocar" && typeof window.animarMagiaSpriteGrid === "function") {
             window.animarMagiaSpriteGrid("raid-sprite-heroi", "invocacao_sombria");
         } else if (log.legiao === "ataque") {
@@ -5976,9 +6020,7 @@ window.processarAnimacaoTurnoRaid = function(pacoteTurno) {
         window.raidInvasaoAtacanteVisualId = null;
 
         if (pacoteTurno.raid_encerrada) {
-            if (window.LegiaoNecro && window.LegiaoNecro.usarPalco && document.getElementById("legiao-necromante")?.parentElement?.id === "raid-palco") {
-                window.LegiaoNecro.desmoronar();
-            }
+            // A legião é permanente: fica salva para a próxima luta, sem desmoronar.
             const venceu =
                 pacoteTurno.resultado === "vitoria" ||
                 logs.some(l => String(l.texto || "").includes("DEFENDIDA"));

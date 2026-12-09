@@ -165,6 +165,16 @@ def cache_arquivos_estaticos(resposta):
     return resposta
 
 
+def _legiao_necro_da_ficha(player):
+    try:
+        from modules.combat import legiao_necromante
+        if not legiao_necromante.eh_necromante(player):
+            return []
+        return legiao_necromante.resumo(legiao_necromante.lista_persistente(player))
+    except Exception:
+        return []
+
+
 @app.before_request
 def enforce_selected_character_for_player_apis():
     """Bind legacy player-ID API calls to the character selected in this account session."""
@@ -1217,6 +1227,8 @@ def iniciar_combate():
             # Envia os limites REAIS (155 Mana / 162 Vida) para o Javascript
             "player_stats": {"max_hp": hp_max_real, "max_mana": mp_max_real}, 
             "classe_player": player.get('class', 'aventureiro'),
+            # Legião permanente do Necromante: entra na luta já em campo.
+            "legiao_necro": _legiao_necro_da_ficha(player),
             "genero_player": player.get('gender', 'masculino'),
             "skills_desbloqueadas": skills_desbloqueadas,
             "skills_equipadas": skills_equipadas,

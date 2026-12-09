@@ -2,7 +2,8 @@
 // LEGIÃO DO NECROMANTE NA ARENA
 // Mostra os esqueletos invocados por "Levantar Esqueletos": a invocação
 // (círculo rúnico, chão rachando, esqueleto subindo), a fila atrás do
-// herói (até 8), o ataque em sequência e o desmoronar no fim da luta.
+// herói (até 10), o ataque em sequência, a barra de vida de cada um, o golpe
+// aparado pelo da frente e o desmoronar de quem cai. A legião é permanente.
 // Só desenha: quantos esqueletos existem e quanto dano causam vem do
 // servidor, pelos registros do turno (tipo "invocacao").
 // =====================================================================
@@ -65,6 +66,10 @@
 #legiao-necromante .legiao-esq{position:absolute;transform-origin:50% 100%;will-change:transform,opacity;}
 #legiao-necromante .legiao-esq img{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%;
   filter:saturate(.7) brightness(.92) drop-shadow(0 0 6px rgba(168,85,247,.55));}
+#legiao-necromante .legiao-vida{position:absolute;left:18%;right:18%;bottom:-5px;height:4px;border-radius:2px;
+  background:rgba(20,8,36,.85);box-shadow:0 0 0 1px rgba(237,228,211,.55);overflow:hidden;}
+#legiao-necromante .legiao-vida i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#c4b5fd,#f5f0e6);transition:width .3s;}
+#legiao-necromante .legiao-vida.baixa i{background:linear-gradient(90deg,#f87171,#fca5a5);}
 #legiao-necromante .legiao-fx{position:absolute;background-repeat:no-repeat;transform:translate(-50%,-50%);}
 #legiao-necromante .legiao-surge{position:absolute;background-repeat:no-repeat;}
 
@@ -203,8 +208,12 @@
         const fase = (indice * 2) % q.urls.length;
         img.src = q.urls[fase];
         el.appendChild(img);
+        const vida = document.createElement('div');
+        vida.className = 'legiao-vida';
+        vida.appendChild(document.createElement('i'));
+        el.appendChild(vida);
         c.appendChild(el);
-        const esq = { el, img, indice, q: fase };
+        const esq = { el, img, indice, q: fase, vida, fracao: 1 };
         posicionar(esq, m, q.proporcao);
         esqueletos.push(esq);
         ligarQuadros(q.urls);
@@ -597,6 +606,85 @@
         }
     }
 
+    // Barra de vida de cada esqueleto (a legião é permanente; a vida vem do servidor).
+    function pintarVida(e) {
+        if (!e || !e.vida) return;
+        const f = Math.max(0, Math.min(1, Number(e.fracao)));
+        e.vida.firstChild.style.width = Math.round(f * 100) + '%';
+        e.vida.classList.toggle('baixa', f <= 0.35);
+    }
+
+    function vidas(lista) {
+        (Array.isArray(lista) ? lista : []).forEach((v, i) => {
+            const e = esqueletos[i];
+            if (!e || !v) return;
+            e.fracao = Number(v.max) > 0 ? Number(v.hp) / Number(v.max) : 1;
+            pintarVida(e);
+        });
+    }
+
+    // Um esqueleto em pó de osso (o mesmo desmoronar do fim da luta).
+    async function desfazer(e, atraso) {
+        if (!e) return;
+        if (reduz()) { e.el.remove(); return; }
+        const c = camada();
+        await esperar(atraso || 0);
+        for (let k = 0; k < 9; k++) {
+            const p = document.createElement('div');
+            p.className = 'legiao-po';
+            const px = e.cx + (Math.random() - 0.5) * e.larg * 0.8;
+            const py = e.pes - e.alt * (0.2 + Math.random() * 0.6);
+            p.style.left = px + 'px'; p.style.top = py + 'px';
+            c.appendChild(p);
+            p.animate([
+                { opacity: 1, transform: 'translate(0,0)' },
+                { opacity: 0, transform: `translate(${(Math.random() - 0.5) * 24}px, ${e.pes - py + 4}px)` }
+            ], { duration: 650 + Math.random() * 250, easing: 'ease-in' }).finished.then(() => p.remove(), () => p.remove());
+        }
+        await e.el.animate([
+            { transform: 'scale(1,1)', opacity: e.el.style.opacity, filter: 'brightness(1)' },
+            { transform: 'scale(1.05,.75) translateY(6%)', opacity: 0.6, filter: 'brightness(1.6) grayscale(1)', offset: 0.4 },
+            { transform: 'scale(1.2,.08)', opacity: 0, filter: 'brightness(2) grayscale(1)' }
+        ], { duration: 620, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {});
+        e.el.remove();
+    }
+
+    // Os que ficam andam para os lugares da frente.
+    function reorganizar() {
+        esqueletos.forEach((e, i) => { e.indice = i; });
+        reposicionarTodos();
+    }
+
+    // O esqueleto da frente apara o golpe do inimigo.
+    async function aparar(dados) {
+        dados = dados || {};
+        const e = esqueletos[0];
+        if (!e) return;
+        rotulo(`🦴 -${Number(dados.aparado) || 0}`, e.cx, e.pes - e.alt * 0.95, '#f5f0e6');
+        if (dados.caiu) {
+            esqueletos.shift();
+            await desfazer(e);
+            reorganizar();
+            return;
+        }
+        if (Number(dados.max_frente) > 0) e.fracao = Number(dados.hp_frente) / Number(dados.max_frente);
+        pintarVida(e);
+        if (reduz()) return;
+        await e.el.animate([
+            { transform: 'translateX(0)', filter: 'brightness(1)' },
+            { transform: 'translateX(-6px)', filter: 'brightness(1.8) sepia(.6) hue-rotate(-30deg)', offset: 0.3 },
+            { transform: 'translateX(3px)', offset: 0.6 },
+            { transform: 'translateX(0)', filter: 'brightness(1)' }
+        ], { duration: 360, easing: 'ease-out' }).finished.catch(() => {});
+    }
+
+    // Derrota: os últimos da fila se desfazem até sobrar "restantes".
+    async function perder(restantes) {
+        const resto = Math.max(0, Number(restantes) || 0);
+        const lista = esqueletos.splice(resto);
+        await Promise.all(lista.map((e, i) => desfazer(e, i * 90)));
+    }
+
     function limpar() {
         if (timerQuadros) { clearInterval(timerQuadros); timerQuadros = null; }
         esqueletos = [];
@@ -611,27 +699,7 @@
         esqueletos = [];
         if (timerQuadros) { clearInterval(timerQuadros); timerQuadros = null; }
         if (reduz()) { limpar(); return; }
-        const c = camada();
-        await Promise.all(lista.map((e, i) => esperar(i * 70).then(async () => {
-            for (let k = 0; k < 9; k++) {
-                const p = document.createElement('div');
-                p.className = 'legiao-po';
-                const px = e.cx + (Math.random() - 0.5) * e.larg * 0.8;
-                const py = e.pes - e.alt * (0.2 + Math.random() * 0.6);
-                p.style.left = px + 'px'; p.style.top = py + 'px';
-                c.appendChild(p);
-                p.animate([
-                    { opacity: 1, transform: 'translate(0,0)' },
-                    { opacity: 0, transform: `translate(${(Math.random() - 0.5) * 24}px, ${e.pes - py + 4}px)` }
-                ], { duration: 650 + Math.random() * 250, easing: 'ease-in' }).finished.then(() => p.remove(), () => p.remove());
-            }
-            await e.el.animate([
-                { transform: 'scale(1,1)', opacity: e.el.style.opacity, filter: 'brightness(1)' },
-                { transform: 'scale(1.05,.75) translateY(6%)', opacity: 0.6, filter: 'brightness(1.6) grayscale(1)', offset: 0.4 },
-                { transform: 'scale(1.2,.08)', opacity: 0, filter: 'brightness(2) grayscale(1)' }
-            ], { duration: 620, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {});
-            e.el.remove();
-        })));
+        await Promise.all(lista.map((e, i) => desfazer(e, i * 70)));
     }
 
     // Troca o palco (null volta para a arena da caçada); a legião antiga some.
@@ -658,5 +726,5 @@
     };
 
     window.addEventListener('resize', reposicionarTodos);
-    window.LegiaoNecro = { usarPalco, mostrar, invocar: emFila(invocar), atacar: emFila(atacar), desmoronar: emFila(desmoronar), detonar: emFila(detonar), efeito: emFila(efeito), limpar, quantidade: () => esqueletos.length, preparar: () => { surgimento().catch(() => null); return quadros().catch(() => null); } };
+    window.LegiaoNecro = { usarPalco, mostrar, invocar: emFila(invocar), atacar: emFila(atacar), desmoronar: emFila(desmoronar), detonar: emFila(detonar), efeito: emFila(efeito), aparar: emFila(aparar), perder: emFila(perder), vidas, limpar, quantidade: () => esqueletos.length, preparar: () => { surgimento().catch(() => null); return quadros().catch(() => null); } };
 })();

@@ -20,6 +20,20 @@ def _normalizar_jogador_para_raid(jog: dict) -> dict:
     return jog
 
 
+def _salvar_legiao_raid(estado: dict, jogador: dict, users_collection=None) -> None:
+    """Acerta a lista com o número de esqueletos e grava no personagem."""
+    try:
+        if users_collection is None:
+            from modules.player.core import users_collection
+        lista = legiao_necromante.sincronizar(
+            estado.get("lista") or [], estado.get("esqueletos", 0), jogador.get("max_hp") or jogador.get("hp") or 1
+        )
+        estado["lista"] = lista
+        legiao_necromante.salvar_lista(users_collection, jogador.get("id"), lista)
+    except Exception:
+        logging.getLogger(__name__).exception("legião: falha ao salvar")
+
+
 def criar_sala_raid(raid_id, grupo_jogadores, monstros_gerados, socketio, metadata=None):
     jogadores_dict = {}
 
@@ -87,6 +101,21 @@ def criar_sala_raid(raid_id, grupo_jogadores, monstros_gerados, socketio, metada
             for jid in jogadores_dict.keys()
         },
     }
+
+    # 💀 A legião salva de cada Necromante entra na raid já em campo.
+    for jid, info in jogadores_dict.items():
+        try:
+            from modules.combat.necromante_habilidades import eh_linha_necromante
+            if not eh_linha_necromante(info.get("classe")):
+                continue
+            from bson import ObjectId
+            from modules.player.core import users_collection
+            pdata = users_collection.find_one({"_id": ObjectId(jid)}, {"legiao_necro": 1, "class": 1, "class_key": 1})
+            estado = legiao_necromante.estado_raid(raid_state, jid, pdata)
+            if not estado.get("lista"):
+                raid_state["legioes"].pop(jid, None)
+        except Exception:
+            logging.getLogger(__name__).exception("legião: falha ao carregar")
 
     RAIDS_ATIVAS[raid_id] = raid_state
 
@@ -252,7 +281,10 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
 
         # 💥 Explosão de Cadáver: detona esqueletos da legião desta raid.
         from modules.combat import necromante_habilidades as necro_hab
-        estado_legiao_raid = (raid.get("legioes", {}) or {}).get(jogador_id) or {}
+        estado_legiao_raid = (
+            legiao_necromante.estado_raid(raid, jogador_id, player_db)
+            if legiao_necromante.eh_necromante(player_db) else {}
+        )
         detonados, bonus_explosao = necro_hab.preparar_explosao(skill_info, estado_legiao_raid)
 
         async def _rodar():
@@ -292,6 +324,7 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
 
         if detonados and estado_legiao_raid:
             restantes = necro_hab.detonar(estado_legiao_raid, detonados)
+            _salvar_legiao_raid(estado_legiao_raid, jogador, users_collection)
             log_invocacao.append({
                 "autor_id": jogador["id"], "autor_nome": jogador["nome"],
                 "texto": f"💥 Explosão de Cadáver: {detonados} esqueleto(s) detonado(s). Legião: {restantes}.",
@@ -303,8 +336,10 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
         # (gasta 1 Ectoplasma), com as mesmas regras do combate do mapa.
         efeito_legiao = legiao_necromante.efeito_invocacao(skill_info)
         if efeito_legiao and legiao_necromante.eh_necromante(player_db):
-            estado_legiao = raid.setdefault("legioes", {}).setdefault(jogador_id, legiao_necromante.novo_estado())
+            estado_legiao = legiao_necromante.estado_raid(raid, jogador_id, player_db)
             invocados, texto_legiao = legiao_necromante.invocar(estado_legiao, efeito_legiao, users_collection, jogador_id, player_db)
+            if invocados:
+                _salvar_legiao_raid(estado_legiao, jogador, users_collection)
             log_invocacao.append({
                 "autor_id": jogador["id"], "autor_nome": jogador["nome"], "texto": texto_legiao,
                 "is_inimigo": False, "acao": "invocacao", "tipo": "invocacao",
@@ -537,12 +572,33 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
                 atk_mob = max(atk_mob, 60)
             def_vitima = int(vitima.get("defense", 0) or 0)
             dano_mob = max(1, int((atk_mob * random.uniform(0.90, 1.15)) - (def_vitima * 0.55)))
+            # 🦴 O esqueleto da frente apara metade do golpe.
+            estado_vitima = (raid.get("legioes", {}) or {}).get(str(vitima.get("id")))
+            log_aparo = None
+            if estado_vitima and estado_vitima.get("lista"):
+                max_frente = int(estado_vitima["lista"][0].get("max", 1) or 1)
+                dano_mob, aparado, caiu, resta = legiao_necromante.aparar_golpe(estado_vitima["lista"], dano_mob)
+                estado_vitima["esqueletos"] = len(estado_vitima["lista"])
+                _salvar_legiao_raid(estado_vitima, vitima)
+                texto_aparo = (f"💀 Um esqueleto aparou {aparado} de dano e se desfez. Legião: {len(estado_vitima['lista'])}."
+                               if caiu else f"🦴 Um esqueleto aparou {aparado} de dano ({resta} de vida restante).")
+                log_aparo = {"autor_id": vitima["id"], "autor_nome": vitima["nome"], "texto": texto_aparo, "is_inimigo": False,
+                             "acao": "legiao", "tipo": "invocacao", "legiao": "aparar", "aparado": aparado, "caiu": caiu,
+                             "hp_frente": resta, "max_frente": max_frente, "esqueletos": len(estado_vitima["lista"]), "dano": 0, "is_attack_event": False}
             vitima["hp"] = max(0, int(vitima.get("hp", 0) or 0) - dano_mob)
 
             log_turno.append({"autor_id": mob["id"], "autor_nome": mob["nome"], "texto": f"atacou {vitima['nome']} e causou {dano_mob} de dano!", "is_inimigo": True, "alvo_id": vitima["id"], "novo_hp": vitima["hp"], "dano": dano_mob, "acao": "ataque_inimigo", "is_attack_event": True})
+            if log_aparo:
+                log_turno.append(log_aparo)
 
             if vitima["hp"] <= 0:
                 log_turno.append({"autor_id": vitima["id"], "autor_nome": vitima["nome"], "texto": "caiu em combate!", "is_inimigo": False})
+                if estado_vitima and estado_vitima.get("lista"):
+                    perdidos = legiao_necromante.perder_metade(estado_vitima["lista"])
+                    estado_vitima["esqueletos"] = len(estado_vitima["lista"])
+                    _salvar_legiao_raid(estado_vitima, vitima)
+                    if perdidos:
+                        log_turno.append({"autor_id": vitima["id"], "autor_nome": vitima["nome"], "texto": f"💀 Na queda, {perdidos} esqueleto(s) se desfizeram. Legião: {len(estado_vitima['lista'])}.", "is_inimigo": False, "acao": "legiao", "tipo": "invocacao", "legiao": "perda", "esqueletos": len(estado_vitima["lista"]), "dano": 0})
                 _remover_morto_da_ordem(raid, vitima["id"])
 
     rodar_turno_monstros()

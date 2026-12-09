@@ -597,6 +597,58 @@ def _marcadores_npc_seguro(pdata):
         return {}
 
 
+def _legiao_publica(pdata):
+    """Esqueletos salvos do Necromante (vida de cada um), ou lista vazia."""
+    try:
+        from modules.combat import legiao_necromante
+        if not legiao_necromante.eh_necromante(pdata):
+            return []
+        return legiao_necromante.resumo(legiao_necromante.lista_persistente(pdata))
+    except Exception:
+        return []
+
+
+@webapp_bp.route('/api/legiao/<user_id>', methods=['GET'])
+def legiao_do_necromante(user_id):
+    from modules.combat import legiao_necromante
+    if not ObjectId.is_valid(str(user_id)):
+        return jsonify({"erro": "Personagem inválido."}), 400
+    pdata = users_collection.find_one({"_id": ObjectId(str(user_id))}, {"legiao_necro": 1, "class": 1, "class_key": 1, "inventory.ectoplasma": 1})
+    if not pdata:
+        return jsonify({"erro": "Personagem não encontrado."}), 404
+    return jsonify({
+        "necromante": legiao_necromante.eh_necromante(pdata),
+        "esqueletos": _legiao_publica(pdata),
+        "ectoplasma": legiao_necromante.contar_ectoplasma(users_collection, user_id) or 0,
+    })
+
+
+@webapp_bp.route('/api/legiao/<user_id>/restaurar', methods=['POST'])
+def restaurar_esqueleto(user_id):
+    """Fora da luta, 1 Ectoplasma devolve a vida cheia ao esqueleto mais ferido."""
+    from modules.combat import legiao_necromante
+    if not ObjectId.is_valid(str(user_id)):
+        return jsonify({"erro": "Personagem inválido."}), 400
+    pdata = users_collection.find_one({"_id": ObjectId(str(user_id))})
+    if not pdata:
+        return jsonify({"erro": "Personagem não encontrado."}), 404
+    if not legiao_necromante.eh_necromante(pdata):
+        return jsonify({"erro": "Só o Necromante tem uma legião."}), 400
+    lista = legiao_necromante.lista_persistente(pdata)
+    if not any(e["hp"] < e["max"] for e in lista):
+        return jsonify({"erro": "Nenhum esqueleto está ferido."}), 400
+    if not legiao_necromante.consumir_ectoplasma(users_collection, user_id):
+        return jsonify({"erro": "Você está sem Ectoplasma."}), 400
+    indice = legiao_necromante.restaurar_um(lista)
+    legiao_necromante.salvar_lista(users_collection, user_id, lista)
+    return jsonify({
+        "sucesso": True,
+        "restaurado": indice,
+        "esqueletos": legiao_necromante.resumo(lista),
+        "ectoplasma": legiao_necromante.contar_ectoplasma(users_collection, user_id) or 0,
+    })
+
+
 @webapp_bp.route('/perfil/<user_id>')
 def obter_perfil(user_id):
     try:
@@ -1381,6 +1433,7 @@ def obter_perfil(user_id):
         # Envia todas as listas de desbloqueio para o JavaScript[cite: 4, 5]
         return jsonify({
             "equipamentos_removidos": equipamentos_removidos,
+            "legiao_necro": _legiao_publica(pdata),
             "companion": profile_slot(pdata["_id"]),
             "is_vip": tem_passe,
             "xp_boost": pdata.get("xp_boost") or {},
