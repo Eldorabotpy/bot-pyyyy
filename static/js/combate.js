@@ -2014,6 +2014,9 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
     if (pacoteDoMeuTurno && turnoInfo.cooldowns !== undefined && window.perfilDadosGlobais) {
         window.perfilDadosGlobais.cooldowns = turnoInfo.cooldowns;
     }
+    if (pacoteDoMeuTurno && Number.isFinite(Number(turnoInfo.ectoplasma)) && turnoInfo.ectoplasma !== null && window.perfilDadosGlobais) {
+        window.perfilDadosGlobais.ectoplasma_qtd = Number(turnoInfo.ectoplasma);
+    }
 
     // ✅ Em grupo, MP recebido só pode alterar o MP do dono da ação.
     if (pacoteDoMeuTurno && turnoInfo.player_mp !== undefined) {
@@ -2153,6 +2156,24 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
                 await window.LegiaoNecro.detonar(Number(acao.esqueletos) || 0, Number(acao.detonados) || 0);
                 if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
             }
+            indexAcao++;
+            setTimeout(lerProximoLog, 220);
+            return;
+        }
+
+        // 💀 Levantar Esqueletos sem Ectoplasma: avisa no registro e na arena.
+        if (acao.tipo === "invocacao" && acao.legiao === "sem_ecto" && souAutorDestaAcao) {
+            registrarEventoLogCombate({
+                actor: "Você",
+                title: "Nenhum esqueleto",
+                detail: acao.texto || "Sem Ectoplasma: nenhum esqueleto se ergueu.",
+                value: null,
+                unit: "",
+                tone: "player",
+                flag: "👻 0"
+            });
+            if (window.LegiaoNecro && window.LegiaoNecro.efeito) await window.LegiaoNecro.efeito('sem_ecto');
+            if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
             indexAcao++;
             setTimeout(lerProximoLog, 220);
             return;
@@ -3645,6 +3666,33 @@ function animarRedemoinho(alvoId) {
     tremerArena();
 }
 
+// 👻 Ectoplasma do Necromante: quanto o herói tem agora, para o botão da magia.
+function skillGastaEctoplasma(skillId, info) {
+    if (String(skillId) === "necromante_levantar_esqueletos") return true;
+    const efeitos = (info && info.effects) || {};
+    return !!efeitos.summon_skeletons;
+}
+
+function contarEctoplasmaPerfil() {
+    const p = window.perfilDadosGlobais || {};
+    if (Number.isFinite(Number(p.ectoplasma_qtd)) && p.ectoplasma_qtd !== null && p.ectoplasma_qtd !== undefined) {
+        return Math.max(0, Number(p.ectoplasma_qtd));
+    }
+    let inv = p.inventory || p.inventario || {};
+    if (typeof inv === "string") { try { inv = JSON.parse(inv); } catch (e) { inv = {}; } }
+    let total = 0;
+    const somar = (id, valor) => {
+        if (String(id || "").trim() !== "ectoplasma") return;
+        const qtd = valor && typeof valor === "object"
+            ? Number(valor.quantity ?? valor.qtd ?? valor.quantidade ?? valor.amount ?? 0)
+            : Number(valor || 0);
+        if (Number.isFinite(qtd)) total += qtd;
+    };
+    if (Array.isArray(inv)) inv.forEach(item => somar(item && (item.id || item.item_id || item.base_id), item));
+    else Object.entries(inv || {}).forEach(([id, valor]) => somar(id, valor));
+    return Math.max(0, total);
+}
+
 window.abrirMenuMagias = function() {
     const p = window.perfilDadosGlobais; 
     let container = document.getElementById('menu-skills-combate');
@@ -3783,6 +3831,7 @@ window.abrirMenuMagias = function() {
             <div style="display:flex; gap: 8px; margin-top: 6px; background: rgba(0,0,0,0.6); padding: 3px 6px; border-radius: 4px; border: 1px solid #334155;">
                 <span style="color: ${semMana ? '#ef4444' : '#60a5fa'}; font-size: 11px; font-weight: bold;" title="Custo de Mana">💧${custoMana}</span>
                 <span style="color: #f87171; font-size: 11px; font-weight: bold;" title="Tempo Base">⏳${turnosCD_Base}</span>
+                ${skillGastaEctoplasma(skillId, infoMagia) ? `<span style="color:${contarEctoplasmaPerfil() > 0 ? '#e9d5ff' : '#fca5a5'}; font-size: 11px; font-weight: bold;" title="Ectoplasma na mochila (o 1º esqueleto da luta é grátis)">👻${contarEctoplasmaPerfil()}</span>` : ''}
             </div>
         `;
         grid.appendChild(btn);
@@ -5099,6 +5148,7 @@ function raidAnimarLogVisual(log, pacoteTurno) {
             if (log.legiao === "invocar") window.LegiaoNecro.invocar(qtd, true);
             else if (log.legiao === "ataque") window.LegiaoNecro.atacar(qtd, raidDanoDoLog(log));
             else if (log.legiao === "detonar" && window.LegiaoNecro.detonar) window.LegiaoNecro.detonar(qtd, Number(log.detonados) || 0);
+            else if (log.legiao === "sem_ecto" && window.LegiaoNecro.efeito) window.LegiaoNecro.efeito('sem_ecto');
         } else if (log.legiao === "invocar" && typeof window.animarMagiaSpriteGrid === "function") {
             window.animarMagiaSpriteGrid("raid-sprite-heroi", "invocacao_sombria");
         } else if (log.legiao === "ataque") {
@@ -5582,6 +5632,7 @@ window.abrirMenuSkillsRaid = function() {
                 <span style="font-size:10px;color:${semMana ? "#ef4444" : "#60a5fa"};">
                     💧${custoMana} — ${motivo}
                 </span>
+                ${skillGastaEctoplasma(skillId, info) ? `<span style="font-size:10px;color:${contarEctoplasmaPerfil() > 0 ? "#e9d5ff" : "#fca5a5"};">👻 Ectoplasma: ${contarEctoplasmaPerfil()}</span>` : ""}
             </button>
         `;
     });
@@ -5818,6 +5869,11 @@ window.processarAnimacaoTurnoRaid = function(pacoteTurno) {
     }
 
     const logs = Array.isArray(pacoteTurno.log) ? pacoteTurno.log : [];
+    logs.forEach(l => {
+        if (l && l.tipo === "invocacao" && String(l.autor_id || "") === raidMeuId() && l.ectoplasma !== undefined && l.ectoplasma !== null && window.perfilDadosGlobais) {
+            window.perfilDadosGlobais.ectoplasma_qtd = Number(l.ectoplasma) || 0;
+        }
+    });
 
     // ✅ Todos os jogadores veem no palco quem acabou de agir.
     if (pacoteTurno.atacante_id && raid.jogadores?.[String(pacoteTurno.atacante_id)]) {

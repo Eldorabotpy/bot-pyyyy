@@ -968,6 +968,17 @@ def _apply_party_aura_bonuses(ally_data: dict, target_stats: dict):
 
 
 
+def _qtd_ectoplasma(inventory) -> int:
+    """Quantos Ectoplasmas o herói tem, para mostrar no botão da habilidade."""
+    ecto = inventory.get("ectoplasma", 0) if isinstance(inventory, dict) else 0
+    try:
+        if isinstance(ecto, dict):
+            return max(0, int(ecto.get("quantity", ecto.get("qtd", 0)) or 0))
+        return max(0, int(ecto or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
 def _recuperar_recursos_combate(stats, hp, mp, dano_real=0, regenerar=False):
     """Regenera por turno ou rouba vida do dano efetivo, sem ressuscitar."""
     if hp <= 0:
@@ -1790,25 +1801,33 @@ async def processar_turno_combate(
             if invocacao_gratis:
                 # Exército Eterno: os mortos se erguem sem Ectoplasma.
                 qtd_ecto = max(qtd_ecto, maximo)
-            invocados = min(por_conjuracao, maximo - antes, qtd_ecto)
-            if invocados > 0 and not invocacao_gratis:
+            # O primeiro esqueleto de cada luta não gasta Ectoplasma.
+            primeiro_gratis = (not invocacao_gratis) and not necromante_combate.get("gratis_usado") and antes < maximo
+            invocados = min(por_conjuracao, maximo - antes, qtd_ecto + (1 if primeiro_gratis else 0))
+            pagos = max(0, invocados - (1 if primeiro_gratis else 0))
+            if invocados > 0 and primeiro_gratis:
+                necromante_combate["gratis_usado"] = True
+            if pagos > 0 and not invocacao_gratis:
                 inventario_alterado = True
                 if isinstance(ecto, dict):
                     campo_qtd = "quantity" if "quantity" in ecto else "qtd"
-                    ecto[campo_qtd] = qtd_ecto - invocados
+                    ecto[campo_qtd] = qtd_ecto - pagos
                     if ecto[campo_qtd] <= 0:
                         inventory.pop("ectoplasma", None)
                 else:
-                    inventory["ectoplasma"] = qtd_ecto - invocados
+                    inventory["ectoplasma"] = qtd_ecto - pagos
                     if inventory["ectoplasma"] <= 0:
                         inventory.pop("ectoplasma", None)
             if invocados > 0:
                 necromante_combate["esqueletos"] = antes + invocados
-                texto_invocacao = (
-                    f"💀 O Exército Eterno ergueu {invocados} esqueleto(s) sem Ectoplasma. Legião: {necromante_combate['esqueletos']}/{maximo}."
-                    if invocacao_gratis else
-                    f"💀 Você consumiu {invocados} Ectoplasma(s) e ergueu {invocados} esqueleto(s). Legião: {necromante_combate['esqueletos']}/{maximo}."
-                )
+                if invocacao_gratis:
+                    texto_invocacao = f"💀 O Exército Eterno ergueu {invocados} esqueleto(s) sem Ectoplasma. Legião: {necromante_combate['esqueletos']}/{maximo}."
+                elif pagos <= 0:
+                    texto_invocacao = f"💀 O primeiro esqueleto da luta se ergueu sem gastar Ectoplasma. Legião: {necromante_combate['esqueletos']}/{maximo}."
+                elif primeiro_gratis:
+                    texto_invocacao = f"💀 Você ergueu {invocados} esqueleto(s): o primeiro da luta é grátis e {pagos} gastou Ectoplasma. Legião: {necromante_combate['esqueletos']}/{maximo}."
+                else:
+                    texto_invocacao = f"💀 Você consumiu {pagos} Ectoplasma(s) e ergueu {invocados} esqueleto(s). Legião: {necromante_combate['esqueletos']}/{maximo}."
                 log_turno.append({
                     "autor": "player",
                     "texto": texto_invocacao,
@@ -1818,11 +1837,15 @@ async def processar_turno_combate(
                     "legiao": "invocar",
                     "esqueletos": necromante_combate["esqueletos"],
                     "esqueletos_max": maximo,
+                    "ectoplasma": _qtd_ectoplasma(inventory),
                 })
             elif antes >= maximo:
                 log_turno.append({"autor": "sistema", "texto": f"💀 Sua legião já atingiu o limite de {maximo} esqueletos.", "dano": 0, "tipo": "invocacao"})
             else:
-                log_turno.append({"autor": "sistema", "texto": "👻 Falta 1 Ectoplasma para erguer outro esqueleto.", "dano": 0, "tipo": "invocacao"})
+                log_turno.append({
+                    "autor": "sistema", "texto": "👻 Levantar Esqueletos não ergueu nenhum esqueleto: você está sem Ectoplasma. O primeiro esqueleto de cada luta é grátis; os seguintes custam 1 Ectoplasma cada.",
+                    "dano": 0, "tipo": "invocacao", "legiao": "sem_ecto", "ectoplasma": 0,
+                })
 
         quantidade_esqueletos = max(0, min(necro_hab.LIMITE_ESQUELETOS, int(necromante_combate.get("esqueletos", 0) or 0)))
         if quantidade_esqueletos and mob_hp > 0:
@@ -2759,6 +2782,7 @@ async def processar_turno_combate(
         "mob_hp_atual": mob_hp,
         "player_mp": player_mp,
         "cooldowns": cooldowns_finais,
+        "ectoplasma": _qtd_ectoplasma(inventory),
         "recompensas": recompensas,
         "ouro_perdido": ouro_perdido,
         "xp_perdido": xp_perdido,

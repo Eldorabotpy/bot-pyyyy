@@ -52,6 +52,19 @@ def consumir_ectoplasma(users_collection, player_id) -> bool:
     return False
 
 
+def contar_ectoplasma(users_collection, player_id) -> int | None:
+    """Quantos Ectoplasmas restam, para o botão da habilidade. None se não der para ler."""
+    try:
+        from bson import ObjectId
+        doc = users_collection.find_one({"_id": ObjectId(str(player_id))}, {"inventory.ectoplasma": 1}) or {}
+        ecto = (doc.get("inventory") or {}).get("ectoplasma", 0)
+        if isinstance(ecto, dict):
+            ecto = ecto.get("quantity", ecto.get("qtd", 0))
+        return max(0, int(ecto or 0))
+    except Exception:
+        return None
+
+
 def invocar(estado: dict, efeito: dict, users_collection, player_id, pdata: dict | None = None) -> tuple[int, str]:
     """Tenta erguer esqueletos depois de um uso bem-sucedido da habilidade."""
     from modules.combat.necromante_habilidades import limite_legiao, regra_exercito
@@ -64,17 +77,39 @@ def invocar(estado: dict, efeito: dict, users_collection, player_id, pdata: dict
     if antes >= maximo:
         return 0, f"💀 Sua legião já atingiu o limite de {maximo} esqueletos."
     invocados = 0
+    pagos = 0
+    primeiro_gratis = False
     for _ in range(min(por_conjuracao, maximo - antes)):
-        if not gratis and not consumir_ectoplasma(users_collection, player_id):
+        if gratis:
+            invocados += 1
+            continue
+        # O primeiro esqueleto de cada luta não gasta Ectoplasma.
+        if not estado.get("gratis_usado"):
+            estado["gratis_usado"] = True
+            primeiro_gratis = True
+            invocados += 1
+            continue
+        if not consumir_ectoplasma(users_collection, player_id):
             break
         invocados += 1
+        pagos += 1
+    estado["ectoplasma"] = contar_ectoplasma(users_collection, player_id)
     if not invocados:
-        return 0, "👻 Falta 1 Ectoplasma para erguer outro esqueleto."
+        estado["aviso"] = "sem_ecto"
+        return 0, ("👻 Levantar Esqueletos não ergueu nenhum esqueleto: você está sem Ectoplasma. "
+                   "O primeiro esqueleto de cada luta é grátis; os seguintes custam 1 Ectoplasma cada.")
     estado["esqueletos"] = antes + invocados
     if gratis:
         return invocados, f"💀 O Exército Eterno ergueu {invocados} esqueleto(s). Legião: {estado['esqueletos']}/{maximo}."
+    if not pagos:
+        return invocados, f"💀 O primeiro esqueleto da luta se ergueu sem gastar Ectoplasma. Legião: {estado['esqueletos']}/{maximo}."
+    if primeiro_gratis:
+        return invocados, (
+            f"💀 Ergueu {invocados} esqueleto(s): o primeiro da luta é grátis e {pagos} gastou Ectoplasma. "
+            f"Legião: {estado['esqueletos']}/{maximo}."
+        )
     return invocados, (
-        f"💀 Consumiu {invocados} Ectoplasma(s) e ergueu {invocados} esqueleto(s). "
+        f"💀 Consumiu {pagos} Ectoplasma(s) e ergueu {invocados} esqueleto(s). "
         f"Legião: {estado['esqueletos']}/{maximo}."
     )
 

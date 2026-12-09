@@ -521,6 +521,18 @@
         dados = dados || {};
         const h = heroi(), alvo = mob(), a = arena();
         if (!a) return;
+        if (tipo === 'sem_ecto' && h) {
+            // A habilidade não ergueu nada: aviso bem à vista sobre o herói.
+            const x = h.offsetLeft + h.offsetWidth / 2;
+            rotulo('👻 Sem Ectoplasma', x, h.offsetTop + h.offsetHeight * 0.05, '#fca5a5');
+            if (reduz()) return;
+            await h.animate([
+                { filter: 'none' },
+                { filter: 'grayscale(.8) brightness(.75)', offset: 0.35 },
+                { filter: 'none' }
+            ], { duration: 900 }).finished.catch(() => {});
+            return;
+        }
         if (tipo === 'maldicao' && alvo) {
             const x = alvo.offsetLeft + alvo.offsetWidth / 2, y = alvo.offsetTop + alvo.offsetHeight * 0.55;
             rotulo('☠ DEF ↓', x, alvo.offsetTop + alvo.offsetHeight * 0.1, '#c084fc');

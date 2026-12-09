@@ -308,7 +308,8 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
             log_invocacao.append({
                 "autor_id": jogador["id"], "autor_nome": jogador["nome"], "texto": texto_legiao,
                 "is_inimigo": False, "acao": "invocacao", "tipo": "invocacao",
-                "legiao": "invocar" if invocados else "aviso", "esqueletos": estado_legiao["esqueletos"],
+                "legiao": "invocar" if invocados else (estado_legiao.pop("aviso", None) or "aviso"),
+                "esqueletos": estado_legiao["esqueletos"], "ectoplasma": estado_legiao.get("ectoplasma"),
                 "esqueletos_max": estado_legiao.get("maximo"), "dano": 0, "is_attack_event": False,
                 "anim_effect": legiao_necromante.ANIM_LEGIAO if invocados else "",
             })
