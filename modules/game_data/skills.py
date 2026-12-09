@@ -2947,6 +2947,109 @@ SKILL_DATA = {
             }
         }
     },
+
+    "necromante_explosao_cadaver": {
+        "display_name": "Explosão de Cadáver",
+        "type": "active",
+        "description": "Detona esqueletos da sua legião contra o inimigo. Cada esqueleto detonado soma 0,3x ao dano; sem esqueletos, causa só o dano base.",
+        "anim_effect": "explosao_cadaver",
+        "icon": "necromante_explosao_cadaver",
+        "allowed_classes": ["necromante"],
+        "rarity_effects": {
+            "comum": {
+                "description": "CD 5, Mana 30: dano mágico 1,2x + 0,3x por esqueleto detonado (até 2, máximo 1,8x).",
+                "mana_cost": 30,
+                "effects": {"cooldown_turns": 5, "damage_multiplier": 1.2, "damage_type": "magic", "aoe": True,
+                            "corpse_explosion": {"max": 2, "per_skeleton": 0.3}}
+            },
+            "epica": {
+                "description": "CD 5, Mana 28: dano mágico 1,3x + 0,3x por esqueleto detonado (até 3, máximo 2,2x).",
+                "mana_cost": 28,
+                "effects": {"cooldown_turns": 5, "damage_multiplier": 1.3, "damage_type": "magic", "aoe": True,
+                            "corpse_explosion": {"max": 3, "per_skeleton": 0.3}}
+            },
+            "lendaria": {
+                "description": "CD 4, Mana 25: dano mágico 1,4x + 0,3x por esqueleto detonado (até 4, máximo 2,6x).",
+                "mana_cost": 25,
+                "effects": {"cooldown_turns": 4, "damage_multiplier": 1.4, "damage_type": "magic", "aoe": True,
+                            "corpse_explosion": {"max": 4, "per_skeleton": 0.3}}
+            }
+        }
+    },
+
+    "necromante_maldicao_decadencia": {
+        "display_name": "Maldição da Decadência",
+        "type": "active",
+        "description": "Apodrece as defesas do inimigo. Não causa dano, mas o monstro continua atacando neste turno.",
+        "anim_effect": "maldicao_decadencia",
+        "icon": "necromante_maldicao_decadencia",
+        "allowed_classes": ["necromante"],
+        "rarity_effects": {
+            "comum": {
+                "description": "CD 4, Mana 15: Defesa do inimigo -15% e cura recebida -15% por 3 turnos.",
+                "mana_cost": 15,
+                "effects": {"cooldown_turns": 4, "necro_maldicao": {"defense": 0.15, "healing": 0.15, "attack": 0.0, "turns": 3}}
+            },
+            "epica": {
+                "description": "CD 4, Mana 12: Defesa do inimigo -20% e cura recebida -20% por 4 turnos.",
+                "mana_cost": 12,
+                "effects": {"cooldown_turns": 4, "necro_maldicao": {"defense": 0.20, "healing": 0.20, "attack": 0.0, "turns": 4}}
+            },
+            "lendaria": {
+                "description": "CD 3, Mana 10: Defesa e cura recebida -25%, Ataque do inimigo -10%, por 4 turnos.",
+                "mana_cost": 10,
+                "effects": {"cooldown_turns": 3, "necro_maldicao": {"defense": 0.25, "healing": 0.25, "attack": 0.10, "turns": 4}}
+            }
+        }
+    },
+
+    "necromante_pacto_sombrio": {
+        "display_name": "Pacto Sombrio",
+        "type": "passive",
+        "description": "Um pacto com a morte: mais poder mágico e um pouco da vida de cada golpe volta para você.",
+        "icon": "necromante_pacto_sombrio",
+        "allowed_classes": ["necromante"],
+        "rarity_effects": {
+            "comum": {
+                "description": "Passiva: Ataque Mágico +8% e roubo de vida +3%.",
+                "effects": {"stat_add_mult": {"attack": 0.08}, "lifesteal_flat": 0.03}
+            },
+            "epica": {
+                "description": "Passiva: Ataque Mágico +12% e roubo de vida +4%.",
+                "effects": {"stat_add_mult": {"attack": 0.12}, "lifesteal_flat": 0.04}
+            },
+            "lendaria": {
+                "description": "Passiva: Ataque Mágico +16% e roubo de vida +5%.",
+                "effects": {"stat_add_mult": {"attack": 0.16}, "lifesteal_flat": 0.05}
+            }
+        }
+    },
+
+    "necromante_armadura_ossos": {
+        "display_name": "Armadura de Ossos",
+        "type": "active",
+        "description": "Ossos da legião envolvem você num escudo que absorve dano. Quanto mais esqueletos vivos, mais forte.",
+        "anim_effect": "armadura_ossos",
+        "icon": "necromante_armadura_ossos",
+        "allowed_classes": ["necromante"],
+        "rarity_effects": {
+            "comum": {
+                "description": "CD 6, Mana 35: escudo de 15% do HP máximo + 3% por esqueleto vivo, por 2 turnos.",
+                "mana_cost": 35,
+                "effects": {"cooldown_turns": 6, "necro_armadura": {"base": 0.15, "per_skeleton": 0.03, "turns": 2, "party_share": 0}}
+            },
+            "epica": {
+                "description": "CD 6, Mana 30: escudo de 15% do HP máximo + 3% por esqueleto vivo, por 3 turnos.",
+                "mana_cost": 30,
+                "effects": {"cooldown_turns": 6, "necro_armadura": {"base": 0.15, "per_skeleton": 0.03, "turns": 3, "party_share": 0}}
+            },
+            "lendaria": {
+                "description": "CD 5, Mana 30: escudo de 15% do HP máximo + 3% por esqueleto vivo, por 3 turnos. Em grupo, os aliados recebem metade do escudo.",
+                "mana_cost": 30,
+                "effects": {"cooldown_turns": 5, "necro_armadura": {"base": 0.15, "per_skeleton": 0.03, "turns": 3, "party_share": 0.5}}
+            }
+        }
+    },
     
     
 }

@@ -250,10 +250,18 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
             raid.get("cooldowns_raid", {}).get(jogador_id, {}) or {}
         )
 
+        # 💥 Explosão de Cadáver: detona esqueletos da legião desta raid.
+        from modules.combat import necromante_habilidades as necro_hab
+        estado_legiao_raid = (raid.get("legioes", {}) or {}).get(jogador_id) or {}
+        detonados, bonus_explosao = necro_hab.preparar_explosao(skill_info, estado_legiao_raid)
+
         async def _rodar():
             stats_reais = await get_combat_stats(player_db)
             target_stats = {"hp": alvo.get("hp", 1), "max_hp": alvo.get("max_hp", alvo.get("hp", 1)), "attack": alvo.get("attack", 10), "defense": alvo.get("defense", 1), "initiative": alvo.get("initiative", 1), "luck": alvo.get("luck", 1)}
-            return await processar_acao_combate(player_db, stats_reais, target_stats, skill_id, jogador.get("hp", 1), jogador.get("mp", 0))
+            return await processar_acao_combate(
+                player_db, stats_reais, target_stats, skill_id, jogador.get("hp", 1), jogador.get("mp", 0),
+                passive_overrides={"damage_mult_add": bonus_explosao} if bonus_explosao else None,
+            )
 
         resultado = asyncio.run(_rodar())
 
@@ -281,6 +289,15 @@ def processar_turno_raid(raid_id, atacante_sid, acao, alvo_id, skill_id=None):
         falha_bloqueio = dano <= 0 and any(x in texto_resultado for x in ("mana insuficiente", "aguarde", "cooldown", "recarga"))
         if falha_bloqueio:
             return {"log": [{"autor_id": jogador["id"], "autor_nome": jogador["nome"], "texto": logs_skill[0] if logs_skill else f"{skill_nome} não pôde ser usada.", "is_inimigo": False, "acao": "falha_skill", "skill_id": skill_id, "skill_nome": skill_nome, "anim_effect": "", "tipo_skill": "erro", "dano": 0}], "raid_encerrada": False, "atacante_id": jogador_id, "novo_mp": jogador.get("mp"), "cooldowns": player_db.get("cooldowns", {})}
+
+        if detonados and estado_legiao_raid:
+            restantes = necro_hab.detonar(estado_legiao_raid, detonados)
+            log_invocacao.append({
+                "autor_id": jogador["id"], "autor_nome": jogador["nome"],
+                "texto": f"💥 Explosão de Cadáver: {detonados} esqueleto(s) detonado(s). Legião: {restantes}.",
+                "is_inimigo": False, "acao": "invocacao", "tipo": "invocacao", "legiao": "detonar",
+                "detonados": detonados, "esqueletos": restantes, "dano": 0, "is_attack_event": False,
+            })
 
         # 💀 Levantar Esqueletos: cada uso bem-sucedido ergue um esqueleto
         # (gasta 1 Ectoplasma), com as mesmas regras do combate do mapa.

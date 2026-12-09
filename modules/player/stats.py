@@ -1418,6 +1418,14 @@ async def processar_turno_combate(
     skill_data_mesclada = _get_skill_data_mesclada(player, skill_id) if acao == "magia" and skill_id else None
     eh_skill_suporte = _is_skill_suporte(skill_data_mesclada)
 
+    # Estado do Necromante nesta luta (legião, maldição e escudo de ossos).
+    from modules.combat import necromante_habilidades as necro_hab
+    estado_necro = player.get("necromante_combate") or {}
+    if not isinstance(estado_necro, dict) or str(estado_necro.get("spawn_id")) != str(spawn_id):
+        estado_necro = {"spawn_id": str(spawn_id), "esqueletos": 0}
+    player["necromante_combate"] = estado_necro
+    eh_skill_necro_efeito = acao == "magia" and necro_hab.eh_habilidade_de_efeito(skill_data_mesclada)
+
     if acao == "usar_item":
         item_inst = inventory.get(skill_id)
         if not item_inst:
@@ -1450,6 +1458,62 @@ async def processar_turno_combate(
             "texto": f"🧪 Usou {item_static.get('display_name', 'Item')}!",
             "dano": 0,
             "tipo": "cura",
+        })
+
+    elif eh_skill_necro_efeito:
+        # =========================================================
+        # 💀 NECROMANTE: MALDIÇÃO / ARMADURA (sem dano direto)
+        # O monstro contra-ataca normalmente neste turno.
+        # =========================================================
+        from modules.cooldowns import verificar_cooldown, aplicar_cooldown
+
+        rarity = _get_skill_rarity(player, skill_id)
+        pode_usar, msg_erro = verificar_cooldown(player, skill_id)
+        mana_cost = int(skill_data_mesclada.get("mana_cost", skill_data_mesclada.get("mp_cost", 0)) or 0)
+        erro_necro = msg_erro if not pode_usar else (
+            f"Mana insuficiente! Precisa de {mana_cost} MP." if player_mp < mana_cost else None
+        )
+        if erro_necro:
+            if not pode_usar:
+                users_collection.update_one(
+                    {"_id": ObjectId(user_id)},
+                    {"$set": {"cooldowns": player.get("cooldowns", {})}}
+                )
+            return {
+                "erro": erro_necro,
+                "grupo": sala_retorno is not None,
+                "sala_id": sala_retorno.get("sala_id") if sala_retorno else None,
+                "sala": sala_retorno,
+                "mob_hp_atual": mob_hp,
+                "player_hp": player_hp,
+                "player_mp": player_mp,
+                "cooldowns": player.get("cooldowns", {}),
+                "log": [],
+            }
+
+        player_mp -= mana_cost
+        player["current_mp"] = player_mp
+        player = aplicar_cooldown(player, skill_id, rarity)
+
+        if necro_hab.efeitos_da_skill(skill_data_mesclada).get("necro_maldicao"):
+            texto_necro = necro_hab.aplicar_maldicao(skill_data_mesclada, estado_necro, sala_grupo, user_id)
+            efeito_necro = "maldicao"
+        else:
+            texto_necro = necro_hab.aplicar_armadura(
+                skill_data_mesclada, estado_necro,
+                int(player_stats.get("max_hp", player_hp) or player_hp), sala_grupo, user_id,
+            )
+            efeito_necro = "armadura"
+        log_turno.append({
+            "autor": "player",
+            "texto": texto_necro,
+            "dano": 0,
+            "tipo": "necro_efeito",
+            "necro": efeito_necro,
+            "escudo": int((estado_necro.get("escudo") or {}).get("valor", 0) or 0),
+            "anim_effect": skill_data_mesclada.get("anim_effect", ""),
+            "tipo_skill": "active",
+            "is_attack_event": False,
         })
 
     elif eh_skill_suporte:
@@ -1642,16 +1706,33 @@ async def processar_turno_combate(
         })
 
     else:
+        detonados, bonus_explosao = (0, 0.0)
+        if acao == "magia":
+            detonados, bonus_explosao = necro_hab.preparar_explosao(skill_data_mesclada, estado_necro)
         resultado = await processar_acao_combate(
             attacker_pdata=player,
             attacker_stats=player_stats,
-            target_stats=mob_status_luta,
+            target_stats=necro_hab.mob_amaldicoado(mob_status_luta, estado_necro, sala_grupo),
             skill_id=skill_id if acao == "magia" else None,
             attacker_current_hp=player_hp,
             attacker_current_mp=player_mp,
+            passive_overrides={"damage_mult_add": bonus_explosao} if bonus_explosao else None,
         )
 
-        player_mp = int(resultado.get("attacker_mp_left", player_mp))
+        player_mp_apos_skill = int(resultado.get("attacker_mp_left", player_mp))
+        if detonados and player_mp_apos_skill < player_mp:
+            restantes = necro_hab.detonar(estado_necro, detonados)
+            log_turno.append({
+                "autor": "player",
+                "texto": f"💥 Explosão de Cadáver: {detonados} esqueleto(s) detonado(s). Legião: {restantes}.",
+                "dano": 0,
+                "tipo": "invocacao",
+                "legiao": "detonar",
+                "detonados": detonados,
+                "esqueletos": restantes,
+                "is_attack_event": False,
+            })
+        player_mp = player_mp_apos_skill
 
         player_hp, player_mp, mob_hp, logs_golpes = _aplicar_golpes_combate(
             resultado, player_stats, player_hp, player_mp, mob_hp
@@ -1757,11 +1838,24 @@ async def processar_turno_combate(
         defesa_alvo = dict(player_stats)
         # Preserva o peso da defesa usado pelas caçadas, aplicando também esquiva e resistências.
         defesa_alvo['defense'] = int(player_stats.get('defense', 0)) // 2
-        atacante_mob = {**mob_status_luta, 'monster_name': mob_status_luta.get('name', 'Monstro')}
+        atacante_mob = necro_hab.atacante_amaldicoado(
+            {**mob_status_luta, 'monster_name': mob_status_luta.get('name', 'Monstro')}, estado_necro, sala_grupo
+        )
         dano_mob, critico_mob, mega_mob = roll_damage(atacante_mob, defesa_alvo)
+        dano_mob, absorvido_ossos = necro_hab.absorver_dano(dano_mob, estado_necro, sala_grupo, user_id)
         player_hp = max(0, player_hp - dano_mob)
-        texto_mob = 'Você esquivou do ataque!' if dano_mob == 0 else f"{'Crítico! ' if critico_mob else ''}O monstro atacou: -{dano_mob} HP"
-        log_turno.append({'autor': 'mob', 'texto': texto_mob, 'dano': dano_mob})
+        if absorvido_ossos and dano_mob == 0:
+            texto_mob = f"🦴 A Armadura de Ossos absorveu todo o golpe ({absorvido_ossos})."
+        else:
+            texto_mob = 'Você esquivou do ataque!' if dano_mob == 0 else f"{'Crítico! ' if critico_mob else ''}O monstro atacou: -{dano_mob} HP"
+            if absorvido_ossos:
+                texto_mob += f" (a Armadura de Ossos absorveu {absorvido_ossos})"
+        log_mob = {'autor': 'mob', 'texto': texto_mob, 'dano': dano_mob}
+        if absorvido_ossos:
+            log_mob['escudo_absorveu'] = absorvido_ossos
+            if dano_mob == 0:
+                log_mob['defendeu'] = True
+        log_turno.append(log_mob)
 
         if player_hp <= 0:
             is_derrota = True
@@ -2338,6 +2432,9 @@ async def processar_turno_combate(
 
             player["max_hp"] = max_hp_novo
             player["max_mana"] = max_mp_novo
+
+    for aviso_necro in necro_hab.passar_turno(estado_necro, sala_grupo, user_id):
+        log_turno.append({"autor": "sistema", "texto": aviso_necro, "dano": 0, "tipo": "suporte"})
 
     # =============================================================
     # 6. SALVA JOGADOR

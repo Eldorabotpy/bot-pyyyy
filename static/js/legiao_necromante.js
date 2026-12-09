@@ -73,6 +73,15 @@
   background:#f3e8ff;box-shadow:0 0 6px #a855f7,0 0 12px #a855f7;z-index:31;}
 .legiao-sombra{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;
   background:radial-gradient(ellipse at 28% 72%,rgba(30,8,60,.3) 0,rgba(14,4,32,.62) 55%,rgba(6,2,16,.78) 100%);}
+.legiao-estouro{position:absolute;border-radius:50%;pointer-events:none;z-index:31;
+  background:radial-gradient(circle,rgba(255,255,255,.95) 0,rgba(216,180,254,.9) 22%,rgba(147,51,234,.75) 45%,rgba(88,28,135,0) 70%);}
+.legiao-lasca{position:absolute;width:6px;height:3px;border-radius:2px;pointer-events:none;z-index:31;background:#ede4d3;box-shadow:0 0 5px #c084fc;}
+.legiao-rotulo{position:absolute;z-index:999;pointer-events:none;white-space:nowrap;transform:translate(-50%,-50%);
+  font-family:'Cinzel','Impact',sans-serif;font-weight:900;font-size:18px;color:#e9d5ff;-webkit-text-stroke:1px #2e1065;text-shadow:0 0 8px #a855f7;}
+.legiao-ossos{position:absolute;pointer-events:none;z-index:31;border-radius:50%;
+  border:3px dashed rgba(237,228,211,.95);box-shadow:0 0 12px rgba(237,228,211,.8),inset 0 0 18px rgba(168,85,247,.55);}
+.legiao-miasma{position:absolute;pointer-events:none;z-index:31;border-radius:50%;
+  background:radial-gradient(circle,rgba(126,34,206,.55) 0,rgba(74,222,128,.25) 45%,rgba(30,8,60,0) 70%);}
 #legiao-necromante .legiao-po{position:absolute;width:4px;height:4px;border-radius:50%;background:#e7e1d6;box-shadow:0 0 4px #c4b5fd;}
 .legiao-corte{position:absolute;height:4px;border-radius:3px;pointer-events:none;z-index:7;
   background:linear-gradient(90deg,rgba(168,85,247,0),#e9d5ff 45%,#a855f7 70%,rgba(168,85,247,0));
@@ -438,6 +447,116 @@
         if (window.AudioManager) { try { window.AudioManager.tocarSFX('som_espada'); } catch (e) {} }
     }
 
+    // Estouro de um esqueleto: clarão roxo e lascas de osso.
+    function estouro(cx, cy, tam) {
+        const a = arena();
+        if (!a) return;
+        const b = document.createElement('div');
+        b.className = 'legiao-estouro';
+        Object.assign(b.style, { width: tam + 'px', height: tam + 'px', left: (cx - tam / 2) + 'px', top: (cy - tam / 2) + 'px' });
+        a.appendChild(b);
+        b.animate([{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1.6)', opacity: 0 }], { duration: 420, easing: 'ease-out' })
+            .finished.then(() => b.remove(), () => b.remove());
+        for (let k = 0; k < 10; k++) {
+            const l = document.createElement('div');
+            l.className = 'legiao-lasca';
+            l.style.left = cx + 'px'; l.style.top = cy + 'px';
+            a.appendChild(l);
+            const ang = (k / 10) * Math.PI * 2 + Math.random() * 0.4;
+            const dist = tam * (0.6 + Math.random() * 0.5);
+            l.animate([
+                { transform: `rotate(${ang}rad) translate(0,0)`, opacity: 1 },
+                { transform: `rotate(${ang}rad) translate(${dist}px,0)`, opacity: 0 }
+            ], { duration: 520 + Math.random() * 200, easing: 'cubic-bezier(.2,.8,.4,1)' })
+                .finished.then(() => l.remove(), () => l.remove());
+        }
+    }
+
+    function rotulo(texto, x, y, cor) {
+        const a = arena();
+        if (!a) return;
+        const r = document.createElement('div');
+        r.className = 'legiao-rotulo';
+        r.textContent = texto;
+        if (cor) r.style.color = cor;
+        r.style.left = x + 'px'; r.style.top = y + 'px';
+        a.appendChild(r);
+        if (reduz()) { setTimeout(() => r.remove(), 1000); return; }
+        r.animate([
+            { opacity: 0, transform: 'translate(-50%,-20%) scale(.7)' },
+            { opacity: 1, transform: 'translate(-50%,-60%) scale(1.1)', offset: 0.25 },
+            { opacity: 0, transform: 'translate(-50%,-120%) scale(1)' }
+        ], { duration: 1100, easing: 'ease-out' }).finished.then(() => r.remove(), () => r.remove());
+    }
+
+    // Explosão de Cadáver: os últimos esqueletos da fila incham e estouram.
+    async function detonar(restantes, detonados) {
+        const resto = Math.max(0, Number(restantes) || 0);
+        const qtd = Math.max(0, Number(detonados) || 0);
+        await invocar(Math.min(MAX, resto + qtd), false);
+        const lista = esqueletos.splice(resto);
+        if (!lista.length) return;
+        if (reduz()) { lista.forEach(e => e.el.remove()); return; }
+        await Promise.all(lista.map((e, i) => esperar(i * 110).then(async () => {
+            await e.el.animate([
+                { transform: 'scale(1)', filter: 'brightness(1)' },
+                { transform: 'scale(1.2,1.12)', filter: 'brightness(2.4) saturate(2) drop-shadow(0 0 12px #a855f7)' }
+            ], { duration: 240, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {});
+            estouro(e.cx, e.pes - e.alt * 0.45, e.larg * 1.4);
+            e.el.remove();
+        })));
+        const alvo = mob();
+        if (alvo) {
+            alvo.animate([
+                { filter: 'brightness(1)' }, { filter: 'brightness(1.8) saturate(1.6) drop-shadow(0 0 14px #a855f7)' }, { filter: 'brightness(1)' }
+            ], { duration: 420 });
+        }
+        await esperar(200);
+    }
+
+    // Maldição e Armadura de Ossos.
+    async function efeito(tipo, dados) {
+        dados = dados || {};
+        const h = heroi(), alvo = mob(), a = arena();
+        if (!a) return;
+        if (tipo === 'maldicao' && alvo) {
+            const x = alvo.offsetLeft + alvo.offsetWidth / 2, y = alvo.offsetTop + alvo.offsetHeight * 0.55;
+            rotulo('☠ DEF ↓', x, alvo.offsetTop + alvo.offsetHeight * 0.1, '#c084fc');
+            if (reduz()) return;
+            const tam = alvo.offsetWidth * 1.1;
+            const m = document.createElement('div');
+            m.className = 'legiao-miasma';
+            Object.assign(m.style, { width: tam + 'px', height: tam + 'px', left: (x - tam / 2) + 'px', top: (y - tam / 2) + 'px' });
+            a.appendChild(m);
+            m.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.4 }, { transform: 'scale(1.25)', opacity: 0 }],
+                { duration: 1000, easing: 'ease-out' }).finished.then(() => m.remove(), () => m.remove());
+            await alvo.animate([
+                { filter: 'none' },
+                { filter: 'hue-rotate(-50deg) saturate(1.5) brightness(.65) drop-shadow(0 0 10px #7e22ce)', offset: 0.4 },
+                { filter: 'none' }
+            ], { duration: 1000 }).finished.catch(() => {});
+            return;
+        }
+        if ((tipo === 'armadura' || tipo === 'absorver') && h) {
+            const x = h.offsetLeft + h.offsetWidth / 2, y = h.offsetTop + h.offsetHeight * 0.55;
+            if (tipo === 'armadura') rotulo(`🦴 ${dados.escudo ? '+' + dados.escudo : 'Escudo'}`, x, h.offsetTop + h.offsetHeight * 0.05, '#f5f0e6');
+            else rotulo(`🦴 -${dados.escudo_absorveu || 0}`, x, h.offsetTop + h.offsetHeight * 0.05, '#f5f0e6');
+            if (reduz()) return;
+            const larg = h.offsetWidth * 0.85, alt = h.offsetHeight * 0.95;
+            const anel = document.createElement('div');
+            anel.className = 'legiao-ossos';
+            Object.assign(anel.style, { width: larg + 'px', height: alt + 'px', left: (x - larg / 2) + 'px', top: (y - alt / 2) + 'px' });
+            a.appendChild(anel);
+            const dur = tipo === 'armadura' ? 1200 : 600;
+            await anel.animate([
+                { transform: 'scale(.6) rotate(0deg)', opacity: 0 },
+                { transform: 'scale(1) rotate(40deg)', opacity: 1, offset: 0.35 },
+                { transform: 'scale(1.08) rotate(90deg)', opacity: 0 }
+            ], { duration: dur, easing: 'ease-out' }).finished.catch(() => {});
+            anel.remove();
+        }
+    }
+
     function limpar() {
         if (timerQuadros) { clearInterval(timerQuadros); timerQuadros = null; }
         esqueletos = [];
@@ -499,5 +618,5 @@
     };
 
     window.addEventListener('resize', reposicionarTodos);
-    window.LegiaoNecro = { usarPalco, mostrar, invocar: emFila(invocar), atacar: emFila(atacar), desmoronar: emFila(desmoronar), limpar, quantidade: () => esqueletos.length, preparar: () => { surgimento().catch(() => null); return quadros().catch(() => null); } };
+    window.LegiaoNecro = { usarPalco, mostrar, invocar: emFila(invocar), atacar: emFila(atacar), desmoronar: emFila(desmoronar), detonar: emFila(detonar), efeito: emFila(efeito), limpar, quantidade: () => esqueletos.length, preparar: () => { surgimento().catch(() => null); return quadros().catch(() => null); } };
 })();

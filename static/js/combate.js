@@ -2086,6 +2086,46 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
 
         const souAutorDestaAcao = combateLogPertenceAMim(turnoInfo, acao);
 
+        // 💀 Maldição da Decadência e Armadura de Ossos (sem dano direto).
+        if (acao.tipo === "necro_efeito") {
+            const ehMaldicao = acao.necro === "maldicao";
+            registrarEventoLogCombate({
+                actor: souAutorDestaAcao ? "Você" : (acao.autor_nome || "Aliado"),
+                title: ehMaldicao ? "Maldição da Decadência" : "Armadura de Ossos",
+                detail: acao.texto || "",
+                value: !ehMaldicao && acao.escudo ? acao.escudo : null,
+                unit: "ESCUDO",
+                tone: "player"
+            });
+            if (souAutorDestaAcao && window.LegiaoNecro && window.LegiaoNecro.efeito) {
+                await window.LegiaoNecro.efeito(ehMaldicao ? "maldicao" : "armadura", { escudo: acao.escudo });
+                if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
+            }
+            indexAcao++;
+            setTimeout(lerProximoLog, 220);
+            return;
+        }
+
+        // 💥 Explosão de Cadáver: os esqueletos detonados estouram na arena.
+        if (acao.tipo === "invocacao" && acao.legiao === "detonar") {
+            registrarEventoLogCombate({
+                actor: souAutorDestaAcao ? "Você" : (acao.autor_nome || "Aliado"),
+                title: "Explosão de Cadáver",
+                detail: acao.texto || "",
+                value: null,
+                unit: "DANO",
+                tone: "player",
+                flag: `💥 ${Number(acao.detonados) || 0}`
+            });
+            if (souAutorDestaAcao && window.LegiaoNecro && window.LegiaoNecro.detonar) {
+                await window.LegiaoNecro.detonar(Number(acao.esqueletos) || 0, Number(acao.detonados) || 0);
+                if (window.dadosCombateAtual !== db || db.rodadaVisualCancelada) return;
+            }
+            indexAcao++;
+            setTimeout(lerProximoLog, 220);
+            return;
+        }
+
         // 💀 Legião do Necromante: invocação e ataque dos esqueletos na arena.
         if (acao.tipo === "invocacao" && acao.autor === "player" && souAutorDestaAcao && window.LegiaoNecro) {
             const danoLegiao = Math.max(0, Number(acao.dano) || 0);
@@ -2309,6 +2349,9 @@ function animarAcoesDaRodada(turnoInfo, tipoAcao, skillId, skillNome) {
             }
          
         } else if (acao.autor === "mob") {
+            if (Number(acao.escudo_absorveu) > 0 && window.LegiaoNecro && window.LegiaoNecro.efeito) {
+                window.LegiaoNecro.efeito("absorver", { escudo_absorveu: Number(acao.escudo_absorveu) });
+            }
             let danoTomado = Number(acao.dano) || Number(acao.valor) || 0;
             if (danoTomado === 0 && acao.texto) {
                 // 👇 CORREÇÃO NO MOB: Impede que o "Golpe 2" te dê 2 de dano
@@ -5022,6 +5065,7 @@ function raidAnimarLogVisual(log, pacoteTurno) {
             window.LegiaoNecro.mostrar(true);
             if (log.legiao === "invocar") window.LegiaoNecro.invocar(qtd, true);
             else if (log.legiao === "ataque") window.LegiaoNecro.atacar(qtd, raidDanoDoLog(log));
+            else if (log.legiao === "detonar" && window.LegiaoNecro.detonar) window.LegiaoNecro.detonar(qtd, Number(log.detonados) || 0);
         } else if (log.legiao === "invocar" && typeof window.animarMagiaSpriteGrid === "function") {
             window.animarMagiaSpriteGrid("raid-sprite-heroi", "invocacao_sombria");
         } else if (log.legiao === "ataque") {
