@@ -12,6 +12,7 @@ from typing import Dict, Optional, Tuple, Any, List, Union
 from modules.game_data.skills import SKILL_DATA
 from modules.skill_progression import SKILL_MAX_LEVEL, get_skill_level_multiplier
 from modules.game_data.classes import CLASSES_DATA, get_stat_modifiers
+from modules.game_data.progressao_classes import modificadores as modificadores_efetivos
 from modules import game_data
 from modules.game_data.class_evolution import get_evolution_options, get_class_ancestry
 from modules.player.core import users_collection, save_player_data
@@ -317,7 +318,8 @@ async def get_player_total_stats(player_data: dict, ally_user_ids: list = None) 
     # PASSO 2: ESCALONAMENTO DE EVOLUÇÃO (BASE)
     # ----------------------------------------------------
     if real_class_key and real_class_key != ckey and real_class_key != "_default":
-        current_mods = get_stat_modifiers(real_class_key)
+        # Nenhuma ascensão enfraquece: ver modules/game_data/progressao_classes.py
+        current_mods = modificadores_efetivos(real_class_key)
         base_mods = get_stat_modifiers(ckey)
         
         if current_mods and base_mods:
