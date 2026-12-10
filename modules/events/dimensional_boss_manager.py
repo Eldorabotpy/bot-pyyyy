@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import random
+import sys
 import threading
 import time
 import uuid
@@ -33,6 +34,38 @@ RESULTADO_VISIVEL_SEGUNDOS = 60
 
 # Ações, saídas e a manutenção por tempo mexem no mesmo evento em memória.
 _LOCK_DIMENSIONAL = threading.RLock()
+
+# Socket do jogo, para avisar na hora quando a luta começa, muda ou acaba.
+_socketio_ref = None
+
+
+def _socketio_atual():
+    """O SocketIO do main.py (o servidor roda main.py como script)."""
+    global _socketio_ref
+    if _socketio_ref is not None:
+        return _socketio_ref
+    for nome in ("__main__", "main"):
+        sio = getattr(sys.modules.get(nome), "socketio", None)
+        if sio is not None and hasattr(sio, "emit"):
+            _socketio_ref = sio
+            return sio
+    return None
+
+
+def _avisar_fenda(nome_evento: str, evento: Optional[Dict[str, Any]] = None, **extra) -> None:
+    """Avisa todos os jogadores conectados. Falha no aviso nunca atrapalha a luta;
+    a consulta periódica do cliente continua como reserva."""
+    sio = _socketio_atual()
+    if sio is None:
+        return
+    try:
+        payload = dict(extra)
+        if evento is not None:
+            payload["evento"] = serializar_evento(evento)
+            payload.setdefault("evento_id", evento.get("evento_id"))
+        sio.emit(nome_evento, payload)
+    except Exception as exc:
+        print(f"⚠️ [DIMENSIONAL SOCKET] Falha ao emitir {nome_evento}: {exc}")
 
 
 def _colecao_estado_dimensional():
@@ -372,6 +405,12 @@ def _fechar_evento_terminado(evento: Dict[str, Any]) -> None:
         "🌌 [DIMENSIONAL] Fenda fechada após o fim da luta: "
         f"{evento.get('evento_id')} ({evento.get('resultado')})"
     )
+    _avisar_fenda(
+        "fendaDimensionalEncerrada",
+        evento_id=evento.get("evento_id"),
+        resultado=evento.get("resultado"),
+        mensagem="A Fenda Dimensional se fechou.",
+    )
 
 
 def _manter_evento_dimensional(evento: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
@@ -388,6 +427,7 @@ def _manter_evento_dimensional(evento: Optional[Dict[str, Any]]) -> Optional[Dic
     with _LOCK_DIMENSIONAL:
         agora = _agora()
         alterou = False
+        animacoes_tempo = []
 
         if evento.get("status") == "em_combate":
             if not evento.get("rodada_iniciada_em"):
@@ -395,7 +435,9 @@ def _manter_evento_dimensional(evento: Optional[Dict[str, Any]]) -> Optional[Dic
                 evento["rodada_iniciada_em"] = agora
                 alterou = True
             elif agora - float(evento.get("rodada_iniciada_em") or agora) >= LIMITE_RODADA_SEGUNDOS:
+                evento["_animacoes_rodada"] = []
                 _encerrar_rodada_por_tempo(evento)
+                animacoes_tempo = list(evento.get("_animacoes_rodada") or [])
                 alterou = True
 
             if evento.get("status") == "em_combate" and not (evento.get("jogadores") or {}):
@@ -414,6 +456,7 @@ def _manter_evento_dimensional(evento: Optional[Dict[str, Any]]) -> Optional[Dic
 
         if alterou:
             _persistir_evento_dimensional(evento)
+            _avisar_fenda("fendaDimensionalAtualizada", evento, animacoes=animacoes_tempo, autor_id="")
 
         return evento
 
@@ -469,6 +512,12 @@ def verificar_inicio_automatico(evento: Optional[Dict[str, Any]] = None, motivo:
         evento["finalizado"] = True
         _evento_dimensional_ativo = None
         _remover_evento_dimensional_persistido(evento.get("evento_id"))
+        _avisar_fenda(
+            "fendaDimensionalEncerrada",
+            evento_id=evento.get("evento_id"),
+            resultado="cancelado",
+            mensagem="Ninguém entrou a tempo e a Fenda Dimensional se fechou.",
+        )
         return None
 
     if lotou:
@@ -492,6 +541,7 @@ def verificar_inicio_automatico(evento: Optional[Dict[str, Any]] = None, motivo:
         evento["inicio_automatico"] = True
         evento["inicio_motivo"] = motivo
         _persistir_evento_dimensional(evento)
+        _avisar_fenda("fendaDimensionalIniciada", evento, mensagem="A batalha da Fenda Dimensional começou!")
         return evento
 
     return evento
@@ -616,6 +666,10 @@ def registrar_abate_mapa(
     - O contador é GERAL para todos os mapas permitidos.
     - O mapa onde o último mob morreu é o mapa onde a Fenda nasce.
     """
+    global _socketio_ref
+    if socketio is not None and _socketio_ref is None:
+        _socketio_ref = socketio
+
     regiao = str(regiao or "").strip()
     spawn_id = str(spawn_id or "").strip()
     monster_id = str(monster_id or "").strip()
@@ -1007,6 +1061,8 @@ def _entrar_no_evento_sem_trava(user_id: str) -> Dict[str, Any]:
     evento = verificar_inicio_automatico(evento, "entrada_jogador")
     if evento:
         _persistir_evento_dimensional(evento)
+        if evento.get("status") == "aguardando_jogadores":
+            _avisar_fenda("fendaDimensionalAtualizada", evento, animacoes=[], autor_id=char_id)
 
     return {
         "success": True,
@@ -1044,11 +1100,18 @@ def _sair_do_evento_sem_trava(user_id: str) -> Dict[str, Any]:
             "tipo": "saida",
             "texto": f"{nome} saiu da Fenda Dimensional."
         })
+        evento["_animacoes_rodada"] = []
         _avancar_rodada_se_pronta(evento)
         if evento.get("status") in ("vitoria", "derrota"):
             _aplicar_desgaste_evento_dimensional(evento)
             evento.setdefault("encerrado_em", _agora())
         _persistir_evento_dimensional(evento)
+        _avisar_fenda(
+            "fendaDimensionalAtualizada",
+            evento,
+            animacoes=list(evento.get("_animacoes_rodada") or []),
+            autor_id=user_id,
+        )
 
     return {
         "success": True,
@@ -1119,6 +1182,8 @@ def iniciar_batalha(user_id: str) -> Dict[str, Any]:
 
     resultado = engine.iniciar_batalha_evento(evento)
     _persistir_evento_dimensional(evento)
+    if resultado.get("success"):
+        _avisar_fenda("fendaDimensionalIniciada", evento, mensagem="A batalha da Fenda Dimensional começou!")
 
     return {
         **resultado,
@@ -1165,6 +1230,14 @@ def _executar_acao_sem_trava(user_id: str, alvo_id: str, tipo: str = "ataque_bas
         _aplicar_desgaste_evento_dimensional(evento)
         evento.setdefault("encerrado_em", _agora())
     _persistir_evento_dimensional(evento)
+
+    if resultado.get("success"):
+        _avisar_fenda(
+            "fendaDimensionalAtualizada",
+            evento,
+            animacoes=list(resultado.get("animacoes_acao") or []) + list(resultado.get("animacoes_rodada") or []),
+            autor_id=user_id,
+        )
 
     return {
         **resultado,

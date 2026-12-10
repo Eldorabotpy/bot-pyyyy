@@ -473,8 +473,163 @@
         };
     }
 
+    // ------------------------------------------------------------------
+    // Efeitos sem folha própria: o mesmo efeito por elemento do combate do
+    // mapa (combate.js). Folha que não existe fica lembrada e não é pedida de novo.
+    // ------------------------------------------------------------------
+    const DIMENSIONAL_FOLHAS_AUSENTES = new Set();
+
+    function dimensionalReduzMovimento() {
+        try {
+            return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function dimensionalEspera(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function dimensionalEfeitoElemento(alvoId, elemento, log = {}) {
+        try {
+            if (
+                log.skill_id &&
+                typeof categoriaHabilidade === "function" &&
+                typeof animarRedemoinho === "function" &&
+                categoriaHabilidade(log.skill_id, log.skill_nome) === "redemoinho"
+            ) {
+                animarRedemoinho(alvoId);
+                return true;
+            }
+
+            if (!elemento && typeof elementoDaHabilidade === "function") {
+                elemento = elementoDaHabilidade(log.skill_id, log.skill_nome, log.anim_effect || log.efeito);
+            }
+
+            if (typeof animarElemento === "function") {
+                animarElemento(alvoId, elemento || "arcano");
+                return true;
+            }
+        } catch (e) {
+            console.warn("[DIMENSIONAL] Efeito por elemento falhou:", e);
+        }
+
+        if (typeof animarEfeitoVisual === "function") {
+            animarEfeitoVisual(alvoId, "skill", "#8b5cf6");
+        }
+        return false;
+    }
+
+    function dimensionalInimigoCaiu(log) {
+        return !!log && !log.is_inimigo &&
+            log.novo_hp !== undefined && log.novo_hp !== null &&
+            Number(log.novo_hp) <= 0;
+    }
+
+    // Inimigo derrotado: cai e some (só some, com menos movimento).
+    function dimensionalAnimarQueda(alvoId) {
+        const el = document.getElementById(alvoId);
+        if (!el || typeof el.animate !== "function") return;
+
+        const base = alvoId === "dimensional-sprite-inimigo" ? "scaleX(-1) " : "";
+        const quadros = dimensionalReduzMovimento()
+            ? [{ opacity: 1 }, { opacity: 0 }]
+            : [
+                { transform: `${base}translate(0,0) rotate(0deg)`, opacity: 1, filter: "brightness(1)" },
+                { transform: `${base}translate(0,6px) rotate(-4deg)`, opacity: 0.9, filter: "brightness(2.2) saturate(0)", offset: 0.3 },
+                { transform: `${base}translate(0,28px) rotate(-10deg)`, opacity: 0, filter: "brightness(.4) saturate(0)" }
+            ];
+
+        const anim = el.animate(quadros, { duration: 900, easing: "ease-in", fill: "forwards" });
+        // A tela troca o sprite para o próximo alvo; depois disso a queda sai de cena.
+        setTimeout(() => { try { anim.cancel(); } catch (e) {} }, 1600);
+    }
+
+    function dimensionalMostrarAlvoDoLog(log) {
+        if (!log || !log.alvo_id) return;
+        const evento = window.eventoDimensionalAtual;
+        const alvo = inimigosComoLista(evento).find(i => String(i.id) === String(log.alvo_id));
+        if (alvo) dimensionalAplicarSpriteInimigo(evento, alvo);
+    }
+
+    // Efeitos de classe que vieram com as regras do combate normal
+    // (legião, invocação, Maldição, Armadura de Ossos, Praga, curas).
+    async function dimensionalAnimarEfeitoEspecial(log) {
+        const acao = String(log.acao || "");
+        const heroi = "dimensional-sprite-heroi";
+        const inimigo = "dimensional-sprite-inimigo";
+        const dano = Number(log.dano || 0);
+
+        if (acao === "legiao") {
+            dimensionalMostrarAlvoDoLog(log);
+            dimensionalAnimarSpritesheetSkill({ anim_effect: "invocacao_sombria", skill_nome: "legião sombria" }, inimigo);
+            if (window.AudioManager) window.AudioManager.tocarSFX("som_magia");
+            await dimensionalEspera(320);
+            dimensionalTremerSprite(inimigo);
+            dimensionalAnimarNumero(inimigo, dano ? `-${dano}` : "", false);
+            if (dimensionalInimigoCaiu(log)) dimensionalAnimarQueda(inimigo);
+            await dimensionalEspera(380);
+            return true;
+        }
+
+        if (acao === "invocacao") {
+            if (log.legiao === "invocar") {
+                dimensionalAnimarSpritesheetSkill({ anim_effect: "invocacao_sombria", skill_nome: "invocação sombria" }, heroi);
+                dimensionalAnimarNumero(heroi, "💀 +1", false);
+            } else if (log.legiao === "detonar") {
+                dimensionalEfeitoElemento(heroi, "sombra", log);
+                dimensionalAnimarNumero(heroi, `💥 ${Number(log.detonados || 0)}`, false);
+            }
+            await dimensionalEspera(520);
+            return true;
+        }
+
+        if (acao === "necro_efeito") {
+            if (log.necro === "maldicao" || log.necro === "praga") {
+                dimensionalMostrarAlvoDoLog(log);
+                dimensionalEfeitoElemento(inimigo, log.necro === "praga" ? "veneno" : "sombra", log);
+                dimensionalAnimarNumero(inimigo, log.necro === "praga" ? "🦠" : "☠️", false);
+            } else if (log.necro === "armadura") {
+                dimensionalEfeitoElemento(heroi, "sombra", log);
+                dimensionalAnimarNumero(heroi, log.escudo ? `🦴 ${log.escudo}` : "🦴", false);
+            } else if (log.necro === "colheita") {
+                dimensionalAnimarNumero(heroi, log.mana ? `+${log.mana} MP` : "", false);
+            }
+            if (window.AudioManager) window.AudioManager.tocarSFX("som_magia");
+            await dimensionalEspera(560);
+            return true;
+        }
+
+        if (acao === "necro_dano") {
+            dimensionalMostrarAlvoDoLog(log);
+            dimensionalEfeitoElemento(inimigo, "veneno", log);
+            await dimensionalEspera(260);
+            dimensionalTremerSprite(inimigo);
+            dimensionalAnimarNumero(inimigo, dano ? `-${dano}` : "", false);
+            if (dimensionalInimigoCaiu(log)) dimensionalAnimarQueda(inimigo);
+            await dimensionalEspera(320);
+            return true;
+        }
+
+        if (acao === "cura") {
+            dimensionalAnimarNumero(heroi, log.cura ? `+${log.cura}` : "", false);
+            if (window.AudioManager) window.AudioManager.tocarSFX("som_cura");
+            await dimensionalEspera(420);
+            return true;
+        }
+
+        return false;
+    }
+
     function dimensionalAnimarSpritesheetSkill(log, alvoElementoId = "dimensional-sprite-inimigo") {
         const nomeEfeito = dimensionalResolverEfeitoDaSkill(log);
+
+        // Sem folha própria, ou com folha que não existe: efeito por elemento.
+        if (!(log.anim_effect || log.animacao || log.efeito) || DIMENSIONAL_FOLHAS_AUSENTES.has(nomeEfeito)) {
+            return dimensionalEfeitoElemento(alvoElementoId, null, log);
+        }
+
         const url = dimensionalUrlEfeitoSkill(nomeEfeito);
 
         if (!url) return false;
@@ -581,9 +736,8 @@
         img.onerror = function() {
             console.warn("❌ [DIMENSIONAL SKILL] Efeito não encontrado:", url, log);
 
-            if (typeof animarEfeitoVisual === "function") {
-                animarEfeitoVisual(alvoElementoId, "skill", "#8b5cf6");
-            }
+            DIMENSIONAL_FOLHAS_AUSENTES.add(nomeEfeito);
+            dimensionalEfeitoElemento(alvoElementoId, null, log);
         };
 
         img.src = `${url}?v=2`;
@@ -851,6 +1005,7 @@
 
     async function dimensionalAnimarLogVisual(log) {
         if (log?.is_attack_event === false || log?.acao === "falha_skill" || log?.tipo_skill === "erro") return;
+        if (await dimensionalAnimarEfeitoEspecial(log)) return;
         const inimigo = !!log.is_inimigo;
         const dano = dimensionalDanoDoLog(log);
         const cura = Number(log.cura || 0);
@@ -890,7 +1045,6 @@
             const atacante = inimigosComoLista(evento).find(i => String(i.id) === String(log.ator_id));
 
             if (atacante) {
-                window.dimensionalAlvoSelecionado = atacante.id;
                 dimensionalAplicarSpriteInimigo(evento, atacante);
             }
 
@@ -962,6 +1116,7 @@
                     dano ? `-${dano}` : "",
                     critico
                 );
+                if (dimensionalInimigoCaiu(log)) dimensionalAnimarQueda("dimensional-sprite-inimigo");
             }, 320);
 
             return;
@@ -992,11 +1147,46 @@
 
             dimensionalTremerSprite("dimensional-sprite-inimigo");
             dimensionalAnimarNumero("dimensional-sprite-inimigo", dano ? `-${dano}` : "", critico);
+            if (dimensionalInimigoCaiu(log)) dimensionalAnimarQueda("dimensional-sprite-inimigo");
         }, 230);
     }
 
-    async function dimensionalProcessarAnimacoesRodada(animacoes) {
+    let filaAnimacoesDimensional = Promise.resolve();
+
+    function dimensionalProcessarAnimacoesRodada(animacoes, opcoes = {}) {
+        const executar = () => dimensionalExecutarAnimacoesRodada(animacoes, opcoes);
+        filaAnimacoesDimensional = filaAnimacoesDimensional.then(executar, executar);
+        return filaAnimacoesDimensional;
+    }
+
+    // Ações dos outros heróis, recebidas pelo socket: não mexem no meu turno nem no meu alvo.
+    function dimensionalTocarAnimacoesRemotas(animacoes) {
+        const logs = Array.isArray(animacoes) ? animacoes.slice(-14) : [];
+        if (!logs.length || !telaDimensionalEstaAberta()) return;
+        dimensionalProcessarAnimacoesRodada(logs, { remoto: true });
+    }
+
+    async function dimensionalExecutarAnimacoesRodada(animacoes, opcoes = {}) {
         const logs = Array.isArray(animacoes) ? animacoes : [];
+
+        if (opcoes.remoto) {
+            if (!telaDimensionalEstaAberta()) return;
+            const alvoAntes = window.dimensionalAlvoSelecionado;
+            try {
+                for (const log of logs) {
+                    await dimensionalAnimarLogVisual(log);
+                }
+                await new Promise(resolve => setTimeout(resolve, 250));
+            } catch (e) {
+                console.warn("[DIMENSIONAL] Animação de outro herói falhou:", e);
+            } finally {
+                window.dimensionalAlvoSelecionado = alvoAntes;
+                if (!window.bloqueioTurnoDimensional) {
+                    renderizarTelaBossDimensional(window.eventoDimensionalAtual);
+                }
+            }
+            return;
+        }
 
         console.log("🎬 [DIMENSIONAL ANIMAÇÕES]", logs);
 
@@ -2188,8 +2378,20 @@
                 getComputedStyle(tela).display !== "none";
 
             if (telaAberta) {
-                renderizarTelaBossDimensional(window.eventoDimensionalAtual);
+                if (!window.bloqueioTurnoDimensional) {
+                    renderizarTelaBossDimensional(window.eventoDimensionalAtual);
+                }
+
+                const autor = String(payload.autor_id || "");
+                if (autor && autor !== getMeuCharId()) {
+                    dimensionalTocarAnimacoesRemotas(payload.animacoes);
+                } else if (!autor) {
+                    // Rodada fechada pelo tempo: os inimigos reagiram sem ação de ninguém.
+                    dimensionalTocarAnimacoesRemotas(payload.animacoes);
+                }
             }
+
+            dimensionalReabrirSeParticipante();
         });
 
         s.on("fendaDimensionalIniciada", (payload = {}) => {
@@ -2826,8 +3028,47 @@
                 renderizarTelaBossDimensional(window.eventoDimensionalAtual);
             }
 
+            dimensionalReabrirSeParticipante();
+
         } catch (e) {
             console.warn("Erro ao buscar status dimensional:", e);
+        }
+    }
+
+    // Quem fechou o jogo no meio da Fenda volta direto para a tela dela.
+    // Só na primeira consulta depois de entrar no mapa: fechar a tela depois não a reabre.
+    function dimensionalReabrirSeParticipante() {
+        if (window.__dimensionalReaberturaFeita) return;
+
+        const meuId = getMeuCharId();
+        const cena = obterCenaMapaDimensional();
+        const cenaAtiva = !!(cena && (!cena.sys || typeof cena.sys.isActive !== "function" || cena.sys.isActive()));
+        if (!meuId || !cenaAtiva) {
+            // O mapa ainda está carregando: tenta de novo em instantes (até ~1 min).
+            window.__dimensionalTentativasReabrir = (window.__dimensionalTentativasReabrir || 0) + 1;
+            if (window.__dimensionalTentativasReabrir <= 40 && !window.__dimensionalReabrirAgendado) {
+                window.__dimensionalReabrirAgendado = setTimeout(() => {
+                    window.__dimensionalReabrirAgendado = null;
+                    dimensionalReabrirSeParticipante();
+                }, 1500);
+            }
+            return;
+        }
+
+        window.__dimensionalReaberturaFeita = true;
+
+        const evento = window.eventoDimensionalAtual;
+        if (!evento || !["aguardando_jogadores", "em_combate"].includes(String(evento.status || ""))) return;
+
+        const jogadores = evento.jogadores || {};
+        const participa =
+            Object.prototype.hasOwnProperty.call(jogadores, meuId) ||
+            (evento.jogadores_lista || []).some(j => String(j.user_id || j.id || "") === meuId);
+
+        if (!participa || telaDimensionalEstaAberta()) return;
+
+        if (typeof window.abrirTelaBossDimensional === "function") {
+            window.abrirTelaBossDimensional();
         }
     }
 
@@ -2902,7 +3143,7 @@
                 : "00:00";
 
             subtitulo.innerText =
-                `${evento.nome_boss || "Arauto do Vazio"} apareceu em ${evento.mapa || "mapa"} | Entrada: ${textoTempo}`;
+                `${evento.nome_boss || "Arauto do Vazio"} apareceu em ${dimensionalNomeMapa(evento.mapa || evento.regiao)} | Entrada: ${textoTempo}`;
         }
 
         if (palco) {
@@ -3122,7 +3363,9 @@
                 critico: !!log.critico,
                 golpe: log.golpe || log.hit_number,
                 total_hits: log.total_hits || log.num_hits,
-                type: log.tipo || log.acao || "combate"
+                type: log.tipo || log.acao || "combate",
+                // Porcentagem ("cura recebida -15%") e vida do esqueleto ("37 de vida restante") não são dano.
+                ...((log.dano ?? log.damage ?? log.cura) == null && /\d+\s*%|vida restante/i.test(String(log.texto || "")) ? { value: null } : {})
             })), sessionKey);
         }
         renderizarAcoesBossDimensional(evento);
@@ -3299,14 +3542,16 @@
 
         buscarStatusDimensional();
 
-        // O servidor avisa pelo socket quando a Fenda surge, muda ou acaba. A consulta
-        // fica só de reserva: 60 s com socket, 15 s sem socket, 5 s com a tela da Fenda aberta.
+        // O servidor avisa pelo socket quando a Fenda surge, começa, muda ou acaba. A consulta
+        // fica só de reserva: 60 s com socket, 15 s sem socket; com a tela da Fenda aberta,
+        // 20 s com socket e 5 s sem socket.
         // (Cada consulta conta no limite diário do worker da Cloudflare.)
         let ultimaBuscaDimensional = Date.now();
         const intervaloBuscaDimensional = () => {
-            if (telaDimensionalEstaAberta()) return 5000;
             const s = dimensionalSocketAtual();
-            return (s && s.connected && window.__socketDimensionalInstalado) ? 60000 : 15000;
+            const socketOk = !!(s && s.connected && window.__socketDimensionalInstalado);
+            if (telaDimensionalEstaAberta()) return socketOk ? 20000 : 5000;
+            return socketOk ? 60000 : 15000;
         };
         setInterval(() => {
             if (document.hidden) return;
