@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import random
+import threading
 import time
 import uuid
 from datetime import datetime
@@ -21,6 +22,17 @@ _evento_dimensional_ativo: Optional[Dict[str, Any]] = None
 _contadores_abates_dimensional: Dict[str, Dict[str, Any]] = {}
 _CONTADOR_DIMENSIONAL_ID = "abates_global"
 _EVENTO_DIMENSIONAL_ID = "evento_ativo"
+
+# Ritmo da luta e fechamento da Fenda.
+# Quem não age dentro do prazo perde a vez; quem perde várias seguidas sai da luta.
+# Depois da vitória ou derrota, o resultado fica visível por um tempo e a Fenda fecha,
+# liberando o contador de abates para a próxima.
+LIMITE_RODADA_SEGUNDOS = 60
+RODADAS_PERDIDAS_PARA_SAIR = 3
+RESULTADO_VISIVEL_SEGUNDOS = 60
+
+# Ações, saídas e a manutenção por tempo mexem no mesmo evento em memória.
+_LOCK_DIMENSIONAL = threading.RLock()
 
 
 def _colecao_estado_dimensional():
@@ -293,6 +305,117 @@ def _log_evento_dimensional(evento: Dict[str, Any], texto: str, tipo: str = "sis
     })
 
     evento["logs"] = evento["logs"][-40:]
+
+
+
+def _remover_jogador_da_luta(evento: Dict[str, Any], user_id: str, texto: str) -> None:
+    """Tira o herói da luta em andamento (desgaste igual ao de quem sai)."""
+    jogadores = evento.setdefault("jogadores", {})
+    if user_id not in jogadores:
+        return
+    if evento.get("status") == "em_combate":
+        _aplicar_desgaste_evento_dimensional(evento, [user_id])
+    del jogadores[user_id]
+    _log_evento_dimensional(evento, texto, "saida")
+
+
+def _avancar_rodada_se_pronta(evento: Dict[str, Any]) -> None:
+    """Fecha a luta se ninguém sobrou ou faz os inimigos agirem se todos já agiram."""
+    from modules.events import dimensional_boss_engine as engine
+
+    if evento.get("status") != "em_combate":
+        return
+    if engine.verificar_fim_rodada(evento):
+        return
+    if engine.todos_jogadores_vivos_enviaram_acao(evento):
+        engine.processar_turno_inimigos(evento)
+
+
+def _encerrar_rodada_por_tempo(evento: Dict[str, Any]) -> None:
+    """Prazo da rodada acabou: quem não agiu perde a vez e os inimigos reagem."""
+    from modules.events import dimensional_boss_engine as engine
+
+    jogadores = evento.get("jogadores") or {}
+    for user_id, jogador in list(jogadores.items()):
+        if not engine.jogador_esta_vivo(jogador) or jogador.get("acao_enviada"):
+            continue
+        perdidas = int(jogador.get("rodadas_perdidas", 0) or 0) + 1
+        jogador["rodadas_perdidas"] = perdidas
+        jogador["acao_enviada"] = True
+        nome = jogador.get("nome", "Herói")
+        if perdidas >= RODADAS_PERDIDAS_PARA_SAIR:
+            _remover_jogador_da_luta(
+                evento,
+                user_id,
+                f"{nome} ficou {perdidas} rodadas sem agir e saiu da Fenda.",
+            )
+        else:
+            _log_evento_dimensional(
+                evento,
+                f"{nome} não agiu a tempo e perdeu a vez.",
+                "sistema",
+            )
+
+    _avancar_rodada_se_pronta(evento)
+
+
+def _fechar_evento_terminado(evento: Dict[str, Any]) -> None:
+    global _evento_dimensional_ativo
+
+    evento["resultado"] = evento.get("status")
+    evento["status"] = "finalizado"
+    evento["finalizado"] = True
+    _remover_evento_dimensional_persistido(evento.get("evento_id"))
+    if _evento_dimensional_ativo is evento:
+        _evento_dimensional_ativo = None
+    print(
+        "🌌 [DIMENSIONAL] Fenda fechada após o fim da luta: "
+        f"{evento.get('evento_id')} ({evento.get('resultado')})"
+    )
+
+
+def _manter_evento_dimensional(evento: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """
+    Aplica as regras de tempo na Fenda ativa. Roda sob demanda (consulta de status,
+    ação, abate de monstro), nunca em laço próprio.
+    - Luta em andamento: rodada vencida passa a vez de quem não agiu.
+    - Luta terminada: mostra o resultado por um tempo e depois fecha a Fenda.
+    Devolve o evento ainda ativo ou None se a Fenda fechou.
+    """
+    if not evento:
+        return evento
+
+    with _LOCK_DIMENSIONAL:
+        agora = _agora()
+        alterou = False
+
+        if evento.get("status") == "em_combate":
+            if not evento.get("rodada_iniciada_em"):
+                # Fenda restaurada de antes desta regra: o prazo começa agora.
+                evento["rodada_iniciada_em"] = agora
+                alterou = True
+            elif agora - float(evento.get("rodada_iniciada_em") or agora) >= LIMITE_RODADA_SEGUNDOS:
+                _encerrar_rodada_por_tempo(evento)
+                alterou = True
+
+            if evento.get("status") == "em_combate" and not (evento.get("jogadores") or {}):
+                # Todos saíram: a Fenda venceu.
+                _avancar_rodada_se_pronta(evento)
+                alterou = True
+
+        if evento.get("status") in ("vitoria", "derrota"):
+            if not evento.get("encerrado_em"):
+                evento["encerrado_em"] = agora
+                _aplicar_desgaste_evento_dimensional(evento)
+                alterou = True
+            elif agora - float(evento.get("encerrado_em") or agora) >= RESULTADO_VISIVEL_SEGUNDOS:
+                _fechar_evento_terminado(evento)
+                return None
+
+        if alterou:
+            _persistir_evento_dimensional(evento)
+
+        return evento
 
 
 def verificar_inicio_automatico(evento: Optional[Dict[str, Any]] = None, motivo: str = "verificacao") -> Optional[Dict[str, Any]]:
@@ -691,7 +814,7 @@ def obter_evento_ativo() -> Optional[Dict[str, Any]]:
     if _evento_dimensional_ativo.get("status") in ["finalizado", "cancelado"]:
         return None
 
-    return _evento_dimensional_ativo
+    return _manter_evento_dimensional(_evento_dimensional_ativo)
 
 
 def criar_evento_debug(mapa: Optional[str] = None) -> Dict[str, Any]:
@@ -778,6 +901,11 @@ def criar_evento_debug(mapa: Optional[str] = None) -> Dict[str, Any]:
 
 
 def entrar_no_evento(user_id: str) -> Dict[str, Any]:
+    with _LOCK_DIMENSIONAL:
+        return _entrar_no_evento_sem_trava(user_id)
+
+
+def _entrar_no_evento_sem_trava(user_id: str) -> Dict[str, Any]:
     evento = obter_evento_ativo()
 
     if not evento:
@@ -888,6 +1016,11 @@ def entrar_no_evento(user_id: str) -> Dict[str, Any]:
 
 
 def sair_do_evento(user_id: str) -> Dict[str, Any]:
+    with _LOCK_DIMENSIONAL:
+        return _sair_do_evento_sem_trava(user_id)
+
+
+def _sair_do_evento_sem_trava(user_id: str) -> Dict[str, Any]:
     evento = obter_evento_ativo()
 
     if not evento:
@@ -911,6 +1044,10 @@ def sair_do_evento(user_id: str) -> Dict[str, Any]:
             "tipo": "saida",
             "texto": f"{nome} saiu da Fenda Dimensional."
         })
+        _avancar_rodada_se_pronta(evento)
+        if evento.get("status") in ("vitoria", "derrota"):
+            _aplicar_desgaste_evento_dimensional(evento)
+            evento.setdefault("encerrado_em", _agora())
         _persistir_evento_dimensional(evento)
 
     return {
@@ -990,6 +1127,11 @@ def iniciar_batalha(user_id: str) -> Dict[str, Any]:
 
 
 def executar_acao(user_id: str, alvo_id: str, tipo: str = "ataque_basico", skill_id: str = None) -> Dict[str, Any]:
+    with _LOCK_DIMENSIONAL:
+        return _executar_acao_sem_trava(user_id, alvo_id, tipo, skill_id)
+
+
+def _executar_acao_sem_trava(user_id: str, alvo_id: str, tipo: str = "ataque_basico", skill_id: str = None) -> Dict[str, Any]:
     evento = obter_evento_ativo()
 
     if not evento:
@@ -1014,9 +1156,14 @@ def executar_acao(user_id: str, alvo_id: str, tipo: str = "ataque_basico", skill
             "error": "Tipo de ação inválido."
         }
 
+    if resultado.get("success"):
+        jogador = (evento.get("jogadores") or {}).get(user_id)
+        if jogador:
+            jogador["rodadas_perdidas"] = 0
+
     if evento.get("status") in ("vitoria", "derrota") or evento.get("finalizado"):
         _aplicar_desgaste_evento_dimensional(evento)
-
+        evento.setdefault("encerrado_em", _agora())
     _persistir_evento_dimensional(evento)
 
     return {

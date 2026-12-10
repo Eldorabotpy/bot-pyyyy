@@ -87,6 +87,7 @@ def iniciar_batalha_evento(evento: Dict[str, Any]) -> Dict[str, Any]:
 
     evento["status"] = "em_combate"
     evento["rodada"] = 1
+    evento["rodada_iniciada_em"] = _agora()
     evento["entrada_encerra_em"] = _agora()
     evento["fase"] = 1
     evento["acoes_pendentes"] = {}
@@ -1199,6 +1200,7 @@ def processar_rodada(evento: Dict[str, Any]) -> Dict[str, Any]:
 
     if evento.get("status") == "em_combate":
         evento["rodada"] = rodada_atual + 1
+        evento["rodada_iniciada_em"] = _agora()
         evento["acoes_pendentes"] = {}
 
         for jogador in (evento.get("jogadores") or {}).values():
@@ -1265,6 +1267,7 @@ def processar_turno_inimigos(evento: Dict[str, Any]) -> Dict[str, Any]:
 
     if evento.get("status") == "em_combate":
         evento["rodada"] = rodada_atual + 1
+        evento["rodada_iniciada_em"] = _agora()
         evento["acoes_pendentes"] = {}
 
         for jogador in (evento.get("jogadores") or {}).values():
@@ -1331,6 +1334,7 @@ def processar_turno_inimigos(evento: Dict[str, Any]) -> Dict[str, Any]:
 
     if evento.get("status") == "em_combate":
         evento["rodada"] = rodada_atual + 1
+        evento["rodada_iniciada_em"] = _agora()
         evento["acoes_pendentes"] = {}
 
         for jogador in (evento.get("jogadores") or {}).values():
