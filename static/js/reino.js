@@ -171,14 +171,14 @@ function renderizarCidade(conteudo, p) {
                 <span style="font-size: 2em; margin-bottom: 5px;">🗺️</span>
                 <strong style="color: #f8fafc; font-size: 0.95em;">Viajar / Mapa</strong>
             </button>
-            <button onclick="exibirAlertaCustom('Bloqueado', 'O Mercado Livre está em construção.', false)" style="background: #1e293b; border: 1px solid #334155; border-bottom: 3px solid #f59e0b; padding: 15px; border-radius: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center;">
-                <span style="font-size: 2em; margin-bottom: 5px;">🏪</span><strong style="color: #f8fafc; font-size: 0.95em;">Mercado Livre</strong>
+            <button onclick="typeof abrirMercado === 'function' ? abrirMercado() : navegarMenuHeroi('aba-wiki')" style="background: #1e293b; border: 1px solid #334155; border-bottom: 3px solid #f59e0b; padding: 15px; border-radius: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center;">
+                <span style="font-size: 2em; margin-bottom: 5px;">🏪</span><strong style="color: #f8fafc; font-size: 0.95em;">Mercado</strong>
             </button>
-            <button onclick="exibirAlertaCustom('Bloqueado', 'A Forja Real será aberta em breve.', false)" style="background: #1e293b; border: 1px solid #334155; border-bottom: 3px solid #64748b; padding: 15px; border-radius: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center;">
-                <span style="font-size: 2em; margin-bottom: 5px;">⚒️</span><strong style="color: #f8fafc; font-size: 0.95em;">Forja Real</strong>
+            <button onclick="typeof window.abrirColiseuPvP === 'function' ? window.abrirColiseuPvP() : exibirAlertaCustom('Coliseu', 'Abra o Jogo para acessar o Coliseu.', true)" style="background: #1e293b; border: 1px solid #334155; border-bottom: 3px solid #ef4444; padding: 15px; border-radius: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center;">
+                <span style="font-size: 2em; margin-bottom: 5px;">⚔️</span><strong style="color: #f8fafc; font-size: 0.95em;">Coliseu PvP</strong>
             </button>
-            <button onclick="exibirAlertaCustom('Bloqueado', 'Arena em manutenção.', false)" style="background: #1e293b; border: 1px solid #334155; border-bottom: 3px solid #ef4444; padding: 15px; border-radius: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center;">
-                <span style="font-size: 2em; margin-bottom: 5px;">⚔️</span><strong style="color: #f8fafc; font-size: 0.95em;">Arena PvP</strong>
+            <button onclick="navegarMenuHeroi('aba-perfil')" style="background: #1e293b; border: 1px solid #334155; border-bottom: 3px solid #8b5cf6; padding: 15px; border-radius: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center;">
+                <span style="font-size: 2em; margin-bottom: 5px;">👤</span><strong style="color: #f8fafc; font-size: 0.95em;">Meu Herói</strong>
             </button>
         </div>
     `;
@@ -206,15 +206,29 @@ function renderizarSelva(conteudo, p) {
             <button onclick="iniciarCacadaApp()" style="background: linear-gradient(180deg, #1e293b, #0f172a); border: 1px solid #334155; border-bottom: 3px solid #e74c3c; padding: 12px; border-radius: 8px; cursor: pointer; color: white; font-weight: bold; font-size: 1.05em; display: flex; align-items: center; justify-content: center; gap: 8px;">
                 <span style="font-size: 1.2em;">⚔️</span> Caçar
             </button>
-            <button onclick="exibirAlertaCustom('Aviso', 'O Calabouço será liberado em breve!', false)" style="background: linear-gradient(180deg, #1e293b, #0f172a); border: 1px solid #334155; border-bottom: 3px solid #9b59b6; padding: 12px; border-radius: 8px; cursor: pointer; color: white; font-weight: bold; font-size: 1.05em; display: flex; align-items: center; justify-content: center; gap: 8px;">
+            <button id="btn-calabouco" onclick="tentarAbrirCalabouco()" style="background: linear-gradient(180deg, #1e293b, #0f172a); border: 1px solid #334155; border-bottom: 3px solid #9b59b6; padding: 12px; border-radius: 8px; cursor: pointer; color: white; font-weight: bold; font-size: 1.05em; display: flex; align-items: center; justify-content: center; gap: 8px;">
                 <span style="font-size: 1.2em;">🏰</span> Calabouço
             </button>
         </div>
 
-        <div style="display: flex; gap: 8px; margin-bottom: 10px;">
-            <button onclick="acionarAutoHuntApp(10)" style="flex: 1; background: #1e293b; border: 1px solid #334155; border-bottom: 2px solid #3b82f6; padding: 8px; border-radius: 6px; color: #cbd5e1; font-weight: bold; font-size: 0.9em; cursor: pointer;">⏱️ 10x</button>
-            <button onclick="acionarAutoHuntApp(25)" style="flex: 1; background: #1e293b; border: 1px solid #334155; border-bottom: 2px solid #8b5cf6; padding: 8px; border-radius: 6px; color: #cbd5e1; font-weight: bold; font-size: 0.9em; cursor: pointer;">⏱️ 25x</button>
-            <button onclick="acionarAutoHuntApp(35)" style="flex: 1; background: #1e293b; border: 1px solid #334155; border-bottom: 2px solid #f59e0b; padding: 8px; border-radius: 6px; color: #cbd5e1; font-weight: bold; font-size: 0.9em; cursor: pointer;">⏱️ 35x</button>
+        <div id="painel-auto-cacada" style="background: linear-gradient(135deg, #0f172a, #1e293b); border: 1px solid #334155; border-bottom: 3px solid #3b82f6; border-radius: 10px; padding: 14px; margin-bottom: 10px;">
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+                <span style="font-size: 1.4em;">🤖</span>
+                <div>
+                    <strong style="color: #e2e8f0; font-size: 0.95em; display: block;">Caçada Automática</strong>
+                    <span style="color: #64748b; font-size: 0.75em;">Premium · Caça e coleta sozinho</span>
+                </div>
+            </div>
+            <div style="display: flex; gap: 6px; margin-bottom: 10px;" id="opcoes-auto-cacada">
+                <button onclick="selecionarQtdCacada(this, 10)" data-qtd="10" class="btn-qtd-cacada" style="flex:1; background:#1e293b; border:1px solid #334155; border-bottom:2px solid #3b82f6; padding:8px 4px; border-radius:6px; color:#cbd5e1; font-weight:bold; font-size:0.85em; cursor:pointer; transition:0.15s;">10×<br><span style="font-size:0.75em; color:#64748b;">5 min</span></button>
+                <button onclick="selecionarQtdCacada(this, 25)" data-qtd="25" class="btn-qtd-cacada" style="flex:1; background:#1e293b; border:1px solid #334155; border-bottom:2px solid #8b5cf6; padding:8px 4px; border-radius:6px; color:#cbd5e1; font-weight:bold; font-size:0.85em; cursor:pointer; transition:0.15s;">25×<br><span style="font-size:0.75em; color:#64748b;">12 min</span></button>
+                <button onclick="selecionarQtdCacada(this, 35)" data-qtd="35" class="btn-qtd-cacada" style="flex:1; background:#1e293b; border:1px solid #334155; border-bottom:2px solid #f59e0b; padding:8px 4px; border-radius:6px; color:#cbd5e1; font-weight:bold; font-size:0.85em; cursor:pointer; transition:0.15s;">35×<br><span style="font-size:0.75em; color:#64748b;">17 min</span></button>
+            </div>
+            <div id="previa-cacada" style="background: rgba(0,0,0,0.3); border-radius:6px; padding:8px; margin-bottom:10px; font-size:0.82em; color:#94a3b8; display:none;">
+                <span id="previa-xp"></span> &nbsp;·&nbsp; <span id="previa-gold"></span>
+            </div>
+            <button id="btn-iniciar-cacada" onclick="iniciarCacadaAutomatica()" style="width:100%; background:linear-gradient(135deg,#1d4ed8,#1e40af); border:none; border-bottom:3px solid #60a5fa; padding:10px; border-radius:8px; color:#fff; font-weight:bold; font-size:0.9em; cursor:pointer; display:none;">⚡ Iniciar Caçada Automática</button>
+            <p id="aviso-sem-premium" style="margin:0; color:#64748b; font-size:0.8em; text-align:center; display:none;">👑 Exclusivo do <strong style="color:#f59e0b;">Eldora Premium</strong></p>
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;">
@@ -222,6 +236,115 @@ function renderizarSelva(conteudo, p) {
             <button onclick="exibirAlertaCustom('Info', 'Use a aba Wiki para estudar os monstros.', true)" style="background: #1e293b; border: 1px solid #334155; padding: 10px; border-radius: 6px; color: #94a3b8; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;">ℹ️ Info</button>
         </div>
     `;
+    // Verifica Premium para mostrar ou travar o painel de caçada
+    carregarPainelAutoCacada(p.local_atual || 'pradaria_inicial');
+}
+
+// ==================================================
+// 🤖 CAÇADA AUTOMÁTICA — SELEÇÃO E CONTROLE
+// ==================================================
+let _qtdCacadaSelecionada = 0;
+const _PREVIA_REGIOES = {
+    pradaria_inicial:  { xp: 12, gold: 7  },
+    floresta_sombria:  { xp: 16, gold: 3  },
+    pedreira_granito:  { xp: 15, gold: 1  },
+    campos_linho:      { xp: 18, gold: 1  },
+    pico_grifo:        { xp: 20, gold: 1  },
+    mina_ferro:        { xp: 22, gold: 1  },
+    dungeon_01:        { xp: 24, gold: 10 },
+};
+
+function selecionarQtdCacada(btn, qtd) {
+    _qtdCacadaSelecionada = qtd;
+    document.querySelectorAll('.btn-qtd-cacada').forEach(b => {
+        b.style.opacity = '0.55';
+        b.style.transform = 'scale(1)';
+    });
+    btn.style.opacity = '1';
+    btn.style.transform = 'scale(1.07)';
+
+    const previaDIV = document.getElementById('previa-cacada');
+    const previaXP  = document.getElementById('previa-xp');
+    const previaGold = document.getElementById('previa-gold');
+    const btnIniciar = document.getElementById('btn-iniciar-cacada');
+    if (!previaDIV) return;
+
+    // Pega a região da URL ou da última carregada
+    const regiao = window._regiaoAtualReinoCaçada || 'pradaria_inicial';
+    const avg = _PREVIA_REGIOES[regiao] || { xp: 15, gold: 3 };
+    const minXP  = Math.round(avg.xp * qtd * 0.85);
+    const maxXP  = Math.round(avg.xp * qtd * 1.15);
+    const minG   = Math.round(avg.gold * qtd * 0.85);
+    const maxG   = Math.round(avg.gold * qtd * 1.15);
+
+    previaXP.textContent  = `✨ ${minXP}–${maxXP} XP`;
+    previaGold.textContent = `💰 ${minG}–${maxG} ouro`;
+    previaDIV.style.display = 'block';
+    if (btnIniciar) btnIniciar.style.display = 'block';
+}
+
+async function iniciarCacadaAutomatica() {
+    const charId = localStorage.getItem("jogadorEldoraID");
+    if (!charId || !_qtdCacadaSelecionada) return;
+
+    const btn = document.getElementById('btn-iniciar-cacada');
+    if (btn) { btn.disabled = true; btn.textContent = 'Preparando...'; }
+
+    try {
+        const res = await fetch('/api/autohunt/iniciar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: charId, quantidade: _qtdCacadaSelecionada }),
+        });
+        const dados = await res.json();
+        if (dados.erro) {
+            exibirAlertaCustom('Aviso', dados.erro, false);
+            if (btn) { btn.disabled = false; btn.textContent = '⚡ Iniciar Caçada Automática'; }
+            return;
+        }
+        mostrarTelaAutoHunt(new Date(dados.finish_time), dados.quantidade, dados.regiao);
+    } catch (e) {
+        exibirAlertaCustom('Erro', 'Falha de conexão com o servidor.', false);
+        if (btn) { btn.disabled = false; btn.textContent = '⚡ Iniciar Caçada Automática'; }
+    }
+}
+
+async function tentarAbrirCalabouco() {
+    const charId = localStorage.getItem("jogadorEldoraID");
+    if (!charId) return;
+    try {
+        const res  = await fetch(`/api/personagem/${charId}`);
+        const p    = await res.json();
+        const loc  = p.local_atual || '';
+        // Catacumbas do Rei Caído ficam acessíveis a partir da floresta ou da Capital
+        if (['floresta_sombria', 'dungeon_01', 'capital_eldora'].includes(loc)) {
+            exibirAlertaCustom('Catacumbas', 'Entre no Jogo e procure a entrada das Catacumbas no mapa da Floresta Sombria.', true);
+        } else {
+            exibirAlertaCustom('Calabouço', 'Viaje para a Floresta Sombria para acessar as Catacumbas do Rei Caído.', true);
+        }
+    } catch {
+        exibirAlertaCustom('Calabouço', 'Viaje para a Floresta Sombria para acessar as Catacumbas do Rei Caído.', true);
+    }
+}
+
+async function carregarPainelAutoCacada(regiao) {
+    window._regiaoAtualReinoCaçada = regiao;
+    const charId = localStorage.getItem("jogadorEldoraID");
+    if (!charId) return;
+    try {
+        const res   = await fetch(`/api/premium/catalogo/${encodeURIComponent(charId)}?t=${Date.now()}`, { cache: 'no-store' });
+        const dados = await res.json();
+        const temPremium = res.ok && dados.success && dados.eldora_premium?.ativo === true && dados.premium?.auto_cacada === true;
+        const aviso   = document.getElementById('aviso-sem-premium');
+        const opcoes  = document.getElementById('opcoes-auto-cacada');
+        if (temPremium) {
+            if (aviso)  aviso.style.display  = 'none';
+            if (opcoes) opcoes.style.display = 'flex';
+        } else {
+            if (aviso)  aviso.style.display  = 'block';
+            if (opcoes) opcoes.style.display = 'none';
+        }
+    } catch { /* silently */ }
 }
 
 async function abrirMapaEldora() {
@@ -350,32 +473,11 @@ async function iniciarViagemServidor(destino) {
 let _intervaloAutoHunt = null;
 
 async function acionarAutoHuntApp(quantidade) {
-    const charId = localStorage.getItem("jogadorEldoraID");
-    // Pega a região atual (ajuste se tiver uma variável global, mas normalmente é a p.local_atual)
-    const regiaoAtual = window.dadosViagemAtual?.local || "pradaria_inicial"; 
-
-    exibirAlertaCustom("Preparando...", "Calculando rotas e empunhando armas...", true);
-
-    try {
-        const res = await fetch('/api/autohunt/iniciar', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ user_id: charId, quantidade: quantidade })
-        });
-        const dados = await res.json();
-        
-        if (dados.erro) {
-            exibirAlertaCustom("Aviso", dados.erro, false);
-            return;
-        }
-
-        // Se deu certo, fecha o alerta e mostra a tela de timer passando a região!
-        document.getElementById('modal-alerta')?.remove();
-        mostrarTelaAutoHunt(new Date(dados.finish_time), quantidade, regiaoAtual);
-
-    } catch (e) {
-        exibirAlertaCustom("Erro", "Falha de conexão com os servidores.", false);
-    }
+    // Redireciona para o novo sistema de seleção
+    _qtdCacadaSelecionada = quantidade;
+    const btn = document.querySelector(`.btn-qtd-cacada[data-qtd="${quantidade}"]`);
+    if (btn) selecionarQtdCacada(btn, quantidade);
+    await iniciarCacadaAutomatica();
 }
 
 // NOVA TELA DE AUTO-HUNT COM O VISUAL DA SUA IMAGEM
@@ -428,7 +530,7 @@ function mostrarTelaAutoHunt(dataFim, quantidade, regiaoChave) {
                         <span style="font-size: 0.8em; color: #86efac; font-weight: normal;">(Pagar Taxa)</span>
                     </button>
                     
-                    <button onclick="exibirAlertaCustom('Aviso', 'O botão de cancelar será ativado na próxima atualização.', false)" style="background: linear-gradient(180deg, #451a03 0%, #290f02 100%); border: 2px solid #b45309; padding: 12px; border-radius: 8px; color: #ffedd5; font-weight: 800; font-size: 0.9em; text-transform: uppercase; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.5);">
+                    <button onclick="cancelarAutoCacada()" style="background: linear-gradient(180deg, #451a03 0%, #290f02 100%); border: 2px solid #b45309; padding: 12px; border-radius: 8px; color: #ffedd5; font-weight: 800; font-size: 0.9em; text-transform: uppercase; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.5);">
                         Cancelar Caça
                     </button>
                 </div>
@@ -472,6 +574,21 @@ function mostrarTelaAutoHunt(dataFim, quantidade, regiaoChave) {
         }
 
     }, 1000);
+}
+
+async function cancelarAutoCacada() {
+    const charId = localStorage.getItem("jogadorEldoraID");
+    if (!charId) return;
+    if (!confirm('Cancelar a caçada? Você não receberá nenhuma recompensa.')) return;
+    try {
+        await fetch('/api/autohunt/cancelar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: charId }),
+        });
+    } catch {}
+    if (_intervaloAutoHunt) { clearInterval(_intervaloAutoHunt); _intervaloAutoHunt = null; }
+    carregarReino();
 }
 
 async function finalizarAutoHuntApp() {

@@ -125,6 +125,10 @@ app.register_blueprint(webapp_bp)
 from modules.portal_auth import portal_auth_bp
 from datetime import timedelta
 app.register_blueprint(portal_auth_bp)
+from modules.app_auth import app_auth_bp
+from modules.godot_web import godot_web_bp
+app.register_blueprint(app_auth_bp)
+app.register_blueprint(godot_web_bp)
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
                   SESSION_COOKIE_SECURE=os.getenv('ELDORA_COOKIE_SECURE', '1') != '0',
                   PERMANENT_SESSION_LIFETIME=timedelta(days=7))
@@ -137,6 +141,7 @@ from rotas.loja_reino import registrar_loja_reino
 from rotas.npc import npc_bp
 from rotas.dungeon_events import dungeon_events_bp
 from rotas.dynamic_events import dynamic_events_bp
+from rotas.autohunt import autohunt_bp
 
 app.register_blueprint(admin_bp)
 app.register_blueprint(passe_bp)
@@ -144,6 +149,7 @@ app.register_blueprint(character_bp)
 app.register_blueprint(npc_bp)
 app.register_blueprint(dungeon_events_bp)
 app.register_blueprint(dynamic_events_bp)
+app.register_blueprint(autohunt_bp)
 
 
 @app.after_request
@@ -178,7 +184,7 @@ def _legiao_necro_da_ficha(player):
 @app.before_request
 def enforce_selected_character_for_player_apis():
     """Bind legacy player-ID API calls to the character selected in this account session."""
-    if not request.path.startswith('/api/') or request.path.startswith('/api/auth/'):
+    if not request.path.startswith('/api/') or request.path.startswith(('/api/auth/', '/api/app/v1/')):
         return None
 
     payload = request.get_json(silent=True) or {}
@@ -1444,6 +1450,7 @@ def combate_grupo_pronto():
 # 3. MULTIPLAYER (SOCKET.IO)
 # ==============================================================================
 jogadores_online = {}
+app_socket_identities = {}
 socket_invites = SocketInviteRegistry(ttl_seconds=300)
 _pet_distance_lock = Lock()
 _pet_distance_worker_guard = Lock()
@@ -1458,6 +1465,25 @@ def handle_definir_idioma_chat(dados):
 
     from modules.chat_translation import normalizar_idioma_chat
     jogador['idioma_chat'] = normalizar_idioma_chat(dados.get('idioma'))
+
+
+@socketio.on('connect')
+def handle_socket_connect(auth=None):
+    """Aceita o portal por cookie e o cliente nativo por token no handshake."""
+    auth = auth if isinstance(auth, dict) else {}
+    raw_token = auth.get('token')
+    if not raw_token:
+        return True
+    from modules.app_auth import resolve_access_token
+    identity = resolve_access_token(raw_token)
+    if not identity:
+        return False
+    account, token_record, _token_hash = identity
+    app_socket_identities[request.sid] = {
+        'account': account,
+        'selected_character_id': str(token_record.get('selected_character_id') or ''),
+    }
+    return True
 
 
 def _flush_pet_movement(online):
@@ -2191,19 +2217,35 @@ def handle_entrar_regiao(data):
     char_id = str(
         char_id
     )
-    from modules.portal_auth import PlayerSessionError, require_player_identity
-    try:
-        character = require_player_identity(char_id)
-    except PlayerSessionError as exc:
-        rejeitar_registro('sessao_invalida', str(exc))
-        return
-    except Exception:
-        app.logger.exception('Falha ao validar a sessão ao entrar no mapa')
-        rejeitar_registro(
-            'falha_validacao',
-            'Não foi possível validar sua conta agora. Reconecte ao jogo.'
-        )
-        return
+    native_identity = app_socket_identities.get(player_sid)
+    if native_identity:
+        selected_character_id = str(native_identity.get('selected_character_id') or '')
+        if selected_character_id != char_id or not ObjectId.is_valid(char_id):
+            rejeitar_registro('personagem_invalido', 'Este herói não está selecionado nesta sessão.')
+            return
+        from modules import portal_auth
+        account = native_identity['account']
+        character = users_collection.find_one({
+            '_id': ObjectId(char_id),
+            **portal_auth.character_owner_query(account),
+        })
+        if not character:
+            rejeitar_registro('personagem_invalido', 'Este herói não pertence à sua conta.')
+            return
+    else:
+        from modules.portal_auth import PlayerSessionError, require_player_identity
+        try:
+            character = require_player_identity(char_id)
+        except PlayerSessionError as exc:
+            rejeitar_registro('sessao_invalida', str(exc))
+            return
+        except Exception:
+            app.logger.exception('Falha ao validar a sessão ao entrar no mapa')
+            rejeitar_registro(
+                'falha_validacao',
+                'Não foi possível validar sua conta agora. Reconecte ao jogo.'
+            )
+            return
 
     nova_regiao = str(
         data.get(
@@ -2319,21 +2361,25 @@ def handle_entrar_regiao(data):
     except Exception:
         pet_incubating = False
 
+    from modules.map_movement import safe_position
     from modules.chat_translation import normalizar_idioma_chat
+    initial_x, initial_y = safe_position(
+        nova_regiao,
+        data.get('x'),
+        data.get('y'),
+    )
     jogadores_online[player_sid] = {
         'id': player_sid,
-        'account_id': str(session.get('portal_account') or ''),
+        'account_id': str(
+            native_identity['account'].get('_id')
+            if native_identity
+            else session.get('portal_account') or ''
+        ),
         'char_id': char_id,
         'nome': character.get('character_name', 'Herói'),
         'regiao': nova_regiao,
-        'x': data.get(
-            'x',
-            0
-        ),
-        'y': data.get(
-            'y',
-            0
-        ),
+        'x': initial_x,
+        'y': initial_y,
         'skin': data.get(
             'skin',
             'aventureiro_masculino'
@@ -2347,7 +2393,12 @@ def handle_entrar_regiao(data):
     emit('jogadoresAtuais', jogadores_online, to=player_sid)
     emit(
         'registroRegiaoConfirmado',
-        {'regiao': nova_regiao, 'total': len(jogadores_online)},
+        {
+            'regiao': nova_regiao,
+            'total': len(jogadores_online),
+            'x': initial_x,
+            'y': initial_y,
+        },
         to=player_sid
     )
     emit('novoJogador', jogadores_online[player_sid], broadcast=True, include_self=False)
@@ -2656,15 +2707,23 @@ def handle_acao_mapa(dados):
 
 @socketio.on('ativarEstatuaPedroca')
 def handle_ativar_estatua_pedroca(_dados=None):
+    from modules.map_interactions import validate_statue_activation
+    import time
+
     player_sid = request.sid
     jogador = jogadores_online.get(player_sid)
-
-    if not jogador:
-        return {'sucesso': False, 'erro': 'jogador_fora_do_mapa'}
+    autorizado, erro, _estatua = validate_statue_activation(
+        jogador,
+        now=time.monotonic(),
+    )
+    if not autorizado:
+        emit('estatuaPedrocaFalhou', {
+            'estatua_id': 'estatua_pedroca',
+            'erro': erro,
+        }, to=player_sid)
+        return {'sucesso': False, 'erro': erro}
 
     regiao = str(jogador.get('regiao') or '')
-    if regiao != 'capital_eldora':
-        return {'sucesso': False, 'erro': 'regiao_invalida'}
 
     emit('estatuaPedrocaAtivada', {
         'regiao': regiao,
@@ -2678,16 +2737,40 @@ def handle_ativar_estatua_pedroca(_dados=None):
 def handle_move(data):
     if request.sid in jogadores_online:
         from modules import companions
+        from modules.map_movement import authorize_move
         import time
+        data = data if isinstance(data, dict) else {}
         _ensure_pet_distance_worker()
         online = jogadores_online[request.sid]
         now = time.monotonic()
+        authorized_x, authorized_y, corrected = authorize_move(
+            online,
+            data.get('x'),
+            data.get('y'),
+            now=now,
+        )
         with _pet_distance_lock:
-            sample, distance = companions.movement_distance(online.get('_pet_sample'), online.get('regiao'), data.get('x'), data.get('y'), now)
+            sample, distance = companions.movement_distance(
+                online.get('_pet_sample'),
+                online.get('regiao'),
+                authorized_x,
+                authorized_y,
+                now,
+            )
             online['_pet_sample'] = sample
             online['_pet_distance'] = online.get('_pet_distance', 0) + distance
-        jogadores_online[request.sid].update({'x': data.get('x'), 'y': data.get('y')})
-        emit('jogadorMoveu', {'id': request.sid, 'x': data.get('x'), 'y': data.get('y')}, broadcast=True, include_self=False)
+        online.update({'x': authorized_x, 'y': authorized_y})
+        emit('movimentoConfirmado', {
+            'x': authorized_x,
+            'y': authorized_y,
+            'sequence': data.get('sequence'),
+            'corrigido': corrected,
+        }, to=request.sid)
+        emit('jogadorMoveu', {
+            'id': request.sid,
+            'x': authorized_x,
+            'y': authorized_y,
+        }, broadcast=True, include_self=False)
 
 @socketio.on('atualizarVisual')
 def handle_atualizar_visual(dados):
@@ -2697,6 +2780,7 @@ def handle_atualizar_visual(dados):
         
 @socketio.on('disconnect')
 def handle_disconnect():
+    app_socket_identities.pop(request.sid, None)
     socket_invites.discard_socket(request.sid)
     _retirar_fila_coliseu(request.sid)
     _encerrar_duelo_coliseu_ao_desconectar(request.sid)
