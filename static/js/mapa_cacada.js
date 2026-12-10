@@ -53,6 +53,12 @@ class MotorCacada {
         // Segurança contra travamento no caminho.
         this.autoCacadaUltimoReenvioMovimento = 0;
         this.autoCacadaIgnorarSpawnIds = {};
+        // Caminho com desvio de obstáculos (grade montada sob demanda).
+        this.autoCacadaGrade = null;
+        this.autoCacadaCaminho = null;
+        this.autoCacadaCaminhoEscolhido = null;
+        this.autoCacadaPontoAtual = null;
+        this.autoCacadaUltimoRecalculo = 0;
         this.alvoManualPendente = null;
         this.caravanaQuestSprite = null;
         this.caravanaQuestMovimiento = null;
@@ -707,6 +713,8 @@ class MotorCacada {
     }
 
     pararAutoCacada(motivo = "cancelado", pararMovimento = true) {
+        this.autoCacadaCaminho = null;
+        this.autoCacadaPontoAtual = null;
         this.autoCacadaAtiva = false;
         this.autoCacadaAlvo = null;
         this.autoCacadaSpawnId = null;
@@ -797,6 +805,8 @@ class MotorCacada {
 
     pausarAutoCacadaPorCombate() {
         if (!this.autoCacadaAtiva) return;
+        this.autoCacadaCaminho = null;
+        this.autoCacadaPontoAtual = null;
 
         this.autoCacadaPausadaPorCombate = true;
         this.autoCacadaAlvo = null;
@@ -919,6 +929,21 @@ class MotorCacada {
             return null;
         }
 
+        this.autoCacadaCaminhoEscolhido = null;
+        const escolha = this.autoCacadaEscolherAlvoAlcancavel(mobsValidos);
+        if (escolha !== undefined) {
+            if (!escolha) {
+                console.log("🔎 [AUTO CAÇADA] Nenhum mob alcançável a pé neste mapa.");
+                return null;
+            }
+            this.autoCacadaCaminhoEscolhido = escolha.caminho;
+            console.log("🎯 [AUTO CAÇADA] Mob alcançável escolhido:", {
+                spawn_id: escolha.mob.spawn_id,
+                pontos_no_caminho: escolha.caminho.length
+            });
+            return escolha.mob;
+        }
+
         let mobMaisProximo = null;
         let menorDistancia = Infinity;
 
@@ -945,6 +970,345 @@ class MotorCacada {
         }
 
         return mobMaisProximo;
+    }
+
+    // ==========================================
+    // 🧭 AUTO CAÇADA — CAMINHO QUE DESVIA DE OBSTÁCULOS
+    // ==========================================
+    // A grade usa as mesmas colisões que seguram o herói (corpos e camadas
+    // ligados a ele por collider) e evita as zonas de troca de mapa.
+    // É montada uma vez e reaproveitada por alguns segundos; nada disso
+    // roda por quadro, só ao escolher um alvo ou recalcular o caminho.
+    autoCacadaObterGrade() {
+        const cena = this.scene;
+        const player = cena && cena.player;
+        if (!player || !player.body || !cena.physics || !cena.physics.world) return null;
+
+        const atual = this.autoCacadaGrade;
+        if (atual && atual.cena === cena && Date.now() - atual.criadaEm < 30000) {
+            return atual;
+        }
+
+        try {
+            this.autoCacadaGrade = this.autoCacadaMontarGrade();
+        } catch (erro) {
+            console.warn("⚠️ [AUTO CAÇADA] Grade de caminho indisponível:", erro);
+            this.autoCacadaGrade = null;
+        }
+
+        return this.autoCacadaGrade;
+    }
+
+    autoCacadaMontarGrade() {
+        const cena = this.scene;
+        const player = cena.player;
+        const corpo = player.body;
+        const mundo = cena.physics.world;
+        const CEL = 16;
+
+        const largura = Math.ceil(
+            (cena.tilemap && cena.tilemap.widthInPixels) || (mundo.bounds && mundo.bounds.width) || 0
+        );
+        const altura = Math.ceil(
+            (cena.tilemap && cena.tilemap.heightInPixels) || (mundo.bounds && mundo.bounds.height) || 0
+        );
+        if (!(largura > 0 && altura > 0)) return null;
+
+        const cols = Math.ceil(largura / CEL);
+        const rows = Math.ceil(altura / CEL);
+        const bloq = new Uint8Array(cols * rows);
+
+        // A grade trabalha no centro do corpo (pés); o sprite fica deslocado.
+        const offX = corpo.center.x - player.x;
+        const offY = corpo.center.y - player.y;
+        const meiaL = corpo.width / 2 + 2;
+        const meiaA = corpo.height / 2 + 2;
+
+        const marcar = (x, y, w, h, folgaX, folgaY) => {
+            if (!(w > 0 && h > 0)) return;
+            const x0 = x - folgaX;
+            const x1 = x + w + folgaX;
+            const y0 = y - folgaY;
+            const y1 = y + h + folgaY;
+            const c0 = Math.max(0, Math.floor(x0 / CEL));
+            const c1 = Math.min(cols - 1, Math.floor(x1 / CEL));
+            const r0 = Math.max(0, Math.floor(y0 / CEL));
+            const r1 = Math.min(rows - 1, Math.floor(y1 / CEL));
+            for (let r = r0; r <= r1; r++) {
+                const cy = r * CEL + CEL / 2;
+                if (cy <= y0 || cy >= y1) continue;
+                for (let c = c0; c <= c1; c++) {
+                    const cx = c * CEL + CEL / 2;
+                    if (cx > x0 && cx < x1) bloq[r * cols + c] = 1;
+                }
+            }
+        };
+
+        const vistos = new Set();
+        const corpoEstatico = Phaser.Physics.Arcade.STATIC_BODY;
+        const tratarCorpo = (b) => {
+            if (!b || b === corpo || vistos.has(b) || b.enable === false) return;
+            vistos.add(b);
+            // Só obstáculos fixos: corpos estáticos ou imóveis.
+            if (!(b.physicsType === corpoEstatico || b.immovable || b.moves === false)) return;
+            marcar(b.x, b.y, b.width, b.height, meiaL, meiaA);
+        };
+
+        const tratarCamada = (camada) => {
+            const dados = camada.layer && camada.layer.data;
+            if (!Array.isArray(dados)) return;
+            dados.forEach(linha => (linha || []).forEach(tile => {
+                if (!tile || tile.index === -1 || !tile.collides) return;
+                const esquerda = tile.getLeft();
+                const topo = tile.getTop();
+                marcar(esquerda, topo, tile.getRight() - esquerda, tile.getBottom() - topo, meiaL, meiaA);
+            }));
+        };
+
+        const tratar = (obj) => {
+            if (!obj) return;
+            if (Array.isArray(obj)) {
+                obj.forEach(tratar);
+                return;
+            }
+            if (obj.isTilemap || (obj.layer && typeof obj.getTileAt === "function")) {
+                tratarCamada(obj);
+                return;
+            }
+            if (typeof obj.getChildren === "function") {
+                obj.getChildren().forEach(tratar);
+                return;
+            }
+            if (obj.body) {
+                tratarCorpo(obj.body);
+                return;
+            }
+            if (obj.gameObject !== undefined && typeof obj.width === "number") {
+                tratarCorpo(obj);
+            }
+        };
+
+        const colisores =
+            mundo.colliders && typeof mundo.colliders.getActive === "function"
+                ? mundo.colliders.getActive()
+                : [];
+
+        colisores.forEach(colisor => {
+            if (!colisor || colisor.overlapOnly) return;
+            if (colisor.object1 === player) tratar(colisor.object2);
+            else if (colisor.object2 === player) tratar(colisor.object1);
+        });
+
+        // Bordas do mapa.
+        for (let r = 0; r < rows; r++) {
+            const cy = r * CEL + CEL / 2;
+            for (let c = 0; c < cols; c++) {
+                const cx = c * CEL + CEL / 2;
+                if (cx - meiaL < 0 || cy - meiaA < 0 || cx + meiaL > largura || cy + meiaA > altura) {
+                    bloq[r * cols + c] = 1;
+                }
+            }
+        }
+
+        // Zonas de troca de mapa: a troca olha a posição do sprite.
+        const transicoes =
+            cena.tilemap && typeof cena.tilemap.getObjectLayer === "function"
+                ? cena.tilemap.getObjectLayer("Transicoes")
+                : null;
+        ((transicoes && transicoes.objects) || []).forEach(obj => {
+            marcar(
+                Number(obj.x || 0) + offX,
+                Number(obj.y || 0) + offY,
+                Number(obj.width || 0),
+                Number(obj.height || 0),
+                12,
+                12
+            );
+        });
+
+        return { cena, criadaEm: Date.now(), CEL, cols, rows, bloq, offX, offY };
+    }
+
+    autoCacadaCelulaLivreProxima(grade, x, y) {
+        const c0 = Math.floor(x / grade.CEL);
+        const r0 = Math.floor(y / grade.CEL);
+
+        for (let raio = 0; raio <= 4; raio++) {
+            let melhor = -1;
+            let melhorDistancia = Infinity;
+            for (let r = r0 - raio; r <= r0 + raio; r++) {
+                for (let c = c0 - raio; c <= c0 + raio; c++) {
+                    if (Math.max(Math.abs(r - r0), Math.abs(c - c0)) !== raio) continue;
+                    if (r < 0 || c < 0 || r >= grade.rows || c >= grade.cols) continue;
+                    const i = r * grade.cols + c;
+                    if (grade.bloq[i]) continue;
+                    const d = (c - c0) ** 2 + (r - r0) ** 2;
+                    if (d < melhorDistancia) {
+                        melhorDistancia = d;
+                        melhor = i;
+                    }
+                }
+            }
+            if (melhor >= 0) return melhor;
+        }
+
+        return -1;
+    }
+
+    autoCacadaExplorar(grade, inicio) {
+        const { cols, rows, bloq } = grade;
+        const total = cols * rows;
+        const dist = new Int32Array(total).fill(-1);
+        const anterior = new Int32Array(total).fill(-1);
+        const fila = new Int32Array(total);
+        const passos = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+        let ini = 0;
+        let fim = 0;
+
+        dist[inicio] = 0;
+        fila[fim++] = inicio;
+
+        while (ini < fim) {
+            const i = fila[ini++];
+            const c = i % cols;
+            const r = (i - c) / cols;
+            for (const [dc, dr] of passos) {
+                const nc = c + dc;
+                const nr = r + dr;
+                if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+                const n = nr * cols + nc;
+                if (bloq[n] || dist[n] !== -1) continue;
+                // Diagonal só com os dois lados livres: não corta quinas.
+                if (dc && dr && (bloq[r * cols + nc] || bloq[nr * cols + c])) continue;
+                dist[n] = dist[i] + 1;
+                anterior[n] = i;
+                fila[fim++] = n;
+            }
+        }
+
+        return { dist, anterior };
+    }
+
+    autoCacadaLinhaLivre(grade, ax, ay, bx, by) {
+        const passo = grade.CEL / 4;
+        const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / passo));
+        for (let k = 0; k <= n; k++) {
+            const x = ax + (bx - ax) * k / n;
+            const y = ay + (by - ay) * k / n;
+            const c = Math.floor(x / grade.CEL);
+            const r = Math.floor(y / grade.CEL);
+            if (c < 0 || r < 0 || c >= grade.cols || r >= grade.rows) return false;
+            if (grade.bloq[r * grade.cols + c]) return false;
+        }
+        return true;
+    }
+
+    autoCacadaMontarCaminho(grade, anterior, inicio, destino) {
+        const { CEL, cols, offX, offY } = grade;
+        const celulas = [];
+        let i = destino;
+        while (i !== -1 && i !== inicio) {
+            celulas.push(i);
+            i = anterior[i];
+        }
+        celulas.push(inicio);
+        celulas.reverse();
+
+        const pontos = celulas.map(celula => ({
+            x: (celula % cols) * CEL + CEL / 2,
+            y: Math.floor(celula / cols) * CEL + CEL / 2
+        }));
+
+        // Junta trechos retos: segue até onde a linha continua livre.
+        const caminho = [];
+        let atual = 0;
+        while (atual < pontos.length - 1) {
+            let proximo = atual + 1;
+            while (
+                proximo + 1 < pontos.length &&
+                this.autoCacadaLinhaLivre(
+                    grade,
+                    pontos[atual].x,
+                    pontos[atual].y,
+                    pontos[proximo + 1].x,
+                    pontos[proximo + 1].y
+                )
+            ) {
+                proximo++;
+            }
+            caminho.push(pontos[proximo]);
+            atual = proximo;
+        }
+
+        return caminho.map(ponto => ({ x: ponto.x - offX, y: ponto.y - offY }));
+    }
+
+    // Devolve { mob, caminho } do monstro alcançável mais perto pelo chão,
+    // null se nenhum é alcançável, ou undefined se a grade não existe
+    // (aí a escolha antiga, em linha reta, continua valendo).
+    autoCacadaEscolherAlvoAlcancavel(mobs) {
+        const grade = this.autoCacadaObterGrade();
+        const player = this.scene && this.scene.player;
+        if (!grade || !player) return undefined;
+
+        const { CEL, cols, rows, offX, offY } = grade;
+        const inicio = this.autoCacadaCelulaLivreProxima(grade, player.x + offX, player.y + offY);
+        if (inicio < 0) return undefined;
+
+        const { dist, anterior } = this.autoCacadaExplorar(grade, inicio);
+        const alcance = Math.max(24, this.autoCacadaDistanciaAtaque - 20);
+        let melhor = null;
+
+        mobs.forEach(mob => {
+            const alvoX = mob.x + offX;
+            const alvoY = mob.y + offY;
+            const c0 = Math.max(0, Math.floor((alvoX - alcance) / CEL));
+            const c1 = Math.min(cols - 1, Math.floor((alvoX + alcance) / CEL));
+            const r0 = Math.max(0, Math.floor((alvoY - alcance) / CEL));
+            const r1 = Math.min(rows - 1, Math.floor((alvoY + alcance) / CEL));
+            for (let r = r0; r <= r1; r++) {
+                for (let c = c0; c <= c1; c++) {
+                    const i = r * cols + c;
+                    const d = dist[i];
+                    if (d < 0) continue;
+                    const cx = c * CEL + CEL / 2;
+                    const cy = r * CEL + CEL / 2;
+                    if (Math.hypot(cx - alvoX, cy - alvoY) > alcance) continue;
+                    if (!melhor || d < melhor.passos) {
+                        melhor = { mob, celula: i, passos: d };
+                    }
+                }
+            }
+        });
+
+        if (!melhor) return null;
+
+        return {
+            mob: melhor.mob,
+            caminho: this.autoCacadaMontarCaminho(grade, anterior, inicio, melhor.celula)
+        };
+    }
+
+    autoCacadaIrPara(x, y) {
+        const player = this.scene.player;
+        this.scene.target.set(x, y);
+        this.scene.isMoving = true;
+        this.scene.physics.moveToObject(player, this.scene.target, 150);
+        this.autoCacadaUltimoReenvioMovimento = Date.now();
+    }
+
+    // Próximo ponto do caminho; descarta os pontos já alcançados.
+    autoCacadaPontoDoCaminho() {
+        const player = this.scene.player;
+        const caminho = this.autoCacadaCaminho;
+        while (caminho && caminho.length) {
+            const ponto = caminho[0];
+            if (Phaser.Math.Distance.Between(player.x, player.y, ponto.x, ponto.y) > 12) {
+                return ponto;
+            }
+            caminho.shift();
+        }
+        return null;
     }
 
     iniciarAutoCacada() {
@@ -1017,9 +1381,12 @@ class MotorCacada {
         this.autoCacadaTempoParado = 0;
         this.autoCacadaUltimoReenvioMovimento = Date.now();
 
-        this.scene.target.set(mob.x, mob.y);
-        this.scene.isMoving = true;
-        this.scene.physics.moveToObject(player, this.scene.target, 150);
+        this.autoCacadaCaminho = (this.autoCacadaCaminhoEscolhido || []).slice();
+        this.autoCacadaCaminhoEscolhido = null;
+        this.autoCacadaUltimoRecalculo = Date.now();
+        const primeiroPonto = this.autoCacadaPontoDoCaminho() || mob;
+        this.autoCacadaPontoAtual = primeiroPonto;
+        this.autoCacadaIrPara(primeiroPonto.x, primeiroPonto.y);
 
         this.atualizarBotaoAutoCacada();
 
@@ -1083,7 +1450,27 @@ class MotorCacada {
         if (distancia > this.autoCacadaDistanciaAtaque) {
             const agora = Date.now();
 
-            // Se o Phaser parou o personagem antes de chegar no mob,
+            // Caminho acabou e o mob ainda está longe (ele se mexeu): recalcula.
+            if (
+                this.autoCacadaCaminho &&
+                !this.autoCacadaPontoDoCaminho() &&
+                agora - Number(this.autoCacadaUltimoRecalculo || 0) > 1500
+            ) {
+                this.autoCacadaUltimoRecalculo = agora;
+                const recalculo = this.autoCacadaEscolherAlvoAlcancavel([alvo]);
+                if (recalculo) {
+                    this.autoCacadaCaminho = recalculo.caminho.slice();
+                }
+            }
+
+            // Segue o próximo ponto do caminho; sem caminho, vai direto ao mob.
+            const ponto = this.autoCacadaPontoDoCaminho() || alvo;
+            if (ponto !== this.autoCacadaPontoAtual) {
+                this.autoCacadaPontoAtual = ponto;
+                this.autoCacadaIrPara(ponto.x, ponto.y);
+            }
+
+            // Se o Phaser parou o personagem antes de chegar no ponto,
             // reenviamos o movimento de tempos em tempos.
             const vx = player.body && player.body.velocity ? player.body.velocity.x : 0;
             const vy = player.body && player.body.velocity ? player.body.velocity.y : 0;
@@ -1096,10 +1483,7 @@ class MotorCacada {
                 paradoSemChegar &&
                 agora - Number(this.autoCacadaUltimoReenvioMovimento || 0) > 800
             ) {
-                this.scene.target.set(alvo.x, alvo.y);
-                this.scene.isMoving = true;
-                this.scene.physics.moveToObject(player, this.scene.target, 150);
-                this.autoCacadaUltimoReenvioMovimento = agora;
+                this.autoCacadaIrPara(ponto.x, ponto.y);
 
                 console.log("🔁 [AUTO CAÇADA] Reenviando movimento até o alvo:", alvo.spawn_id);
             }
@@ -1115,10 +1499,7 @@ class MotorCacada {
                     ultima.y
                 );
 
-                const distanciaAnterior = Number(ultima.distancia || distancia);
-                const aproximou = distancia < distanciaAnterior - 6;
-
-                if (deslocamento < 8 && !aproximou) {
+                if (deslocamento < 8) {
                     this.autoCacadaTempoParado += agora - Number(ultima.tempo || agora);
                 } else {
                     this.autoCacadaTempoParado = 0;
@@ -1145,6 +1526,10 @@ class MotorCacada {
                 this.autoCacadaUltimaPosicao = null;
                 this.autoCacadaTempoParado = 0;
                 this.autoCacadaUltimoReenvioMovimento = 0;
+                this.autoCacadaCaminho = null;
+                this.autoCacadaPontoAtual = null;
+                // A colisão pode ter mudado (objeto ligado/desligado): refaz a grade.
+                this.autoCacadaGrade = null;
 
                 this.iniciarAutoCacada();
                 return;
