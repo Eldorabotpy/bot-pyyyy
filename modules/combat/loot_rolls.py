@@ -5,6 +5,7 @@ import random
 
 def roll_loot(loot_table, luck_bonus=0, player_data=None):
     from modules.skill_tome_rewards import CLASS_SKILL_TOME_MARKER, resolve_class_skill_tome
+    from modules.evolution_drops import resolver_marcador
 
     items = []
     groups = {}
@@ -20,6 +21,7 @@ def roll_loot(loot_table, luck_bonus=0, player_data=None):
             item_id = entry["item_id"]
             if item_id == CLASS_SKILL_TOME_MARKER:
                 item_id = resolve_class_skill_tome(player_data, f"dungeon:{random.random()}")
+            item_id = resolver_marcador(item_id, player_data, entry.get("pool") or ())
             if item_id:
                 items.append(item_id)
 
@@ -37,6 +39,8 @@ def roll_loot(loot_table, luck_bonus=0, player_data=None):
                 item_id = entry["item_id"]
                 if item_id == CLASS_SKILL_TOME_MARKER:
                     item_id = resolve_class_skill_tome(player_data, f"dungeon:{random.random()}")
+                # Essência, material e tomo da classe de quem recebe.
+                item_id = resolver_marcador(item_id, player_data, entry.get("pool") or ())
                 if item_id:
                     items.append(item_id)
                 break

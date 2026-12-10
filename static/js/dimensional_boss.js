@@ -2827,7 +2827,17 @@
         }
 
         if (status === "vitoria" || status === "derrota") {
-            box.innerHTML = `
+            // Prêmio do próprio herói (tomo e essências da classe), entregue pelo servidor.
+            const meusPremios = (evento?.premios || {})[String(getMeuCharId() || "")] || [];
+            const premiosHtml = meusPremios.length ? `
+                <div style="grid-column:1/-1;text-align:center;color:#facc15;font-weight:800;
+                    border:1px solid rgba(250,204,21,.45);border-radius:10px;padding:8px;background:rgba(15,23,42,.82);">
+                    🎁 Seu prêmio<br>
+                    <span style="font-size:12px;color:#e2e8f0;font-weight:600;">
+                        ${meusPremios.map(p => dimensionalEscapeHtml(p?.nome || p?.item_id || "")).join(" · ")}
+                    </span>
+                </div>` : "";
+            box.innerHTML = premiosHtml + `
                 <button onclick="window.fecharTelaBossDimensional()" class="dimensional-btn" style="
                     grid-column:1/-1;
                     border-color:${status === "vitoria" ? "#22c55e" : "#ef4444"};

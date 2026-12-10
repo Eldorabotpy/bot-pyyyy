@@ -310,6 +310,64 @@ def _aplicar_desgaste_evento_dimensional(evento: Dict[str, Any], player_ids=None
 
     clear_all_player_cache()
 
+# Prêmio do fim da luta, só para quem agiu ao menos uma vez e ainda está na Fenda.
+PREMIO_FENDA_VITORIA = {"tomos": 1, "essencias": 3}
+PREMIO_FENDA_DERROTA = {"tomos": 0, "essencias": 1}
+
+
+def _entregar_premios_fenda(evento: Dict[str, Any]) -> None:
+    """Entrega uma única vez o tomo e as essências da classe de cada herói."""
+    from modules.evolution_drops import resolver_essencia_da_classe, resolver_tomo_proprio
+    from modules.game_data.items import get_display_name
+    from modules.player.core import clear_all_player_cache
+    from modules.player.inventory import try_add_item_to_inventory
+
+    resultado = evento.get("status")
+    if resultado not in ("vitoria", "derrota") or evento.get("premios_entregues"):
+        return
+    evento["premios_entregues"] = True
+    premio = PREMIO_FENDA_VITORIA if resultado == "vitoria" else PREMIO_FENDA_DERROTA
+    agiram = set(str(i) for i in (evento.get("agiram") or []))
+    entregues = evento.setdefault("premios", {})
+
+    for player_id, jogador in list((evento.get("jogadores") or {}).items()):
+        player_id = str(player_id)
+        if player_id not in agiram:
+            continue
+        try:
+            player_db = _buscar_player(player_id)
+            if not player_db:
+                continue
+            itens = []
+            for _ in range(int(premio["tomos"])):
+                tomo = resolver_tomo_proprio(player_db)
+                if tomo:
+                    itens.append(tomo)
+            for _ in range(int(premio["essencias"])):
+                essencia = resolver_essencia_da_classe(player_db)
+                if essencia:
+                    itens.append(essencia)
+            recebidos = [item for item in itens if try_add_item_to_inventory(player_db, item, 1)]
+            if not recebidos:
+                continue
+            users_collection.update_one(
+                {"_id": player_db["_id"]},
+                {"$set": {"inventory": player_db.get("inventory", {})}},
+            )
+            entregues[player_id] = [{"item_id": item, "nome": get_display_name(item)} for item in recebidos]
+            contagem: Dict[str, int] = {}
+            for item in recebidos:
+                contagem[item] = contagem.get(item, 0) + 1
+            texto = ", ".join(
+                f"{qtd}x {get_display_name(item)}" if qtd > 1 else get_display_name(item)
+                for item, qtd in contagem.items()
+            )
+            _log_evento_dimensional(evento, f"🎁 {jogador.get('nome', 'Herói')} recebeu: {texto}.", "premio")
+        except Exception as exc:
+            print(f"🌌 [DIMENSIONAL] Falha ao entregar prêmio de {player_id}: {exc}")
+    clear_all_player_cache()
+
+
 def _resolver_user_id_no_evento(evento: Dict[str, Any], user_id: str) -> str:
     """
     Garante que, se vier telegram_id ou outro id, a gente tente resolver
@@ -449,6 +507,7 @@ def _manter_evento_dimensional(evento: Optional[Dict[str, Any]]) -> Optional[Dic
             if not evento.get("encerrado_em"):
                 evento["encerrado_em"] = agora
                 _aplicar_desgaste_evento_dimensional(evento)
+                _entregar_premios_fenda(evento)
                 alterou = True
             elif agora - float(evento.get("encerrado_em") or agora) >= RESULTADO_VISIVEL_SEGUNDOS:
                 _fechar_evento_terminado(evento)
@@ -1104,6 +1163,7 @@ def _sair_do_evento_sem_trava(user_id: str) -> Dict[str, Any]:
         _avancar_rodada_se_pronta(evento)
         if evento.get("status") in ("vitoria", "derrota"):
             _aplicar_desgaste_evento_dimensional(evento)
+            _entregar_premios_fenda(evento)
             evento.setdefault("encerrado_em", _agora())
         _persistir_evento_dimensional(evento)
         _avisar_fenda(
@@ -1225,9 +1285,13 @@ def _executar_acao_sem_trava(user_id: str, alvo_id: str, tipo: str = "ataque_bas
         jogador = (evento.get("jogadores") or {}).get(user_id)
         if jogador:
             jogador["rodadas_perdidas"] = 0
+        agiram = evento.setdefault("agiram", [])
+        if user_id not in agiram:
+            agiram.append(user_id)
 
     if evento.get("status") in ("vitoria", "derrota") or evento.get("finalizado"):
         _aplicar_desgaste_evento_dimensional(evento)
+        _entregar_premios_fenda(evento)
         evento.setdefault("encerrado_em", _agora())
     _persistir_evento_dimensional(evento)
 

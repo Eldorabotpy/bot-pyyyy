@@ -1,6 +1,11 @@
 """Loot das Catacumbas: chances percentuais por abate, não por participante."""
 
 from .items_evolution import EVOLUTION_ITEMS_DATA
+from modules.evolution_drops import (
+    CLASS_EVOLUTION_ESSENCE_MARKER,
+    CLASS_EVOLUTION_MATERIAL_MARKER,
+    OWN_SKILL_TOME_MARKER,
+)
 from .runes_data import RUNES_DB
 
 
@@ -18,7 +23,23 @@ def catacumbas_loot(*, elite=False, boss=False):
         item_id for item_id, item in EVOLUTION_ITEMS_DATA.items()
         if item_id.startswith("emblema_") or item.get("type") == "material_especial"
     ]
-    loot = _pool("evolucao", evolution, 100 if boss else 20 if elite else 12)
+    # Um sorteio de material: 60% da classe de quem matou, 40% de qualquer classe.
+    loot = [{
+        "item_id": CLASS_EVOLUTION_MATERIAL_MARKER,
+        "drop_chance": 100 if boss else 20 if elite else 12,
+        "loot_group": "evolucao",
+        "pool": sorted(evolution),
+    }]
+    # Essência da classe de quem matou (o chefe dá duas).
+    loot.append({
+        "item_id": CLASS_EVOLUTION_ESSENCE_MARKER,
+        "drop_chance": 100 if boss else 20 if elite else 10,
+        "loot_group": "essencia",
+    })
+    if boss:
+        loot.append({"item_id": CLASS_EVOLUTION_ESSENCE_MARKER, "drop_chance": 100, "loot_group": "essencia_2"})
+        # Tomo de uma habilidade já aprendida que ainda pode ser aprimorada.
+        loot.append({"item_id": OWN_SKILL_TOME_MARKER, "drop_chance": 25, "loot_group": "tomo"})
     loot.append({
         "item_id": "fragmento_runa_ancestral",
         "drop_chance": 100 if boss else 10 if elite else 5,
