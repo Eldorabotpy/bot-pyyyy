@@ -2013,6 +2013,8 @@
         // RESULTADO
         // ==========================================
 
+        const tipoIcone = modo === "grupo" ? "👥" : (coletiva ? "🏰" : "⚔️");
+
         return `
             <div
                 class="
@@ -2025,6 +2027,11 @@
                     ${
                         pronta
                             ? "pronta-entrega"
+                            : ""
+                    }
+                    ${
+                        difInfo
+                            ? difInfo.cls + "-card"
                             : ""
                     }
                 "
@@ -2051,6 +2058,8 @@
                         </div>
 
                     </div>
+
+                    <div class="guild-card-tipo-icone" aria-hidden="true">${tipoIcone}</div>
 
                 </div>
 
@@ -2337,13 +2346,15 @@
         }
 
         return partes
-            .map(
-                texto => `
-                    <span class="guild-recompensa">
-                        ${texto}
-                    </span>
-                `
-            )
+            .map(texto => {
+                const s = String(texto);
+                const rc =
+                    (s.includes('💰') || s.includes('🏦')) ? 'guild-recomp-ouro' :
+                    (s.includes('⭐') || s.includes('🛡️')) ? 'guild-recomp-xp' :
+                    (s.includes('🏅') || s.includes('🏰')) ? 'guild-recomp-pontos' :
+                    s.includes('📦') ? 'guild-recomp-item' : '';
+                return `<span class="guild-recompensa ${rc}">${texto}</span>`;
+            })
             .join("");
     }
 

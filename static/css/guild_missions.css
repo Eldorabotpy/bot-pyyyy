@@ -573,9 +573,12 @@
 
     border:
         1px solid #3c4a60;
+    border-left: 3px solid #3c4a60;
 
     border-radius:
         12px;
+
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
 
     background:
         linear-gradient(
@@ -597,13 +600,26 @@
 
 
 .guild-card.pronta-entrega {
-    border-color:
-        #eab308;
-
-    box-shadow:
-        0 0 12px
-        rgba(234, 179, 8, 0.15);
+    border-color: #eab308;
+    border-left-color: #eab308;
+    box-shadow: 0 0 14px rgba(234, 179, 8, 0.25);
+    animation: guild-pronta-pulse 2s ease-in-out infinite;
 }
+
+.guild-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+}
+
+@keyframes guild-pronta-pulse {
+    0%, 100% { box-shadow: 0 0 10px rgba(234,179,8,0.2); }
+    50%       { box-shadow: 0 0 22px rgba(234,179,8,0.45); }
+}
+
+.guild-dif-facil-card   { border-left-color: #22c55e !important; }
+.guild-dif-medio-card   { border-left-color: #f97316 !important; }
+.guild-dif-dificil-card { border-left-color: #ef4444 !important; }
+.guild-card.tipo-cla    { border-left-color: #7c3aed !important; }
 
 
 /* ============================================================
@@ -656,6 +672,17 @@
 
     font-size:
         10px;
+}
+
+/* Mission type icon */
+.guild-card-tipo-icone {
+    font-size: 28px;
+    opacity: 0.18;
+    line-height: 1;
+    flex-shrink: 0;
+    align-self: center;
+    user-select: none;
+    pointer-events: none;
 }
 
 
@@ -897,24 +924,18 @@
 
 
 .guild-progresso-preenchimento {
-    height:
-        100%;
+    height: 100%;
+    width: 0%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #a16207, #facc15, #fde68a, #facc15, #a16207);
+    background-size: 200% 100%;
+    transition: width 0.4s ease;
+    animation: guild-shimmer 2.5s linear infinite;
+}
 
-    width:
-        0%;
-
-    border-radius:
-        inherit;
-
-    background:
-        linear-gradient(
-            90deg,
-            #a16207,
-            #facc15
-        );
-
-    transition:
-        width 0.25s ease;
+@keyframes guild-shimmer {
+    0%   { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
 }
 
 
@@ -955,15 +976,15 @@
 
 
 .guild-recompensas-lista {
-    display:
-        flex;
-
-    flex-wrap:
-        wrap;
-
-    gap:
-        4px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
 }
+
+.guild-recomp-ouro   { background: rgba(161,98,7,0.35)   !important; color: #fde68a !important; border: 1px solid rgba(234,179,8,0.4); }
+.guild-recomp-xp     { background: rgba(37,99,235,0.3)   !important; color: #bfdbfe !important; border: 1px solid rgba(96,165,250,0.4); }
+.guild-recomp-pontos { background: rgba(109,40,217,0.3)  !important; color: #ddd6fe !important; border: 1px solid rgba(167,139,250,0.4); }
+.guild-recomp-item   { background: rgba(21,128,61,0.3)   !important; color: #bbf7d0 !important; border: 1px solid rgba(74,222,128,0.4); }
 
 
 .guild-recompensa {
