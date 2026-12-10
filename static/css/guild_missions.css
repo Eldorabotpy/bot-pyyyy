@@ -714,6 +714,48 @@
 }
 
 
+
+/* ============================================================
+   DIFICULDADE
+   ============================================================ */
+
+.guild-dif-facil {
+    background: rgba(34, 197, 94, 0.18);
+    border-color: #22c55e;
+    color: #4ade80;
+}
+
+.guild-dif-medio {
+    background: rgba(251, 146, 60, 0.18);
+    border-color: #f97316;
+    color: #fb923c;
+}
+
+.guild-dif-dificil {
+    background: rgba(239, 68, 68, 0.18);
+    border-color: #ef4444;
+    color: #f87171;
+}
+
+/* ============================================================
+   COUNTDOWN
+   ============================================================ */
+
+.guild-countdown {
+    font-size: 0.75rem;
+    color: #94a3b8;
+    padding: 4px 8px;
+    background: rgba(0,0,0,0.25);
+    border-radius: 6px;
+    border-left: 2px solid #64748b;
+    margin-bottom: 8px;
+}
+
+.guild-countdown-vencida {
+    color: #f87171;
+    border-left-color: #ef4444;
+}
+
 .guild-tag-cla {
     color:
         #ddd6fe;
@@ -1462,3 +1504,56 @@
 #guild-missions-container .guild-recompensas-titulo { font-size:10px; margin-bottom:4px; }
 #guild-missions-container .guild-card-acoes { margin-top:8px; }
 #guild-missions-container .guild-btn { min-height:32px; padding:7px 12px; font:600 11px 'Segoe UI',Arial,sans-serif; }
+
+/* ============================================================
+   BADGE DE NOTIFICAÇÃO FLUTUANTE
+   ============================================================ */
+
+#guild-notif-badge {
+    position: fixed;
+    bottom: 90px;
+    right: 14px;
+    z-index: 99999;
+
+    display: none;
+    align-items: center;
+    gap: 6px;
+
+    background: linear-gradient(135deg, #1a1a2e, #16213e);
+    border: 1px solid #d6a72a;
+    border-radius: 20px;
+    padding: 7px 14px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.6), 0 0 8px rgba(214,167,42,0.3);
+
+    cursor: pointer;
+    pointer-events: auto;
+    transition: transform 0.15s, box-shadow 0.15s;
+    animation: guild-badge-pulse 2.5s ease-in-out infinite;
+}
+
+#guild-notif-badge.guild-notif-visivel {
+    display: flex;
+}
+
+#guild-notif-badge:hover {
+    transform: scale(1.06);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.7), 0 0 12px rgba(214,167,42,0.5);
+}
+
+#guild-notif-badge:active {
+    transform: scale(0.97);
+}
+
+#guild-notif-texto {
+    font-family: 'Cinzel', serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #facc15;
+    white-space: nowrap;
+}
+
+@keyframes guild-badge-pulse {
+    0%, 100% { box-shadow: 0 4px 16px rgba(0,0,0,0.6), 0 0 6px rgba(214,167,42,0.2); }
+    50%       { box-shadow: 0 4px 20px rgba(0,0,0,0.6), 0 0 14px rgba(214,167,42,0.55); }
+}
+

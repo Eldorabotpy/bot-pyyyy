@@ -171,6 +171,7 @@
     // ========================================================
 
     window.abrirGuildaMissoes = async function() {
+        _atualizarBadgeGuilda(0);
 
         estadoGuilda.modo = "atendente";
 
@@ -600,11 +601,42 @@
     window.recarregarGuildaMissoes = carregarGuildaMissoes;
     window.recarregarLojaGuilda = carregarLojaGuilda;
     window.atualizarPainelGuilda = () => { if (!operacaoGuilda) return carregarGuildaMissoes(); };
+    // ========================================================
+    // 🔴 BADGE DE NOTIFICAÇÃO — missões prontas para entregar
+    // ========================================================
+    function _injetarBadgeGuilda() {
+        if (document.getElementById("guild-notif-badge")) return;
+        const el = document.createElement("div");
+        el.id = "guild-notif-badge";
+        el.setAttribute("role", "button");
+        el.onclick = () => { if (typeof window.abrirGuildaMissoes === "function") window.abrirGuildaMissoes(); };
+        const sp = document.createElement("span");
+        sp.id = "guild-notif-texto";
+        sp.textContent = "🏰 1 missão pronta";
+        el.appendChild(sp);
+        document.body.appendChild(el);
+    }
+
+    function _atualizarBadgeGuilda(prontas) {
+        _injetarBadgeGuilda();
+        const badge = document.getElementById("guild-notif-badge");
+        const texto = document.getElementById("guild-notif-texto");
+        if (!badge) return;
+        if (prontas > 0) {
+            if (texto) texto.textContent = prontas === 1 ? "🏰 1 missão pronta" : `🏰 ${prontas} missões prontas`;
+            badge.classList.add("guild-notif-visivel");
+        } else {
+            badge.classList.remove("guild-notif-visivel");
+        }
+    }
+    window._atualizarBadgeGuilda = _atualizarBadgeGuilda;
+
+
     function iniciarAtualizacaoGuilda() {
         clearInterval(timerGuilda);
         timerGuilda = setInterval(() => {
             if (guildaVisivel() && document.visibilityState !== 'hidden' && !consultaGuilda && !operacaoGuilda) carregarGuildaMissoes(true);
-        }, 5000);
+        }, 30000);
     }
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && guildaVisivel() && !operacaoGuilda) carregarGuildaMissoes(true);
@@ -1374,6 +1406,13 @@
 
     function renderizarGuildaMissoes() {
 
+        // Badge de notificação
+        try {
+            const pA = (estadoGuilda.ativas || []).filter(m => m && m.status === "pronta_entrega").length;
+            const pC = (estadoGuilda.ativasCla || []).filter(m => m && m.status === "pronta_entrega").length;
+            if (!guildaVisivel()) _atualizarBadgeGuilda(pA + pC);
+        } catch(e) {}
+
         const listaEl =
             document.getElementById(
                 "guild-missoes-lista"
@@ -1609,6 +1648,42 @@
                 "🌙 Semanal"
 
         }[frequencia] || "📜 Única";
+
+        // Dificuldade (campo direto ou inferido pelo nivel_minimo)
+        const _difDireto = missao.dificuldade || missao.difficulty || "";
+        const _nivel = Number(missao.nivel_minimo || 0);
+        const dificuldade = _difDireto || (
+            _nivel <= 0  ? "" :
+            _nivel <= 15 ? "easy" :
+            _nivel <= 35 ? "medium" : "hard"
+        );
+        const difMap = {
+            easy:    { texto: "★ Fácil",      cls: "guild-dif-facil"   },
+            facil:   { texto: "★ Fácil",      cls: "guild-dif-facil"   },
+            medium:  { texto: "★★ Médio",     cls: "guild-dif-medio"   },
+            medio:   { texto: "★★ Médio",     cls: "guild-dif-medio"   },
+            hard:    { texto: "★★★ Difícil",  cls: "guild-dif-dificil" },
+            dificil: { texto: "★★★ Difícil",  cls: "guild-dif-dificil" },
+        };
+        const difInfo = difMap[dificuldade] || null;
+
+        // Countdown para missões diárias/semanais
+        let htmlCountdown = "";
+        if (estadoGuilda.aba === "ativas" && (frequencia === "diaria" || frequencia === "semanal")) {
+            const aceitaEm = missao.aceita_em ? new Date(missao.aceita_em) : null;
+            if (aceitaEm) {
+                const limiteMs = frequencia === "diaria" ? 24*3600*1000 : 7*24*3600*1000;
+                const expiraEm = new Date(aceitaEm.getTime() + limiteMs);
+                const restante = expiraEm - Date.now();
+                if (restante > 0) {
+                    const h = Math.floor(restante / 3600000);
+                    const m = Math.floor((restante % 3600000) / 60000);
+                    htmlCountdown = `<div class="guild-countdown">⏳ Expira em ${h}h ${m}m</div>`;
+                } else {
+                    htmlCountdown = `<div class="guild-countdown guild-countdown-vencida">⚠️ Prazo esgotado</div>`;
+                }
+            }
+        }
 
 
         // ==========================================
@@ -2012,6 +2087,7 @@
                     <span class="guild-tag">
                         ${frequenciaTexto}
                     </span>
+                    ${difInfo ? `<span class="guild-tag ${difInfo.cls}">${difInfo.texto}</span>` : ""}
                 </div>
 
 
@@ -2032,6 +2108,8 @@
 
 
                 ${htmlProgresso}
+
+                ${htmlCountdown}
 
                 ${htmlRanking}
 
