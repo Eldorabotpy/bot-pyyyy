@@ -1054,7 +1054,12 @@ def aplicar_ataque_inimigo_na_rodada(evento: Dict[str, Any], item: Dict[str, Any
     if not jogador_esta_vivo(jogador):
         return
 
-    dano = calcular_dano_inimigo(evento, inimigo, jogador)
+    from modules.events import dimensional_habilidades as habilidades
+
+    alvo_id_jogador = str(item.get("alvo_id", ""))
+    # Maldição (lendária) enfraquece o golpe; Armadura de Ossos e a legião aparam.
+    dano = calcular_dano_inimigo(evento, habilidades.atacante_amaldicoado(inimigo), jogador)
+    dano, textos_defesa = habilidades.defender_golpe(evento, alvo_id_jogador, dano)
 
     hp_atual = int(jogador.get("hp", 0) or 0)
     hp_novo = max(0, hp_atual - dano)
@@ -1084,9 +1089,15 @@ def aplicar_ataque_inimigo_na_rodada(evento: Dict[str, Any], item: Dict[str, Any
         "is_inimigo": True
     })
 
+    for texto_defesa in textos_defesa:
+        _log(evento, texto_defesa, "suporte")
+
     if hp_novo <= 0:
-        jogador["vivo"] = False
-        _log(evento, f"{nome_jogador} foi derrotado!", "morte")
+        for texto_queda in habilidades.ao_cair(evento, alvo_id_jogador):
+            _log(evento, texto_queda, "suporte")
+        if int(jogador.get("hp", 0) or 0) <= 0:
+            jogador["vivo"] = False
+            _log(evento, f"{nome_jogador} foi derrotado!", "morte")
 
 
 def aplicar_cura_inimigo_na_rodada(evento: Dict[str, Any], item: Dict[str, Any]):
@@ -1103,6 +1114,10 @@ def aplicar_cura_inimigo_na_rodada(evento: Dict[str, Any], item: Dict[str, Any])
 
     poder = int(curador.get("magic_attack", 100) or 100)
     cura = max(50, int(poder * random.uniform(0.55, 0.85)))
+
+    # A Maldição da Decadência reduz a cura que o inimigo amaldiçoado recebe.
+    from modules.events import dimensional_habilidades as habilidades
+    cura = int(cura * habilidades.fator_cura_inimigo(alvo))
 
     hp_atual = int(alvo.get("hp", 0) or 0)
     hp_max = int(alvo.get("hp_max", 1) or 1)
@@ -1203,6 +1218,10 @@ def processar_rodada(evento: Dict[str, Any]) -> Dict[str, Any]:
         evento["rodada_iniciada_em"] = _agora()
         evento["acoes_pendentes"] = {}
 
+        # Maldição e Armadura de Ossos gastam 1 turno no fim da rodada.
+        from modules.events import dimensional_habilidades as habilidades
+        habilidades.fim_da_rodada(evento)
+
         for jogador in (evento.get("jogadores") or {}).values():
             if jogador_esta_vivo(jogador):
                 jogador["acao_enviada"] = False
@@ -1270,6 +1289,10 @@ def processar_turno_inimigos(evento: Dict[str, Any]) -> Dict[str, Any]:
         evento["rodada_iniciada_em"] = _agora()
         evento["acoes_pendentes"] = {}
 
+        # Maldição e Armadura de Ossos gastam 1 turno no fim da rodada.
+        from modules.events import dimensional_habilidades as habilidades
+        habilidades.fim_da_rodada(evento)
+
         for jogador in (evento.get("jogadores") or {}).values():
             if jogador_esta_vivo(jogador):
                 jogador["acao_enviada"] = False
@@ -1336,6 +1359,10 @@ def processar_turno_inimigos(evento: Dict[str, Any]) -> Dict[str, Any]:
         evento["rodada"] = rodada_atual + 1
         evento["rodada_iniciada_em"] = _agora()
         evento["acoes_pendentes"] = {}
+
+        # Maldição e Armadura de Ossos gastam 1 turno no fim da rodada.
+        from modules.events import dimensional_habilidades as habilidades
+        habilidades.fim_da_rodada(evento)
 
         for jogador in (evento.get("jogadores") or {}).values():
             if jogador_esta_vivo(jogador):
@@ -1417,7 +1444,17 @@ def executar_ataque_basico(evento: Dict[str, Any], user_id: str, alvo_id: str) -
         "initiative": int(jogador.get("initiative", 1) or 1)
     }
 
+    vivos_antes = [iid for iid, ini in inimigos.items() if inimigo_esta_vivo(ini)]
     aplicar_ataque_jogador_na_rodada(evento, item_acao)
+
+    # Legião, praga e Colheita de Almas do Necromante agem junto, como no mapa.
+    from modules.events import dimensional_habilidades as habilidades
+    habilidades.pos_acao(
+        evento,
+        user_id,
+        alvo_id,
+        abatidos=[iid for iid in vivos_antes if not inimigo_esta_vivo(inimigos.get(iid))],
+    )
 
     jogador["acao_enviada"] = True
 
@@ -1480,80 +1517,15 @@ def executar_skill(evento: Dict[str, Any], user_id: str, alvo_id: str, skill_id:
             "error": "Você já escolheu sua ação nesta rodada."
         }
 
-    skill = _skill_dimensional_dados(jogador, skill_id_original)
+    # As habilidades seguem as regras do combate normal (dimensional_habilidades):
+    # raridade, nível, efeitos especiais, legião do Necromante e posse da habilidade.
+    from modules.events import dimensional_habilidades as habilidades
 
-    if not skill:
-        return {
-            "success": False,
-            "error": "Skill inválida ou não encontrada."
-        }
-
-    if _skill_dimensional_tipo(skill) == "passive":
-        return {
-            "success": False,
-            "error": "Skill passiva não pode ser usada manualmente."
-        }
-
-    skill_id_real = str(skill.get("skill_id") or skill_id_original)
-
-    custo_mana = _skill_dimensional_mana(skill)
-
-    if int(jogador.get("mp", 0) or 0) < custo_mana:
-        return {
-            "success": False,
-            "error": f"Mana insuficiente. Precisa de {custo_mana} MP."
-        }
-
-    cooldowns = jogador.setdefault("cooldowns", {})
-    cd_atual = max(
-        int(cooldowns.get(skill_id_original, 0) or 0),
-        int(cooldowns.get(skill_id_real, 0) or 0)
-    )
-
-    if cd_atual > 0:
-        return {
-            "success": False,
-            "error": f"Skill em recarga por {cd_atual} turno(s)."
-        }
-
-    eh_suporte = _skill_dimensional_eh_suporte(skill)
-
-    if not eh_suporte:
-        alvo = inimigos.get(alvo_id)
-
-        if not alvo:
-            return {
-                "success": False,
-                "error": "Alvo inválido."
-            }
-
-        if not inimigo_esta_vivo(alvo):
-            return {
-                "success": False,
-                "error": "Este alvo já foi derrotado."
-            }
-
-        if alvo.get("tipo") == "boss" and boss_esta_protegido(evento):
-            return {
-                "success": False,
-                "error": "O boss está protegido pelos lacaios. Derrote os lacaios primeiro."
-            }
-
-    # A skill agora executa na hora, igual ataque básico.
     evento["_animacoes_rodada"] = []
-
-    item_acao = {
-        "ator_tipo": "jogador",
-        "ator_id": user_id,
-        "tipo": "magia",
-        "skill_id": skill_id_real,
-        "skill_id_original": skill_id_original,
-        "alvo_tipo": "grupo" if eh_suporte else "inimigo",
-        "alvo_id": alvo_id,
-        "initiative": int(jogador.get("initiative", 1) or 1)
-    }
-
-    aplicar_skill_jogador_na_rodada(evento, item_acao)
+    resultado_skill = habilidades.usar_habilidade(evento, user_id, alvo_id, skill_id_original)
+    if not resultado_skill.get("success"):
+        evento["_animacoes_rodada"] = []
+        return resultado_skill
 
     jogador["acao_enviada"] = True
 
