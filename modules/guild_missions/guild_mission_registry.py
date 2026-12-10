@@ -498,7 +498,7 @@ GUILD_MISSIONS = {
             ],
         },
 
-        "repetivel": False,
+        "repetivel": True,
     },
 
 
@@ -562,7 +562,7 @@ GUILD_MISSIONS = {
             ],
         },
 
-        "repetivel": False,
+        "repetivel": True,
     },
 
 
@@ -629,7 +629,7 @@ GUILD_MISSIONS = {
             ],
         },
 
-        "repetivel": False,
+        "repetivel": True,
     },
 
 
@@ -695,7 +695,7 @@ GUILD_MISSIONS = {
             ],
         },
 
-        "repetivel": False,
+        "repetivel": True,
     },
 
     # ========================================================
@@ -759,7 +759,7 @@ GUILD_MISSIONS = {
             ],
         },
 
-        "repetivel": False,
+        "repetivel": True,
     },
 
 
@@ -823,7 +823,7 @@ GUILD_MISSIONS = {
             ],
         },
 
-        "repetivel": False,
+        "repetivel": True,
     },
 
 
@@ -889,7 +889,7 @@ GUILD_MISSIONS = {
             ],
         },
 
-        "repetivel": False,
+        "repetivel": True,
     },
 
 
@@ -955,7 +955,7 @@ GUILD_MISSIONS = {
             ],
         },
 
-        "repetivel": False,
+        "repetivel": True,
     },
 
 
@@ -1023,7 +1023,7 @@ GUILD_MISSIONS = {
             ],
         },
 
-        "repetivel": False,
+        "repetivel": True,
     },
 
 
@@ -1091,8 +1091,8 @@ GUILD_MISSIONS = {
             ],
         },
 
-        "repetivel": False,
-    },    
+        "repetivel": True,
+    },
 
     # ========================================================
     # 🏰 CLÃ COLETIVO + SEMANAL 001
