@@ -2772,7 +2772,8 @@
 
         const meu = getMeuJogadorDimensional(evento);
 
-        if (meu && Number(meu.hp || 0) <= 0) {
+        // Com a luta encerrada, o herói caído também vê o resultado, o prêmio e o botão de voltar.
+        if (meu && Number(meu.hp || 0) <= 0 && status !== "vitoria" && status !== "derrota") {
             box.innerHTML = `
                 <div style="
                     grid-column:1/-1;
@@ -2834,7 +2835,11 @@
                     border:1px solid rgba(250,204,21,.45);border-radius:10px;padding:8px;background:rgba(15,23,42,.82);">
                     🎁 Seu prêmio<br>
                     <span style="font-size:12px;color:#e2e8f0;font-weight:600;">
-                        ${meusPremios.map(p => dimensionalEscapeHtml(p?.nome || p?.item_id || "")).join(" · ")}
+                        ${Object.entries(meusPremios.reduce((acc, p) => {
+                            const nome = String(p?.nome || p?.item_id || "");
+                            acc[nome] = (acc[nome] || 0) + 1;
+                            return acc;
+                        }, {})).map(([nome, qtd]) => dimensionalEscapeHtml(qtd > 1 ? `${qtd}x ${nome}` : nome)).join(" · ")}
                     </span>
                 </div>` : "";
             box.innerHTML = premiosHtml + `
