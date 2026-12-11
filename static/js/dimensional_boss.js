@@ -542,6 +542,15 @@
             ];
 
         const anim = el.animate(quadros, { duration: 900, easing: "ease-in", fill: "forwards" });
+        if (alvoId === "dimensional-sprite-inimigo") {
+            dimensionalFumacaMorte(alvoId);
+            // Segura a troca de alvo até a queda terminar, como no combate normal.
+            window.__dimensionalQuedaAte = Date.now() + 950;
+            const sombra = document.getElementById("dim-sombra-inimigo");
+            if (sombra && typeof sombra.animate === "function") {
+                sombra.animate([{ opacity: 1 }, { opacity: 0 }, { opacity: 0 }], { duration: 1600 });
+            }
+        }
         // A tela troca o sprite para o próximo alvo; depois disso a queda sai de cena.
         setTimeout(() => { try { anim.cancel(); } catch (e) {} }, 1600);
     }
@@ -1153,8 +1162,14 @@
 
     let filaAnimacoesDimensional = Promise.resolve();
 
+    // Fila de animações em andamento: o relógio de 0,5 s não redesenha a tela no meio do golpe.
+    window.__dimensionalAnimacoesPendentes = 0;
+
     function dimensionalProcessarAnimacoesRodada(animacoes, opcoes = {}) {
-        const executar = () => dimensionalExecutarAnimacoesRodada(animacoes, opcoes);
+        window.__dimensionalAnimacoesPendentes = (window.__dimensionalAnimacoesPendentes || 0) + 1;
+        const executar = () => dimensionalExecutarAnimacoesRodada(animacoes, opcoes).finally(() => {
+            window.__dimensionalAnimacoesPendentes = Math.max(0, (window.__dimensionalAnimacoesPendentes || 1) - 1);
+        });
         filaAnimacoesDimensional = filaAnimacoesDimensional.then(executar, executar);
         return filaAnimacoesDimensional;
     }
@@ -1201,6 +1216,8 @@
                 await dimensionalAnimarLogVisual(log);
             }
             await new Promise(resolve => setTimeout(resolve, 350));
+            const restaQueda = Number(window.__dimensionalQuedaAte || 0) - Date.now();
+            if (restaQueda > 0) await new Promise(resolve => setTimeout(resolve, Math.min(restaQueda, 1000)));
         } finally {
             window.bloqueioTurnoDimensional = false;
             renderizarTelaBossDimensional(window.eventoDimensionalAtual);
@@ -1877,9 +1894,13 @@
                 window.dimensionalAlvoSelecionado = null;
             }
 
-            renderizarTelaBossDimensional(window.eventoDimensionalAtual);
-
             const animacoesAcao = dados.animacoes_acao || [];
+
+            // Como no combate normal: primeiro o golpe, depois a vida cai e o inimigo derrotado sai.
+            // Com animação, a tela só é redesenhada no fim da fila.
+            if (!(Array.isArray(animacoesAcao) && animacoesAcao.length > 0)) {
+                renderizarTelaBossDimensional(window.eventoDimensionalAtual);
+            }
 
             if (Array.isArray(animacoesAcao) && animacoesAcao.length > 0) {
                 setTimeout(() => {
@@ -2378,11 +2399,15 @@
                 getComputedStyle(tela).display !== "none";
 
             if (telaAberta) {
-                if (!window.bloqueioTurnoDimensional) {
+                const autor = String(payload.autor_id || "");
+                const vaiAnimar =
+                    autor !== getMeuCharId() &&
+                    Array.isArray(payload.animacoes) && payload.animacoes.length > 0;
+                // Com animação de outro herói, a tela é redesenhada no fim dela.
+                if (!window.bloqueioTurnoDimensional && !vaiAnimar) {
                     renderizarTelaBossDimensional(window.eventoDimensionalAtual);
                 }
 
-                const autor = String(payload.autor_id || "");
                 if (autor && autor !== getMeuCharId()) {
                     dimensionalTocarAnimacoesRemotas(payload.animacoes);
                 } else if (!autor) {
@@ -2456,6 +2481,122 @@
 
     window.__dimensionalElementosOcultos = [];
     
+
+    // Arena viva como no combate normal: respiração (propriedade scale, separada do transform
+    // dos golpes), sombra de contato sob os pés e fumaça quando o inimigo cai.
+    function instalarCssVidaDimensional() {
+        if (document.getElementById("style-vida-dimensional")) return;
+        const style = document.createElement("style");
+        style.id = "style-vida-dimensional";
+        style.innerHTML = `
+            @keyframes dim-respirar-heroi { 0%, 100% { scale: 1 1; } 50% { scale: 1.01 1.02; } }
+            @keyframes dim-respirar-inimigo { 0%, 100% { scale: 1 1; } 50% { scale: .985 1.03; } }
+            @keyframes dim-sombra-respira { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(.93); } }
+            @keyframes dim-fumaca {
+                0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); }
+                25% { opacity: 1; }
+                100% { opacity: 0; transform: translate(-50%, -85%) scale(1.7); }
+            }
+            #dimensional-sprite-heroi { transform-origin: 50% 100%; animation: dim-respirar-heroi 2.4s ease-in-out infinite; }
+            #dimensional-sprite-inimigo { animation: dim-respirar-inimigo 2.9s ease-in-out -0.7s infinite; }
+            .dim-sombra {
+                position: absolute; z-index: 7; pointer-events: none; height: 16px; border-radius: 50%;
+                transform: translate(-50%, -50%);
+                background: radial-gradient(ellipse closest-side, rgba(0,0,0,.72), rgba(0,0,0,.32) 60%, rgba(0,0,0,0) 100%);
+                animation: dim-sombra-respira 2.4s ease-in-out infinite;
+            }
+            #dim-sombra-inimigo { animation-duration: 2.9s; animation-delay: -0.7s; }
+            .dim-fumaca {
+                position: absolute; z-index: 9; pointer-events: none; aspect-ratio: 1; border-radius: 50%; opacity: 0;
+                background: radial-gradient(circle, rgba(226,232,240,.6) 0%, rgba(148,163,184,.35) 40%, rgba(15,23,42,0) 70%);
+                transform: translate(-50%, -50%) scale(.4);
+                animation: dim-fumaca .9s ease-out forwards;
+            }
+            @media (prefers-reduced-motion: reduce) {
+                #dimensional-sprite-heroi, #dimensional-sprite-inimigo, .dim-sombra { animation: none !important; }
+                .dim-fumaca { display: none !important; }
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    // Põe a sombra sob os pés reais da imagem (mesma medição do combate normal).
+    function dimensionalPosicionarSombra(spriteId, sombraId) {
+        const palco = document.getElementById("dimensional-palco");
+        const img = document.getElementById(spriteId);
+        if (!palco || !img) return;
+        let sombra = document.getElementById(sombraId);
+        if (!sombra) {
+            sombra = document.createElement("div");
+            sombra.id = sombraId;
+            sombra.className = "dim-sombra";
+            palco.appendChild(sombra);
+        }
+        if (img.style.display === "none" || !img.getAttribute("src") || !img.offsetWidth) {
+            sombra.style.display = "none";
+            return;
+        }
+        const aplicar = (m) => {
+            const espelhado = spriteId === "dimensional-sprite-inimigo";
+            const p = palco.getBoundingClientRect();
+            const r = img.getBoundingClientRect();
+            const centro = m ? (espelhado ? 1 - m.centroX : m.centroX) : 0.5;
+            const pes = m ? m.pesY : 0.97;
+            const largura = Math.max(30, r.width * Math.min(0.9, Math.max(0.35, (m ? m.larguraPes : 0.6) * 1.15)));
+            sombra.style.display = "block";
+            sombra.style.left = `${r.left - p.left + r.width * centro}px`;
+            sombra.style.top = `${r.top - p.top + r.height * pes - 2}px`;
+            sombra.style.width = `${largura}px`;
+        };
+        aplicar(null);
+        if (typeof window.eldoraMedirPesSprite === "function" && img.complete && img.naturalWidth) {
+            window.eldoraMedirPesSprite(img, aplicar);
+        }
+    }
+
+    function dimensionalAtualizarSombras() {
+        dimensionalPosicionarSombra("dimensional-sprite-heroi", "dim-sombra-heroi");
+        dimensionalPosicionarSombra("dimensional-sprite-inimigo", "dim-sombra-inimigo");
+    }
+
+    function instalarVidaArenaDimensional() {
+        instalarCssVidaDimensional();
+        ["dimensional-sprite-heroi", "dimensional-sprite-inimigo"].forEach(id => {
+            const img = document.getElementById(id);
+            if (img && !img.__dimSombraLoad) {
+                img.__dimSombraLoad = true;
+                img.addEventListener("load", () => setTimeout(dimensionalAtualizarSombras, 30));
+            }
+        });
+        if (!window.__dimSombraResize) {
+            window.__dimSombraResize = true;
+            window.addEventListener("resize", () => {
+                if (telaDimensionalEstaAberta()) dimensionalAtualizarSombras();
+            });
+        }
+        setTimeout(dimensionalAtualizarSombras, 60);
+    }
+
+    function dimensionalFumacaMorte(alvoId) {
+        if (dimensionalReduzMovimento()) return;
+        const palco = document.getElementById("dimensional-palco");
+        const img = document.getElementById(alvoId);
+        if (!palco || !img || !img.offsetWidth) return;
+        const p = palco.getBoundingClientRect();
+        const r = img.getBoundingClientRect();
+        [260, 400, 540].forEach((atraso, i) => {
+            setTimeout(() => {
+                const f = document.createElement("div");
+                f.className = "dim-fumaca";
+                f.style.width = `${Math.max(48, r.width * (0.45 + i * 0.12))}px`;
+                f.style.left = `${r.left - p.left + r.width * (0.5 + (i - 1) * 0.14)}px`;
+                f.style.top = `${r.top - p.top + r.height * (0.72 - i * 0.08)}px`;
+                palco.appendChild(f);
+                setTimeout(() => { try { f.remove(); } catch (e) {} }, 1000);
+            }, atraso);
+        });
+    }
+
     function instalarCssBloqueioDimensional() {
         if (document.getElementById("style-bloqueio-dimensional")) return;
 
@@ -3101,6 +3242,7 @@
         setTimeout(instalarControleScrollLogDimensional, 100);
 
         instalarCssBloqueioDimensional();
+        instalarVidaArenaDimensional();
         esconderUiMapaDuranteDimensional();
 
         try {
@@ -3211,6 +3353,7 @@
 
         const alvo = dimensionalAlvoAtual(evento);
         dimensionalAplicarSpriteInimigo(evento, alvo);
+        dimensionalAtualizarSombras();
 
         if (aviso) {
             if (status === "aguardando_jogadores") {
@@ -3512,9 +3655,13 @@
                 window.dimensionalAlvoSelecionado = null;
             }
 
-            renderizarTelaBossDimensional(window.eventoDimensionalAtual);
-
             const animacoesAcao = dados.animacoes_acao || [];
+
+            // Como no combate normal: primeiro o golpe, depois a vida cai e o inimigo derrotado sai.
+            // Com animação, a tela só é redesenhada no fim da fila.
+            if (!(Array.isArray(animacoesAcao) && animacoesAcao.length > 0)) {
+                renderizarTelaBossDimensional(window.eventoDimensionalAtual);
+            }
 
             if (Array.isArray(animacoesAcao) && animacoesAcao.length > 0) {
                 setTimeout(() => {
@@ -3536,7 +3683,11 @@
                 }
             } else {
 
-                window.bloqueioTurnoDimensional = false;
+                // Com animação na fila, quem libera o turno é o fim da fila (senão a tela
+                // seria redesenhada no meio do golpe).
+                if (!(Array.isArray(animacoesAcao) && animacoesAcao.length > 0)) {
+                    window.bloqueioTurnoDimensional = false;
+                }
 
                 if (dados.message && typeof window.mostrarNotificacaoRPG === "function") {
                     window.mostrarNotificacaoRPG(dados.message, "⏳");
@@ -3588,7 +3739,7 @@
             atualizarBotaoDimensional();
             sincronizarDimensionalNoMapa();
 
-            if (telaDimensionalEstaAberta()) {
+            if (telaDimensionalEstaAberta() && !window.__dimensionalAnimacoesPendentes && !window.bloqueioTurnoDimensional) {
                 renderizarTelaBossDimensional(window.eventoDimensionalAtual);
             }
 
