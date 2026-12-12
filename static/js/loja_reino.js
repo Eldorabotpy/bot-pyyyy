@@ -12,6 +12,14 @@ window.fecharLojaReino = function() {
     document.getElementById('modal-loja-reino').style.display = 'none';
 };
 
+window.comprarPacoteTreinador = function() {
+    if (window.eldoraSocket) {
+        window.eldoraSocket.emit('comprar_pacote_treinador', {});
+    } else {
+        window.avisoEldora("O reino está sem conexão no momento!");
+    }
+};
+
 window.comprarItemGema = function(itemId) {
     if (window.eldoraSocket) {
         window.eldoraSocket.emit('comprar_item_gema', { item: itemId });
@@ -25,6 +33,11 @@ window.comprarItemGema = function(itemId) {
 window.configurarOuvintesLojaReino = function(socket) {
     // Remove listeners antigos para evitar compras duplicadas
     socket.off('respostaCompraGema'); 
+    socket.off('respostaPacoteTreinador');
+    socket.on('respostaPacoteTreinador', (dados) => {
+        if (dados.sucesso) window.avisoEldora("🧰 " + dados.mensagem);
+        else window.avisoEldora("❌ ERRO: " + dados.mensagem);
+    });
     
     socket.on('respostaCompraGema', (dados) => {
         if (dados.sucesso) {
