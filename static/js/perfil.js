@@ -1329,6 +1329,7 @@ window.carregarMenuMagias = async function() {
         window._skillsEquipadasTemp = pdata.skills_equipadas || {};
         const skillsPossuidas = pdata.skills_desbloqueadas || {};
         window._skillsPossuidasTemp = skillsPossuidas;
+        window._habilidadeEmTreinoTemp = pdata.habilidade_em_treino || null;
 
         let html = `<div class="eldora-profile-style-801160c3">
                         <h4 class="eldora-profile-style-593914d0">Grimório de Eldora</h4>
@@ -1356,6 +1357,7 @@ window.carregarMenuMagias = async function() {
                 }
 
                 const corBorda = slotEquipado ? '#8b5cf6' : '#334155';
+                const emTreinoCard = window._habilidadeEmTreinoTemp === skillId;
                 const sombra = slotEquipado ? '0 0 12px rgba(139, 92, 246, 0.5)' : 'none';
                 const nivelSkill = Math.max(1, Number(skillInst?.level || 1));
                 const raridadeSkill = String(skillInst?.rarity || 'comum').toLowerCase();
@@ -1366,10 +1368,11 @@ window.carregarMenuMagias = async function() {
 
                 html += `
                     <div onclick="window.abrirModalSkillDetalhes('${skillId}', window._skillsDataTemp['${skillId}'], ${slotEquipado || 'null'})"
-                         class="eldora-spell-card ${slotEquipado ? 'is-equipped' : ''}" style="--raridade:${corRaridade}" title="${raridadeSkill} · nível ${nivelSkill} de 10">
+                         class="eldora-spell-card ${slotEquipado ? 'is-equipped' : ''} ${emTreinoCard ? 'is-training' : ''}" style="--raridade:${corRaridade}" title="${raridadeSkill} · nível ${nivelSkill} de 10">
 
                         ${slotEquipado ? `<span class="eldora-profile-style-15475bc2">S${slotEquipado}</span>` : ""}
                         <span class="eldora-spell-level" aria-label="Nível ${nivelSkill} de 10">NV ${nivelSkill}</span>
+                        ${emTreinoCard ? '<span class="eldora-skill-training-badge">TREINO</span>' : ''}
                         <span class="eldora-skill-pips" aria-hidden="true">${bolinhasNivel}</span>
 
                         <div class="eldora-profile-style-29af6337">
@@ -1523,12 +1526,16 @@ window.abrirModalSkillDetalhes = function(skillId, infoDb, slotAtual) {
     const fallbackIconModal = `https://raw.githubusercontent.com/Eldorabotpy/static-img/refs/heads/main/assets/sprites/skills/default_skill.png`;
 
     let areaBotoes = '';
+    const emTreino = window.perfilDadosGlobais?.habilidade_em_treino === skillId || window._habilidadeEmTreinoTemp === skillId;
+    const botaoTreinar = magiaExiste && !emTreino
+        ? `<button class="eldora-skill-action is-upgrade" onclick="window.definirTreinoSkill('${skillId}', this)">Treinar esta</button>`
+        : (magiaExiste ? `<span class="eldora-skill-training-tag">Em treino</span>` : '');
     const botaoAprimorar = magiaExiste && infoDb.skill_upgrade_available
         ? `<button class="eldora-skill-action is-upgrade" onclick="window.abrirMenuAprimoramentoSkill('${skillId}')">Ver aprimoramento</button>`
         : '';
 
     if (slotAtual) {
-        areaBotoes = `<button class="eldora-skill-action is-remove" onclick="window.processarEquiparSkill('', ${slotAtual})">Desequipar (Slot ${slotAtual})</button>${botaoAprimorar}`;
+        areaBotoes = `<button class="eldora-skill-action is-remove" onclick="window.processarEquiparSkill('', ${slotAtual})">Desequipar (Slot ${slotAtual})</button>${botaoTreinar}${botaoAprimorar}`;
     } else {
         areaBotoes = `<button class="eldora-skill-action is-equip" onclick="window.iniciarEquiparSkill('${skillId}')" ${!magiaExiste ? 'disabled' : ''}>Equipar</button>${botaoAprimorar}`;
     }
@@ -2531,6 +2538,30 @@ window.abrirMenuAprimoramentoSkill = async function(skillId) {
             window.abrirModalSkillDetalhes(skillId, info, slot ? Number(slot.replace('slot_', '')) : null);
         });
         modal.querySelector('[data-skill-upgrade-close]')?.addEventListener('click', () => modal.remove());
+    }
+};
+
+window.definirTreinoSkill = async function(skillId, botao) {
+    const charId = localStorage.getItem("jogadorEldoraID");
+    if (!charId || !window.portalSessionHeaders) {
+        window.avisoEldora("Entre novamente para escolher o treino.");
+        return;
+    }
+    if (botao) { botao.disabled = true; botao.textContent = "Escolhendo…"; }
+    try {
+        const headers = await window.portalSessionHeaders({ 'Content-Type': 'application/json' });
+        const res = await fetch('/api/personagem/treinar_habilidade', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ user_id: charId, skill_id: skillId })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.sucesso) throw new Error(data.erro || "Não foi possível escolher a habilidade.");
+        document.getElementById('modal-skill-detalhes')?.remove();
+        if (typeof window.carregarMenuMagias === 'function') await window.carregarMenuMagias();
+    } catch (e) {
+        window.avisoEldora(e.message || "Não foi possível escolher a habilidade.");
+        if (botao) { botao.disabled = false; botao.textContent = "Treinar esta"; }
     }
 };
 

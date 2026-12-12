@@ -1,5 +1,6 @@
 import copy
 import unittest
+from datetime import datetime, timedelta, timezone
 
 from bson import ObjectId
 
@@ -8,6 +9,8 @@ from modules.class_evolution_service import (
     get_skill_upgrade_quote,
 )
 from modules.skill_progression import (
+    TENTATIVAS_DIARIAS_POR_HABILIDADE,
+    definir_habilidade_em_treino,
     proxima_raridade,
     registrar_uso_habilidade,
     tentativas_para_proximo_nivel,
@@ -105,13 +108,33 @@ class AprimoramentoComEscadaTest(unittest.TestCase):
 
 
 class GanhoPorUsoTest(unittest.TestCase):
+    def _em_treino(self, level=1, rarity="comum"):
+        pdata = _jogador(level, rarity=rarity)
+        self.assertTrue(definir_habilidade_em_treino(pdata, SKILL_ID))
+        return pdata
+
     def test_limite_cresce_por_nivel(self):
         self.assertEqual(tentativas_para_proximo_nivel(1), 50)
         self.assertEqual(tentativas_para_proximo_nivel(2), 80)
         self.assertEqual(tentativas_para_proximo_nivel(3), 128)
 
-    def test_uso_soma_e_sobe_no_limite(self):
+    def test_sem_treino_escolhido_nada_soma(self):
         pdata = _jogador(1)
+        for _ in range(60):
+            self.assertFalse(registrar_uso_habilidade(pdata, SKILL_ID))
+        self.assertEqual(pdata["skills"][SKILL_ID].get("progress", 0), 0)
+
+    def test_so_a_habilidade_em_treino_recebe(self):
+        pdata = self._em_treino()
+        pdata["skills"]["outra"] = {"unlocked": True, "level": 1, "rarity": "comum"}
+        pdata["skills_desbloqueadas"]["outra"] = dict(pdata["skills"]["outra"])
+        pdata["database_skills"]["outra"] = dict(pdata["skills"]["outra"])
+        self.assertFalse(registrar_uso_habilidade(pdata, "outra"))
+        self.assertEqual(pdata["skills"]["outra"].get("progress", 0), 0)
+        self.assertEqual(pdata["skills_desbloqueadas"]["outra"].get("progress", 0), 0)
+
+    def test_uso_soma_e_sobe_no_limite(self):
+        pdata = self._em_treino(level=1)
         for _ in range(49):
             self.assertFalse(registrar_uso_habilidade(pdata, SKILL_ID))
         self.assertTrue(registrar_uso_habilidade(pdata, SKILL_ID))
@@ -120,15 +143,52 @@ class GanhoPorUsoTest(unittest.TestCase):
         self.assertEqual(pdata["skills_desbloqueadas"][SKILL_ID]["level"], 2)
 
     def test_uso_para_no_teto_da_raridade(self):
-        pdata = _jogador(5)
+        pdata = self._em_treino(level=5)
         self.assertFalse(registrar_uso_habilidade(pdata, SKILL_ID))
         self.assertEqual(pdata["skills"][SKILL_ID]["level"], 5)
         self.assertEqual(pdata["skills"][SKILL_ID].get("progress", 0), 0)
 
+    def test_teto_diario_de_200_tentativas(self):
+        pdata = self._em_treino(level=1)
+        agora = datetime(2026, 12, 12, 12, 0, tzinfo=timezone(timedelta(hours=-3)))
+        for _ in range(TENTATIVAS_DIARIAS_POR_HABILIDADE):
+            registrar_uso_habilidade(pdata, SKILL_ID, agora=agora)
+        self.assertEqual(pdata["skills"][SKILL_ID]["tentativas_hoje"], 200)
+        progresso = pdata["skills"][SKILL_ID]["progress"]
+        self.assertFalse(registrar_uso_habilidade(pdata, SKILL_ID, agora=agora))
+        self.assertEqual(pdata["skills"][SKILL_ID]["progress"], progresso)
+
+    def test_teto_zera_no_dia_seguinte(self):
+        pdata = self._em_treino(level=1)
+        dia1 = datetime(2026, 12, 12, 12, 0, tzinfo=timezone(timedelta(hours=-3)))
+        dia2 = dia1 + timedelta(days=1)
+        for _ in range(TENTATIVAS_DIARIAS_POR_HABILIDADE):
+            registrar_uso_habilidade(pdata, SKILL_ID, agora=dia1)
+        registrar_uso_habilidade(pdata, SKILL_ID, agora=dia2)
+        self.assertEqual(pdata["skills"][SKILL_ID]["tentativas_hoje"], 1)
+
+    def test_trocar_treino_mantem_progresso_da_outra(self):
+        pdata = self._em_treino(level=1)
+        for _ in range(10):
+            registrar_uso_habilidade(pdata, SKILL_ID)
+        self.assertEqual(pdata["skills"][SKILL_ID]["progress"], 10)
+        pdata["skills"]["outra"] = {"unlocked": True, "level": 1, "rarity": "comum", "progress": 3}
+        pdata["skills_desbloqueadas"]["outra"] = dict(pdata["skills"]["outra"])
+        pdata["database_skills"]["outra"] = dict(pdata["skills"]["outra"])
+        self.assertTrue(definir_habilidade_em_treino(pdata, "outra"))
+        registrar_uso_habilidade(pdata, "outra")
+        self.assertEqual(pdata["skills"]["outra"]["progress"], 4)
+        self.assertEqual(pdata["skills"][SKILL_ID]["progress"], 10)
+
+    def test_definir_treino_de_habilidade_inexistente_falha(self):
+        pdata = _jogador(1)
+        self.assertFalse(definir_habilidade_em_treino(pdata, "nao_existe"))
+        self.assertNotIn("habilidade_em_treino", pdata)
+
     def test_skill_ausente_nao_quebra(self):
         pdata = _jogador(1)
+        pdata["habilidade_em_treino"] = "nao_existe"
         self.assertFalse(registrar_uso_habilidade(pdata, "nao_existe"))
-
 
 if __name__ == "__main__":
     unittest.main()

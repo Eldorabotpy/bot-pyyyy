@@ -1241,3 +1241,20 @@
     background: var(--durability-color, #22c55e);
     transition: width .3s ease;
 }
+
+/* Grimório: habilidade escolhida para treino */
+#aba-perfil .eldora-spell-card.is-training { box-shadow: 0 0 14px rgba(56, 189, 248, .55); }
+.eldora-skill-training-badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 1;
+    padding: 2px 5px;
+    border-radius: 6px;
+    background: #0ea5e9;
+    color: #04121f;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .04em;
+}
+.eldora-skill-training-tag { color: #7dd3fc; font-weight: 700; align-self: center; }

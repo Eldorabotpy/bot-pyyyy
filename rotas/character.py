@@ -683,6 +683,37 @@ def api_aprimorar_habilidade_com_tomo():
         traceback.print_exc()
         return jsonify({"sucesso": False, "erro": "Não foi possível aprimorar a habilidade."}), 500
     
+@character_bp.route('/api/personagem/treinar_habilidade', methods=['POST'])
+def api_definir_habilidade_em_treino():
+    """Escolhe a única habilidade que recebe tentativas de uso."""
+    from modules.portal_auth import PlayerSessionError, require_csrf, require_player_identity
+    from modules.skill_progression import definir_habilidade_em_treino
+
+    try:
+        require_csrf()
+        data = request.get_json(silent=True) or {}
+        user_id = str(data.get("user_id") or "")
+        skill_id = str(data.get("skill_id") or "").strip()
+        if not user_id or not skill_id:
+            return jsonify({"sucesso": False, "erro": "Selecione uma habilidade para treinar."}), 400
+        jogador = require_player_identity(user_id)
+        if not definir_habilidade_em_treino(dict(jogador), skill_id):
+            return jsonify({"sucesso": False, "erro": "Você ainda não possui essa habilidade."}), 400
+        users_collection.update_one({"_id": jogador["_id"]}, {"$set": {"habilidade_em_treino": skill_id}})
+        try:
+            from modules.player.core import clear_player_cache
+            asyncio.run(clear_player_cache(str(jogador["_id"])))
+        except Exception:
+            pass
+        return jsonify({"sucesso": True, "mensagem": "Habilidade em treino atualizada."}), 200
+    except PlayerSessionError as exc:
+        return jsonify({"sucesso": False, "erro": str(exc)}), exc.status_code
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"sucesso": False, "erro": "Não foi possível escolher a habilidade."}), 500
+
+
 @character_bp.route('/api/npc/missao/grimorio', methods=['POST'])
 def api_missao_grimorio():
     # Rota legada desativada: concluir o Grimório agora passa pelo registro

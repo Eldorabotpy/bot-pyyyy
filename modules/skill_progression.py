@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 
 Q6_INITIAL_SKILLS_BY_CLASS = {
     "guerreiro": "guerreiro_corte_perfurante",
@@ -143,8 +145,25 @@ def tentativas_para_proximo_nivel(nivel) -> int:
     return round(TENTATIVAS_BASE_PROXIMO_NIVEL * FATOR_CRESCIMENTO_TENTATIVAS ** (nivel_num - 1))
 
 
-def registrar_uso_habilidade(pdata: dict, skill_id: str) -> bool:
-    """Soma uma tentativa de uso. Devolve True quando a habilidade subiu de nível."""
+TENTATIVAS_DIARIAS_POR_HABILIDADE = 200
+FUSO_DIA_TREINO = timezone(timedelta(hours=-3))
+
+
+def dia_de_treino(agora=None) -> str:
+    """Dia do teto diário, pelo horário de Brasília."""
+    referencia = agora or datetime.now(FUSO_DIA_TREINO)
+    return referencia.astimezone(FUSO_DIA_TREINO).date().isoformat()
+
+
+def registrar_uso_habilidade(pdata: dict, skill_id: str, agora=None) -> bool:
+    """Soma uma tentativa se a habilidade está em treino e ainda tem cota no dia.
+
+    Devolve True quando a habilidade subiu de nível.
+    """
+    # Só a habilidade escolhida para treino recebe tentativas.
+    if pdata.get("habilidade_em_treino") != skill_id:
+        return False
+
     campos = ("skills", "skills_desbloqueadas", "database_skills")
     entrada = None
     for campo in campos:
@@ -160,6 +179,13 @@ def registrar_uso_habilidade(pdata: dict, skill_id: str) -> bool:
     if nivel >= teto:
         return False
 
+    hoje = dia_de_treino(agora)
+    usados = int(entrada.get("tentativas_hoje", 0) or 0)
+    if entrada.get("dia_tentativas") != hoje:
+        usados = 0
+    if usados >= TENTATIVAS_DIARIAS_POR_HABILIDADE:
+        return False
+
     progresso = int(entrada.get("progress", 0) or 0) + 1
     subiu = False
     if progresso >= tentativas_para_proximo_nivel(nivel):
@@ -170,6 +196,8 @@ def registrar_uso_habilidade(pdata: dict, skill_id: str) -> bool:
     atualizada = dict(entrada)
     atualizada["level"] = nivel
     atualizada["progress"] = progresso
+    atualizada["tentativas_hoje"] = usados + 1
+    atualizada["dia_tentativas"] = hoje
     for campo in campos:
         mapa = pdata.get(campo)
         if isinstance(mapa, dict) and isinstance(mapa.get(skill_id), dict):
@@ -177,3 +205,16 @@ def registrar_uso_habilidade(pdata: dict, skill_id: str) -> bool:
             mapa[skill_id] = dict(atualizada)
             pdata[campo] = mapa
     return subiu
+
+
+def definir_habilidade_em_treino(pdata: dict, skill_id: str) -> bool:
+    """Escolhe a habilidade que recebe tentativas. Não mexe no progresso das outras."""
+    campos = ("skills", "skills_desbloqueadas")
+    existe = any(
+        isinstance(pdata.get(c), dict) and isinstance(pdata[c].get(skill_id), dict)
+        for c in campos
+    )
+    if not existe:
+        return False
+    pdata["habilidade_em_treino"] = skill_id
+    return True
