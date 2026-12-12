@@ -1508,6 +1508,12 @@ window.abrirModalSkillDetalhes = function(skillId, infoDb, slotAtual) {
         }
     }
 
+    // Números antes e depois: espelha SKILL_POWER_BONUS_PER_LEVEL (modules/skill_progression.py).
+    const poderPorNivel = 4;
+    const poderAtualPct = (nivelSkill - 1) * poderPorNivel;
+    const proximoPct = nivelSkill < 10 ? nivelSkill * poderPorNivel : null;
+    desc = `<div class="eldora-skill-poder"><strong>Poder atual: +${poderAtualPct}%</strong>${proximoPct !== null ? ` · próximo nível: +${proximoPct}%` : ' · nível máximo'}</div>` + desc;
+
     // 🛠️ O SEGREDO ESTAVA AQUI: Puxando o nome igualzinho ao primeiro menu
     const nomeIconeModal = magiaExiste && infoDb.icon ? infoDb.icon : 'default_skill';
 
