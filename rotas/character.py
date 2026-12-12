@@ -678,6 +678,8 @@ def api_aprimorar_habilidade_com_tomo():
         return jsonify({"sucesso": sucesso, "mensagem": mensagem, "habilidade": habilidade}), (200 if sucesso else 400)
     except PlayerSessionError as exc:
         return jsonify({"sucesso": False, "erro": str(exc)}), exc.status_code
+    except ValueError as exc:
+        return jsonify({"sucesso": False, "erro": str(exc)}), 401
     except Exception:
         import traceback
         traceback.print_exc()
@@ -708,6 +710,8 @@ def api_definir_habilidade_em_treino():
         return jsonify({"sucesso": True, "mensagem": "Habilidade em treino atualizada."}), 200
     except PlayerSessionError as exc:
         return jsonify({"sucesso": False, "erro": str(exc)}), exc.status_code
+    except ValueError as exc:
+        return jsonify({"sucesso": False, "erro": str(exc)}), 401
     except Exception:
         import traceback
         traceback.print_exc()
