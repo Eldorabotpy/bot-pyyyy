@@ -28,7 +28,8 @@ def _get_player_skill_data_by_rarity(pdata: dict, skill_id: str) -> Optional[dic
         if skill_inst: rarity = skill_inst.get("rarity", "comum")
 
     merged_data = base_skill.copy()
-    rarity_data = base_skill["rarity_effects"].get(rarity, base_skill["rarity_effects"].get("comum", {}))
+    from modules.skill_progression import chave_efeitos_raridade
+    rarity_data = base_skill["rarity_effects"].get(chave_efeitos_raridade(rarity), base_skill["rarity_effects"].get("comum", {}))
     merged_data.update(rarity_data)
     return merged_data
 

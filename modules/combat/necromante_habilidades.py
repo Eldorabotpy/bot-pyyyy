@@ -44,7 +44,8 @@ def efeito_passivo(pdata: dict | None, chave: str):
         if dados.get("type") != "passive":
             continue
         raridade = (info or {}).get("rarity", "comum") if isinstance(info, dict) else "comum"
-        efeitos = ((dados.get("rarity_effects") or {}).get(raridade) or {}).get("effects") or {}
+        from modules.skill_progression import chave_efeitos_raridade
+        efeitos = ((dados.get("rarity_effects") or {}).get(chave_efeitos_raridade(raridade)) or {}).get("effects") or {}
         if chave in efeitos:
             return efeitos[chave]
     return None

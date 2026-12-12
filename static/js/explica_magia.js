@@ -2,8 +2,8 @@
 // dano, duração e o que ela consome, nos números da raridade do jogador.
 // Usado no Grimório (perfil) e na tela de Magias do combate.
 (function () {
-    const NOMES_RARIDADE = { comum: 'Comum', epica: 'Épica', lendaria: 'Lendária' };
-    const CORES_RARIDADE = { comum: '#cbd5e1', epica: '#c084fc', lendaria: '#facc15' };
+    const NOMES_RARIDADE = { comum: 'Comum', incomum: 'Incomum', rara: 'Rara', epica: 'Épica', lendaria: 'Lendária', mitica: 'Mítica' };
+    const CORES_RARIDADE = { comum: '#cbd5e1', incomum: '#22c55e', rara: '#3b82f6', epica: '#c084fc', lendaria: '#facc15', mitica: '#f472b6' };
     const TIPOS = { active: 'Ativa', passive: 'Passiva', support: 'Suporte' };
 
     function esc(t) {
@@ -45,7 +45,8 @@
 
     function dadosRaridade(info, raridade) {
         const efeitos = (info && info.rarity_effects) || {};
-        return efeitos[raridade] || efeitos.comum || {};
+        const chave = raridade === 'mitica' ? 'lendaria' : raridade; // mítica usa a lendária até ter efeitos próprios
+        return efeitos[chave] || efeitos.comum || {};
     }
 
     // Mana e recarga já na raridade do jogador (o combate e o Grimório usam isto).

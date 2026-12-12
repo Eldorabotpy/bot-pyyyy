@@ -42,12 +42,14 @@ class EscadaDeRaridadeTest(unittest.TestCase):
         self.assertEqual(teto_nivel_da_raridade("incomum"), 6)
         self.assertEqual(teto_nivel_da_raridade("rara"), 7)
         self.assertEqual(teto_nivel_da_raridade("epica"), 8)
-        self.assertEqual(teto_nivel_da_raridade("lendaria"), 10)
+        self.assertEqual(teto_nivel_da_raridade("lendaria"), 9)
+        self.assertEqual(teto_nivel_da_raridade("mitica"), 10)
 
     def test_proximo_degrau_e_topo(self):
         self.assertEqual(proxima_raridade("comum"), "incomum")
         self.assertEqual(proxima_raridade("epica"), "lendaria")
-        self.assertIsNone(proxima_raridade("lendaria"))
+        self.assertEqual(proxima_raridade("lendaria"), "mitica")
+        self.assertIsNone(proxima_raridade("mitica"))
 
     def test_raridade_desconhecida_cai_no_comum(self):
         self.assertEqual(teto_nivel_da_raridade("inexistente"), 5)
@@ -80,12 +82,26 @@ class AprimoramentoComEscadaTest(unittest.TestCase):
         self.assertEqual(quote["next_level"], 6)
         self.assertEqual(quote["max_level"], 6)
 
-    def test_lendaria_no_nivel_10_nao_aprimora(self):
-        pdata = _jogador(10, rarity="lendaria")
+    def test_lendaria_no_teto_sobe_para_mitica(self):
+        pdata = _jogador(9, rarity="lendaria")
+        quote = get_skill_upgrade_quote(pdata, SKILL_ID)
+        self.assertEqual(quote["rarity_up"], "mitica")
+        ok, _msg, skill = apply_skill_upgrade_to_player_data(pdata, SKILL_ID)
+        self.assertTrue(ok)
+        self.assertEqual(skill["rarity"], "mitica")
+        self.assertEqual(skill["level"], 9)
+
+    def test_mitica_no_nivel_10_nao_aprimora(self):
+        pdata = _jogador(10, rarity="mitica")
         quote = get_skill_upgrade_quote(pdata, SKILL_ID)
         self.assertFalse(quote["can_upgrade"])
         ok, _msg, _skill = apply_skill_upgrade_to_player_data(pdata, SKILL_ID)
         self.assertFalse(ok)
+
+    def test_efeitos_da_mitica_vem_da_lendaria(self):
+        from modules.skill_progression import chave_efeitos_raridade
+        self.assertEqual(chave_efeitos_raridade("mitica"), "lendaria")
+        self.assertEqual(chave_efeitos_raridade("rara"), "rara")
 
 
 class GanhoPorUsoTest(unittest.TestCase):

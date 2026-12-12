@@ -316,6 +316,7 @@ SKILL_UPGRADE_RARITY_MULTIPLIERS = {
     "rara": 5,
     "epica": 10,
     "lendaria": 20,
+    "mitica": 40,
 }
 
 

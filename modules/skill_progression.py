@@ -22,15 +22,23 @@ SKILL_MAX_LEVEL = 10
 SKILL_POWER_BONUS_PER_LEVEL = 0.04
 
 # Escada de raridade: cada tomo sobe um degrau e o degrau define o nível máximo.
-# A mítica fica de fora até existirem efeitos próprios para ela em rarity_effects.
-ESCADA_RARIDADE = ("comum", "incomum", "rara", "epica", "lendaria")
+ESCADA_RARIDADE = ("comum", "incomum", "rara", "epica", "lendaria", "mitica")
 TETO_NIVEL_POR_RARIDADE = {
     "comum": 5,
     "incomum": 6,
     "rara": 7,
     "epica": 8,
-    "lendaria": 10,
+    "lendaria": 9,
+    "mitica": 10,
 }
+
+# Mítica usa os efeitos da lendária até existirem efeitos próprios.
+EFEITOS_DA_RARIDADE = {"mitica": "lendaria"}
+
+
+def chave_efeitos_raridade(rarity) -> str:
+    chave = str(rarity or "comum").lower()
+    return EFEITOS_DA_RARIDADE.get(chave, chave)
 
 
 def teto_nivel_da_raridade(rarity) -> int:

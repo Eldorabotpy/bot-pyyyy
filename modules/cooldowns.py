@@ -55,7 +55,8 @@ def aplicar_cooldown(player, skill_id, raridade="comum"):
     if not skill_info: 
         return player
 
-    rarity_data = skill_info.get('rarity_effects', {}).get(raridade, {})
+    from modules.skill_progression import chave_efeitos_raridade
+    rarity_data = skill_info.get('rarity_effects', {}).get(chave_efeitos_raridade(raridade), {})
     
     tempo_recarga = rarity_data.get('cooldown_turns')
     if tempo_recarga is None:

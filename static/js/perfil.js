@@ -1310,6 +1310,7 @@ const GRIMORIO_COR_RARIDADE = {
     rara: '#3b82f6',
     epica: '#a855f7',
     lendaria: '#f59e0b',
+    mitica: '#f472b6',
 };
 const GRIMORIO_MARCOS = [3, 6, 10];
 
