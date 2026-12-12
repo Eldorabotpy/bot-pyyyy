@@ -146,6 +146,8 @@ def tentativas_para_proximo_nivel(nivel) -> int:
 
 
 TENTATIVAS_DIARIAS_POR_HABILIDADE = 30
+# Pacote treinador: 50 tentativas extras no dia, uma compra por dia.
+PACOTE_TREINADOR_TENTATIVAS = 50
 FUSO_DIA_TREINO = timezone(timedelta(hours=-3))
 
 
@@ -183,7 +185,7 @@ def registrar_uso_habilidade(pdata: dict, skill_id: str, agora=None) -> bool:
     usados = int(entrada.get("tentativas_hoje", 0) or 0)
     if entrada.get("dia_tentativas") != hoje:
         usados = 0
-    if usados >= TENTATIVAS_DIARIAS_POR_HABILIDADE:
+    if usados >= teto_diario_de_treino(pdata, hoje):
         return False
 
     progresso = int(entrada.get("progress", 0) or 0) + 1
@@ -205,6 +207,22 @@ def registrar_uso_habilidade(pdata: dict, skill_id: str, agora=None) -> bool:
             mapa[skill_id] = dict(atualizada)
             pdata[campo] = mapa
     return subiu
+
+
+def teto_diario_de_treino(pdata: dict, hoje: str) -> int:
+    """Teto do dia: base mais o pacote, se o pacote foi comprado hoje."""
+    if pdata.get("pacote_treino_dia") == hoje:
+        return TENTATIVAS_DIARIAS_POR_HABILIDADE + PACOTE_TREINADOR_TENTATIVAS
+    return TENTATIVAS_DIARIAS_POR_HABILIDADE
+
+
+def comprar_pacote_treinador(pdata: dict, agora=None) -> bool:
+    """Uma compra por dia. Devolve False se já foi comprado hoje."""
+    hoje = dia_de_treino(agora)
+    if pdata.get("pacote_treino_dia") == hoje:
+        return False
+    pdata["pacote_treino_dia"] = hoje
+    return True
 
 
 def definir_habilidade_em_treino(pdata: dict, skill_id: str) -> bool:
