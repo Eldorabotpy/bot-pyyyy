@@ -2605,6 +2605,13 @@ async def processar_turno_combate(
         })
     if eh_prova_evolucao and "evolution_trial" in player:
         campos_atualizados["evolution_trial"] = player.get("evolution_trial")
+    # Treino: grava só a entrada da habilidade que treinou neste golpe (sem sobrescrever o resto do mapa).
+    if treino_turno:
+        _sid_treino = treino_turno["habilidade"]
+        for _campo in ("skills", "skills_desbloqueadas", "database_skills"):
+            _mapa = player.get(_campo)
+            if isinstance(_mapa, dict) and isinstance(_mapa.get(_sid_treino), dict):
+                campos_atualizados[f"{_campo}.{_sid_treino}"] = dict(_mapa[_sid_treino])
     # Separa o tempo de preparo do tempo da gravação no banco (só diagnóstico no log).
     marcar_fase_combate("preparar gravação")
     users_collection.update_one(
