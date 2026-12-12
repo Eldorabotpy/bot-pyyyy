@@ -228,6 +228,61 @@ def comprar_pacote_treinador(pdata: dict, agora=None) -> int:
     return compras[hoje]
 
 
+def snapshot_treino(pdata: dict, agora=None):
+    """Estado do treino antes do golpe. None quando não há habilidade em treino."""
+    skill_id = pdata.get("habilidade_em_treino")
+    if not skill_id:
+        return None
+    entrada = None
+    for campo in ("skills", "skills_desbloqueadas", "database_skills"):
+        mapa = pdata.get(campo)
+        if isinstance(mapa, dict) and isinstance(mapa.get(skill_id), dict):
+            entrada = mapa[skill_id]
+            break
+    if entrada is None:
+        return None
+    hoje = dia_de_treino(agora)
+    usos = int(entrada.get("tentativas_hoje", 0) or 0) if entrada.get("dia_tentativas") == hoje else 0
+    return {
+        "habilidade": skill_id,
+        "nivel": max(1, int(entrada.get("level", 1) or 1)),
+        "usos_hoje": usos,
+        "teto": teto_diario_de_treino(pdata, hoje),
+    }
+
+
+def resumo_treino(pdata: dict, antes, agora=None):
+    """Resumo do treino depois do golpe, para o painel de vitória. None se não há treino."""
+    if not antes:
+        return None
+    depois = snapshot_treino(pdata, agora)
+    if not depois or depois["habilidade"] != antes["habilidade"]:
+        return None
+    nome = antes["habilidade"].replace("_", " ")
+    try:
+        from modules.game_data.skills import SKILL_DATA
+        nome = (SKILL_DATA.get(antes["habilidade"]) or {}).get("display_name") or nome
+    except Exception:
+        pass
+    return {
+        "habilidade": antes["habilidade"],
+        "nome": nome,
+        "ganho": max(0, depois["usos_hoje"] - antes["usos_hoje"]),
+        "usos_hoje": depois["usos_hoje"],
+        "teto": depois["teto"],
+        "nivel_antes": antes["nivel"],
+        "nivel_depois": int(pdata_nivel(pdata, antes["habilidade"]) or antes["nivel"]),
+    }
+
+
+def pdata_nivel(pdata: dict, skill_id: str):
+    for campo in ("skills", "skills_desbloqueadas", "database_skills"):
+        mapa = pdata.get(campo)
+        if isinstance(mapa, dict) and isinstance(mapa.get(skill_id), dict):
+            return max(1, int(mapa[skill_id].get("level", 1) or 1))
+    return None
+
+
 def definir_habilidade_em_treino(pdata: dict, skill_id: str) -> bool:
     """Escolhe a habilidade que recebe tentativas. Não mexe no progresso das outras."""
     campos = ("skills", "skills_desbloqueadas")

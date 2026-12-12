@@ -1231,6 +1231,8 @@ async def processar_turno_combate(
     from bson import ObjectId
     from modules.game_data.items_consumables import CONSUMABLES_DATA
     from modules.cooldowns import iniciar_turno
+    treino_turno = None
+    treino_antes = None
     from modules.dungeon_event_service import (
         finalizar_combate_mimico,
         is_dungeon_event_mob,
@@ -1733,6 +1735,8 @@ async def processar_turno_combate(
         mob_hp_antes_golpe = mob_hp
         if acao == "magia":
             detonados, bonus_explosao = necro_hab.preparar_explosao(skill_data_mesclada, estado_necro)
+        from modules.skill_progression import resumo_treino, snapshot_treino
+        treino_antes = snapshot_treino(player)
         resultado = await processar_acao_combate(
             attacker_pdata=player,
             attacker_stats=player_stats,
@@ -1742,6 +1746,7 @@ async def processar_turno_combate(
             attacker_current_mp=player_mp,
             passive_overrides={"damage_mult_add": bonus_explosao} if bonus_explosao else None,
         )
+        treino_turno = resumo_treino(player, treino_antes)
 
         player_mp_apos_skill = int(resultado.get("attacker_mp_left", player_mp))
         if detonados and player_mp_apos_skill < player_mp:
@@ -2797,6 +2802,7 @@ async def processar_turno_combate(
     # =============================================================
     
     return {
+        "treino": treino_turno,
         "vitoria": mob_hp <= 0,
         "boss_derrotado": boss_derrotado,
         "dungeon_concluida": dungeon_concluida,        

@@ -2554,7 +2554,7 @@ function infoItemVitoria(id) {
     return { nome, cor: cores[raridade] || '#f0d796', item: achado || { base_id: id, item_id: id } };
 }
 
-function mostrarPainelVitoria(gold, xpGanho, itens, subiuNivel, novoNivel) {
+function mostrarPainelVitoria(gold, xpGanho, itens, subiuNivel, novoNivel, treino) {
     const tela = document.getElementById('tela-combate-global');
     if (!tela) return;
     document.querySelectorAll('.vitoria-overlay').forEach(e => e.remove());
@@ -2607,6 +2607,17 @@ function mostrarPainelVitoria(gold, xpGanho, itens, subiuNivel, novoNivel) {
     moeda.setAttribute('aria-hidden', 'true');
     blocoOuro.append(moeda, el('b', '', `+${Number(gold || 0).toLocaleString('pt-BR')}`), el('span', 'vitoria-rotulo', 'ouro'));
     cartao.appendChild(blocoOuro);
+
+    // Treino: só aparece quando há uma habilidade em treino.
+    if (treino && treino.habilidade) {
+        const blocoTreino = el('div', 'vitoria-bloco vitoria-treino vit-linha-anim');
+        const subiu = Number(treino.nivel_depois) > Number(treino.nivel_antes);
+        const linha = el('span', 'vitoria-rotulo', `Treino · ${treino.nome}`);
+        const ganho = el('b', '', `+${Number(treino.ganho || 0)} tentativas`);
+        const info = el('span', 'vitoria-rotulo', `hoje ${Number(treino.usos_hoje || 0)}/${Number(treino.teto || 0)}${subiu ? ` · subiu para nível ${treino.nivel_depois}!` : ''}`);
+        blocoTreino.append(linha, ganho, info);
+        cartao.appendChild(blocoTreino);
+    }
 
     // Itens
     const lista = (Array.isArray(itens) ? itens : [])
@@ -2834,7 +2845,7 @@ function finalizarAnimacaoCombate(dados) {
         // Painel de vitória depois da morte do monstro (~0,7 s).
         setTimeout(() => {
             try {
-                mostrarPainelVitoria(gold, xpGanho, itensDropados, !!(dados.recompensas && dados.recompensas.lv_up), dados.recompensas && dados.recompensas.new_level);
+                mostrarPainelVitoria(gold, xpGanho, itensDropados, !!(dados.recompensas && dados.recompensas.lv_up), dados.recompensas && dados.recompensas.new_level, dados.treino);
             } catch (e) { console.warn('[COMBATE] Painel de vitória:', e); }
         }, combateReduzMovimento() ? 0 : 1150);
         const nomesItens = itensDropados.map(item => typeof item === "string" ? item : (item.nome || item.name || item.item_id || "Item"));

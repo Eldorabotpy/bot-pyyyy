@@ -9,11 +9,14 @@ from modules.class_evolution_service import (
     get_skill_upgrade_quote,
 )
 from modules.skill_progression import (
+    PACOTE_TREINADOR_TENTATIVAS,
     TENTATIVAS_DIARIAS_POR_HABILIDADE,
     comprar_pacote_treinador,
     definir_habilidade_em_treino,
     proxima_raridade,
     registrar_uso_habilidade,
+    resumo_treino,
+    snapshot_treino,
     tentativas_para_proximo_nivel,
     teto_nivel_da_raridade,
 )
@@ -209,6 +212,30 @@ class GanhoPorUsoTest(unittest.TestCase):
         pdata = _jogador(1)
         pdata["habilidade_em_treino"] = "nao_existe"
         self.assertFalse(registrar_uso_habilidade(pdata, "nao_existe"))
+
+class ResumoTreinoTest(unittest.TestCase):
+    def test_sem_treino_nao_mostra_nada(self):
+        pdata = _jogador(1)
+        self.assertIsNone(snapshot_treino(pdata))
+        self.assertIsNone(resumo_treino(pdata, snapshot_treino(pdata)))
+
+    def test_resumo_mostra_ganho_e_subida(self):
+        pdata = _jogador(1)
+        definir_habilidade_em_treino(pdata, SKILL_ID)
+        hoje = datetime(2026, 12, 12, 12, 0, tzinfo=timezone(timedelta(hours=-3)))
+        comprar_pacote_treinador(pdata, agora=hoje)
+        comprar_pacote_treinador(pdata, agora=hoje)
+        antes = snapshot_treino(pdata, agora=hoje)
+        for _ in range(49):
+            registrar_uso_habilidade(pdata, SKILL_ID, agora=hoje)
+        self.assertTrue(registrar_uso_habilidade(pdata, SKILL_ID, agora=hoje))
+        resumo = resumo_treino(pdata, antes, agora=hoje)
+        self.assertEqual(resumo["ganho"], 50)
+        self.assertEqual(resumo["nivel_antes"], 1)
+        self.assertEqual(resumo["nivel_depois"], 2)
+        self.assertEqual(resumo["usos_hoje"], 50)
+        self.assertEqual(resumo["teto"], TENTATIVAS_DIARIAS_POR_HABILIDADE + 2 * PACOTE_TREINADOR_TENTATIVAS)
+
 
 if __name__ == "__main__":
     unittest.main()

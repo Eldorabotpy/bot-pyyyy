@@ -722,3 +722,6 @@ body.combate-aberto #btn-painel-gm { display:none !important; pointer-events:non
     #tela-combate-global #arena-box #sprite-mob { height: 22% !important; }
 }
 #tela-combate-global .eldora-log-entry-title, #tela-combate-global .eldora-log-entry-actor, #tela-combate-global .eldora-log-entry-detail { font-family: 'Segoe UI', Arial, sans-serif !important; }
+
+.vitoria-treino{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between}
+.vitoria-treino b{color:#7dd3fc}
