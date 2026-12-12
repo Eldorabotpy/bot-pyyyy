@@ -210,19 +210,22 @@ def registrar_uso_habilidade(pdata: dict, skill_id: str, agora=None) -> bool:
 
 
 def teto_diario_de_treino(pdata: dict, hoje: str) -> int:
-    """Teto do dia: base mais o pacote, se o pacote foi comprado hoje."""
-    if pdata.get("pacote_treino_dia") == hoje:
-        return TENTATIVAS_DIARIAS_POR_HABILIDADE + PACOTE_TREINADOR_TENTATIVAS
-    return TENTATIVAS_DIARIAS_POR_HABILIDADE
+    """Teto do dia: base mais 50 por pacote comprado hoje (pode comprar várias vezes)."""
+    compras = pdata.get("pacotes_treino") or {}
+    compras_hoje = int(compras.get(hoje, 0) or 0) if isinstance(compras, dict) else 0
+    return TENTATIVAS_DIARIAS_POR_HABILIDADE + compras_hoje * PACOTE_TREINADOR_TENTATIVAS
 
 
-def comprar_pacote_treinador(pdata: dict, agora=None) -> bool:
-    """Uma compra por dia. Devolve False se já foi comprado hoje."""
+def comprar_pacote_treinador(pdata: dict, agora=None) -> int:
+    """Soma um pacote ao teto de hoje. Devolve o total de pacotes comprados no dia."""
     hoje = dia_de_treino(agora)
-    if pdata.get("pacote_treino_dia") == hoje:
-        return False
-    pdata["pacote_treino_dia"] = hoje
-    return True
+    compras = pdata.get("pacotes_treino")
+    if not isinstance(compras, dict):
+        compras = {}
+    # Só guarda o dia atual: a cada dia novo a conta recomeça do zero.
+    compras = {hoje: int(compras.get(hoje, 0) or 0) + 1}
+    pdata["pacotes_treino"] = compras
+    return compras[hoje]
 
 
 def definir_habilidade_em_treino(pdata: dict, skill_id: str) -> bool:

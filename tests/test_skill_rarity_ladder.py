@@ -187,17 +187,16 @@ class GanhoPorUsoTest(unittest.TestCase):
         self.assertFalse(definir_habilidade_em_treino(pdata, "nao_existe"))
         self.assertNotIn("habilidade_em_treino", pdata)
 
-    def test_pacote_da_mais_50_no_dia_e_so_uma_vez(self):
+    def test_pacote_soma_50_e_pode_repetir_no_dia(self):
         pdata = self._em_treino(level=1)
         hoje = datetime(2026, 12, 12, 12, 0, tzinfo=timezone(timedelta(hours=-3)))
-        self.assertTrue(comprar_pacote_treinador(pdata, agora=hoje))
-        self.assertFalse(comprar_pacote_treinador(pdata, agora=hoje))
-        for _ in range(TENTATIVAS_DIARIAS_POR_HABILIDADE + 50):
+        self.assertEqual(comprar_pacote_treinador(pdata, agora=hoje), 1)
+        self.assertEqual(comprar_pacote_treinador(pdata, agora=hoje), 2)
+        for _ in range(TENTATIVAS_DIARIAS_POR_HABILIDADE + 100):
             registrar_uso_habilidade(pdata, SKILL_ID, agora=hoje)
-        self.assertEqual(pdata["skills"][SKILL_ID]["tentativas_hoje"], 80)
-        self.assertFalse(registrar_uso_habilidade(pdata, SKILL_ID, agora=hoje))
+        self.assertEqual(pdata["skills"][SKILL_ID]["tentativas_hoje"], 130)
 
-    def test_pacote_nao_vale_no_dia_seguinte(self):
+    def test_pacote_nao_soma_no_dia_seguinte(self):
         pdata = self._em_treino(level=1)
         dia1 = datetime(2026, 12, 12, 12, 0, tzinfo=timezone(timedelta(hours=-3)))
         comprar_pacote_treinador(pdata, agora=dia1)
