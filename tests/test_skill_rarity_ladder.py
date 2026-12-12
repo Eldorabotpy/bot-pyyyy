@@ -135,9 +135,10 @@ class GanhoPorUsoTest(unittest.TestCase):
 
     def test_uso_soma_e_sobe_no_limite(self):
         pdata = self._em_treino(level=1)
-        for _ in range(49):
-            self.assertFalse(registrar_uso_habilidade(pdata, SKILL_ID))
-        self.assertTrue(registrar_uso_habilidade(pdata, SKILL_ID))
+        base = datetime(2026, 12, 12, 12, 0, tzinfo=timezone(timedelta(hours=-3)))
+        for i in range(49):
+            self.assertFalse(registrar_uso_habilidade(pdata, SKILL_ID, agora=base + timedelta(days=i // TENTATIVAS_DIARIAS_POR_HABILIDADE)))
+        self.assertTrue(registrar_uso_habilidade(pdata, SKILL_ID, agora=base + timedelta(days=49 // TENTATIVAS_DIARIAS_POR_HABILIDADE)))
         self.assertEqual(pdata["skills"][SKILL_ID]["level"], 2)
         self.assertEqual(pdata["skills"][SKILL_ID]["progress"], 0)
         self.assertEqual(pdata["skills_desbloqueadas"][SKILL_ID]["level"], 2)
@@ -153,7 +154,7 @@ class GanhoPorUsoTest(unittest.TestCase):
         agora = datetime(2026, 12, 12, 12, 0, tzinfo=timezone(timedelta(hours=-3)))
         for _ in range(TENTATIVAS_DIARIAS_POR_HABILIDADE):
             registrar_uso_habilidade(pdata, SKILL_ID, agora=agora)
-        self.assertEqual(pdata["skills"][SKILL_ID]["tentativas_hoje"], 200)
+        self.assertEqual(pdata["skills"][SKILL_ID]["tentativas_hoje"], TENTATIVAS_DIARIAS_POR_HABILIDADE)
         progresso = pdata["skills"][SKILL_ID]["progress"]
         self.assertFalse(registrar_uso_habilidade(pdata, SKILL_ID, agora=agora))
         self.assertEqual(pdata["skills"][SKILL_ID]["progress"], progresso)

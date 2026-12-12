@@ -145,7 +145,7 @@ def tentativas_para_proximo_nivel(nivel) -> int:
     return round(TENTATIVAS_BASE_PROXIMO_NIVEL * FATOR_CRESCIMENTO_TENTATIVAS ** (nivel_num - 1))
 
 
-TENTATIVAS_DIARIAS_POR_HABILIDADE = 200
+TENTATIVAS_DIARIAS_POR_HABILIDADE = 30
 FUSO_DIA_TREINO = timezone(timedelta(hours=-3))
 
 
