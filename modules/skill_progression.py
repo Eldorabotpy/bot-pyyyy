@@ -119,3 +119,53 @@ def player_has_skill(player: dict, skill_id: str) -> bool:
         ):
             return True
     return False
+
+
+# Ganho por uso: cada uso bem-sucedido soma 1 tentativa. O limite cresce
+# 60% a cada nível, e a habilidade só sobe até o teto da raridade atual.
+TENTATIVAS_BASE_PROXIMO_NIVEL = 50
+FATOR_CRESCIMENTO_TENTATIVAS = 1.6
+
+
+def tentativas_para_proximo_nivel(nivel) -> int:
+    try:
+        nivel_num = max(1, int(nivel or 1))
+    except (TypeError, ValueError):
+        nivel_num = 1
+    return round(TENTATIVAS_BASE_PROXIMO_NIVEL * FATOR_CRESCIMENTO_TENTATIVAS ** (nivel_num - 1))
+
+
+def registrar_uso_habilidade(pdata: dict, skill_id: str) -> bool:
+    """Soma uma tentativa de uso. Devolve True quando a habilidade subiu de nível."""
+    campos = ("skills", "skills_desbloqueadas", "database_skills")
+    entrada = None
+    for campo in campos:
+        mapa = pdata.get(campo)
+        if isinstance(mapa, dict) and isinstance(mapa.get(skill_id), dict):
+            entrada = mapa[skill_id]
+            break
+    if entrada is None:
+        return False
+
+    nivel = max(1, int(entrada.get("level", 1) or 1))
+    teto = teto_nivel_da_raridade(entrada.get("rarity", "comum"))
+    if nivel >= teto:
+        return False
+
+    progresso = int(entrada.get("progress", 0) or 0) + 1
+    subiu = False
+    if progresso >= tentativas_para_proximo_nivel(nivel):
+        nivel += 1
+        progresso = 0
+        subiu = True
+
+    atualizada = dict(entrada)
+    atualizada["level"] = nivel
+    atualizada["progress"] = progresso
+    for campo in campos:
+        mapa = pdata.get(campo)
+        if isinstance(mapa, dict) and isinstance(mapa.get(skill_id), dict):
+            mapa = dict(mapa)
+            mapa[skill_id] = dict(atualizada)
+            pdata[campo] = mapa
+    return subiu

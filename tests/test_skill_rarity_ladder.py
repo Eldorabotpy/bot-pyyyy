@@ -7,7 +7,12 @@ from modules.class_evolution_service import (
     apply_skill_upgrade_to_player_data,
     get_skill_upgrade_quote,
 )
-from modules.skill_progression import proxima_raridade, teto_nivel_da_raridade
+from modules.skill_progression import (
+    proxima_raridade,
+    registrar_uso_habilidade,
+    tentativas_para_proximo_nivel,
+    teto_nivel_da_raridade,
+)
 
 
 SKILL_ID = "guerreiro_corte_perfurante"
@@ -81,6 +86,32 @@ class AprimoramentoComEscadaTest(unittest.TestCase):
         self.assertFalse(quote["can_upgrade"])
         ok, _msg, _skill = apply_skill_upgrade_to_player_data(pdata, SKILL_ID)
         self.assertFalse(ok)
+
+
+class GanhoPorUsoTest(unittest.TestCase):
+    def test_limite_cresce_por_nivel(self):
+        self.assertEqual(tentativas_para_proximo_nivel(1), 50)
+        self.assertEqual(tentativas_para_proximo_nivel(2), 80)
+        self.assertEqual(tentativas_para_proximo_nivel(3), 128)
+
+    def test_uso_soma_e_sobe_no_limite(self):
+        pdata = _jogador(1)
+        for _ in range(49):
+            self.assertFalse(registrar_uso_habilidade(pdata, SKILL_ID))
+        self.assertTrue(registrar_uso_habilidade(pdata, SKILL_ID))
+        self.assertEqual(pdata["skills"][SKILL_ID]["level"], 2)
+        self.assertEqual(pdata["skills"][SKILL_ID]["progress"], 0)
+        self.assertEqual(pdata["skills_desbloqueadas"][SKILL_ID]["level"], 2)
+
+    def test_uso_para_no_teto_da_raridade(self):
+        pdata = _jogador(5)
+        self.assertFalse(registrar_uso_habilidade(pdata, SKILL_ID))
+        self.assertEqual(pdata["skills"][SKILL_ID]["level"], 5)
+        self.assertEqual(pdata["skills"][SKILL_ID].get("progress", 0), 0)
+
+    def test_skill_ausente_nao_quebra(self):
+        pdata = _jogador(1)
+        self.assertFalse(registrar_uso_habilidade(pdata, "nao_existe"))
 
 
 if __name__ == "__main__":

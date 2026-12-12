@@ -140,6 +140,9 @@ async def processar_acao_combate(
         # 👇 CHAMA A FUNÇÃO DE COOLDOWN PARA COMEÇAR A CONTAGEM (NOVA LINHA!)
         from modules.cooldowns import aplicar_cooldown
         attacker_pdata = aplicar_cooldown(attacker_pdata, skill_id, rarity)
+        # Ganho por uso: cada uso bem-sucedido conta para o próximo nível.
+        from modules.skill_progression import registrar_uso_habilidade
+        registrar_uso_habilidade(attacker_pdata, skill_id)
         # =========================================
         
     attacker_stats_modified = attacker_stats.copy()
