@@ -16,7 +16,9 @@ from modules.skill_progression import (
     SKILL_MAX_LEVEL,
     SKILL_POWER_BONUS_PER_LEVEL,
     is_evolution_skill,
+    proxima_raridade,
     skill_is_available_to_class,
+    teto_nivel_da_raridade,
 )
 
 PlayerId = Union[ObjectId, str]
@@ -460,12 +462,19 @@ def get_skill_upgrade_quote(pdata: dict, skill_id: str) -> Dict[str, Any]:
         "rarity": str(skill_entry.get("rarity") or "comum"),
     })
 
-    costs = _get_skill_upgrade_cost(level, quote["rarity"], skill_id)
-    quote["rarity_multiplier"] = int(costs["rarity_multiplier"])
-
-    if level >= SKILL_UPGRADE_MAX_LEVEL:
+    teto = teto_nivel_da_raridade(quote["rarity"])
+    quote["max_level"] = teto
+    subir_raridade = proxima_raridade(quote["rarity"]) if level >= teto else None
+    if level >= SKILL_UPGRADE_MAX_LEVEL or (level >= teto and subir_raridade is None):
         quote["reason"] = "Esta habilidade já alcançou o nível máximo."
         return quote
+
+    # Ao subir de raridade, o custo segue o degrau novo.
+    raridade_custo = subir_raridade or quote["rarity"]
+    costs = _get_skill_upgrade_cost(level, raridade_custo, skill_id)
+    quote["rarity_multiplier"] = int(costs["rarity_multiplier"])
+    if subir_raridade:
+        quote["rarity_up"] = subir_raridade
 
     gold_owned = quote["gold"]["owned"]
     quote["gold"] = {
@@ -473,7 +482,7 @@ def get_skill_upgrade_quote(pdata: dict, skill_id: str) -> Dict[str, Any]:
         "owned": gold_owned,
         "enough": gold_owned >= int(costs["gold"]),
     }
-    quote["next_level"] = level + 1
+    quote["next_level"] = level if subir_raridade else level + 1
     quote["next_power_pct"] = level * SKILL_UPGRADE_BONUS_PER_LEVEL_PCT
 
     requirements_met = quote["gold"]["enough"]
@@ -506,7 +515,8 @@ def apply_skill_upgrade_to_player_data(pdata: dict, skill_id: str) -> Tuple[bool
     if not quote.get("eligible") or not quote.get("can_upgrade"):
         return False, str(quote.get("reason") or "Não foi possível aprimorar a habilidade."), {}
 
-    costs = _get_skill_upgrade_cost(quote["current_level"], quote.get("rarity", "comum"), skill_id)
+    raridade_custo = quote.get("rarity_up") or quote.get("rarity", "comum")
+    costs = _get_skill_upgrade_cost(quote["current_level"], raridade_custo, skill_id)
     _normalize_upgrade_inventory_entries(pdata, costs["items"])
     if not _consume_gold(pdata, int(costs["gold"])) or not _consume_items(pdata, costs["items"]):
         return False, "Os materiais mudaram. Atualize a mochila e tente novamente.", {}
@@ -517,6 +527,8 @@ def apply_skill_upgrade_to_player_data(pdata: dict, skill_id: str) -> Tuple[bool
     updated_skill = dict(source) if isinstance(source, dict) else {"unlocked": True, "rarity": "comum"}
     updated_skill["unlocked"] = True
     updated_skill["level"] = int(quote["next_level"])
+    if quote.get("rarity_up"):
+        updated_skill["rarity"] = quote["rarity_up"]
 
     for field in ("skills", "skills_desbloqueadas", "database_skills"):
         skill_map = pdata.get(field)

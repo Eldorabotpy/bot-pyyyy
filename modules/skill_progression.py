@@ -21,6 +21,33 @@ Q6_INITIAL_SKILLS = frozenset(Q6_INITIAL_SKILLS_BY_CLASS.values())
 SKILL_MAX_LEVEL = 10
 SKILL_POWER_BONUS_PER_LEVEL = 0.04
 
+# Escada de raridade: cada tomo sobe um degrau e o degrau define o nível máximo.
+# A mítica fica de fora até existirem efeitos próprios para ela em rarity_effects.
+ESCADA_RARIDADE = ("comum", "incomum", "rara", "epica", "lendaria")
+TETO_NIVEL_POR_RARIDADE = {
+    "comum": 5,
+    "incomum": 6,
+    "rara": 7,
+    "epica": 8,
+    "lendaria": 10,
+}
+
+
+def teto_nivel_da_raridade(rarity) -> int:
+    chave = str(rarity or "comum").lower()
+    return TETO_NIVEL_POR_RARIDADE.get(chave, TETO_NIVEL_POR_RARIDADE["comum"])
+
+
+def proxima_raridade(rarity):
+    """Próximo degrau da escada, ou None quando já está no topo."""
+    chave = str(rarity or "comum").lower()
+    if chave not in ESCADA_RARIDADE:
+        chave = "comum"
+    indice = ESCADA_RARIDADE.index(chave)
+    if indice + 1 >= len(ESCADA_RARIDADE):
+        return None
+    return ESCADA_RARIDADE[indice + 1]
+
 
 def get_skill_level_multiplier(level: int | float | None) -> float:
     """Ordinary skill ranks add 4% potency per rank above the first, capped at 10."""
