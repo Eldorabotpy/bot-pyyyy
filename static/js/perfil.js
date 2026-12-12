@@ -1304,6 +1304,15 @@ window.equiparNovaSkin = async function(skinId) {
 // ==========================================
 // GRIMÓRIO DE SKILLS (MAGIAS) - ESTILO RPG GRID!
 // ==========================================
+const GRIMORIO_COR_RARIDADE = {
+    comum: '#94a3b8',
+    incomum: '#22c55e',
+    rara: '#3b82f6',
+    epica: '#a855f7',
+    lendaria: '#f59e0b',
+};
+const GRIMORIO_MARCOS = [3, 6, 10];
+
 window.carregarMenuMagias = async function() {
     const charId = localStorage.getItem("jogadorEldoraID");
     const container = document.getElementById('conteudo-perf-magias');
@@ -1348,13 +1357,19 @@ window.carregarMenuMagias = async function() {
                 const corBorda = slotEquipado ? '#8b5cf6' : '#334155';
                 const sombra = slotEquipado ? '0 0 12px rgba(139, 92, 246, 0.5)' : 'none';
                 const nivelSkill = Math.max(1, Number(skillInst?.level || 1));
+                const raridadeSkill = String(skillInst?.rarity || 'comum').toLowerCase();
+                const corRaridade = GRIMORIO_COR_RARIDADE[raridadeSkill] || GRIMORIO_COR_RARIDADE.comum;
+                const bolinhasNivel = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n =>
+                    `<i class="${n <= nivelSkill ? 'on' : ''} ${GRIMORIO_MARCOS.includes(n) ? 'marco' : ''}"></i>`
+                ).join('');
 
                 html += `
                     <div onclick="window.abrirModalSkillDetalhes('${skillId}', window._skillsDataTemp['${skillId}'], ${slotEquipado || 'null'})"
-                         class="eldora-spell-card ${slotEquipado ? 'is-equipped' : ''}">
+                         class="eldora-spell-card ${slotEquipado ? 'is-equipped' : ''}" style="--raridade:${corRaridade}" title="${raridadeSkill} · nível ${nivelSkill} de 10">
 
                         ${slotEquipado ? `<span class="eldora-profile-style-15475bc2">S${slotEquipado}</span>` : ""}
-                        <span class="eldora-spell-level">NV ${nivelSkill}</span>
+                        <span class="eldora-spell-level" aria-label="Nível ${nivelSkill} de 10">NV ${nivelSkill}</span>
+                        <span class="eldora-skill-pips" aria-hidden="true">${bolinhasNivel}</span>
 
                         <div class="eldora-profile-style-29af6337">
                             <img src="${iconPath}" onerror="this.src='${fallbackIcon}'" class="eldora-profile-style-4a466668">
